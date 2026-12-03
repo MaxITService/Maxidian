@@ -611,6 +611,19 @@ body.mx-checked-no-strike .is-live-preview .mx-task-done { text-decoration: none
 .markdown-rendered pre { position: relative; }
 .markdown-rendered pre .copy-code-button { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .2s ease-in-out; }
 .markdown-rendered pre:hover .copy-code-button, .markdown-rendered pre .copy-code-button:focus-visible { opacity: 1; }
+/* Copy and Word wrap stacked in the block's top-right corner (67-codewrap.js). */
+.markdown-rendered pre .mx-code-tools { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.markdown-rendered pre .mx-code-tools.is-row { flex-direction: row-reverse; }
+.markdown-rendered pre .mx-code-tools .copy-code-button { position: static; }
+.markdown-rendered pre .mx-code-wrap-button { font-family: var(--font-interface); opacity: 0; transition: opacity .2s ease-in-out, box-shadow .2s ease-in-out, background-color .2s ease-in-out; }
+.markdown-rendered pre:hover .mx-code-wrap-button, .markdown-rendered pre .mx-code-wrap-button:focus-visible { opacity: 1; }
+.mx-code-copy-always .markdown-rendered pre .mx-code-wrap-button { opacity: .35; }
+.mx-code-copy-always .markdown-rendered pre:hover .mx-code-wrap-button { opacity: 1; }
+.markdown-rendered pre .mx-code-wrap-button.is-active { opacity: 1; color: #fff; background-color: rgb(var(--color-red-rgb)); box-shadow: 0 0 6px 1px rgba(var(--color-red-rgb), .85); }
+.mx-code-wrap .markdown-rendered pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Not wrapping and text hidden past the right edge: the edge glows red. Inset shadows stay put while the block scrolls. */
+.markdown-rendered pre { transition: box-shadow .2s ease-in-out; }
+.markdown-rendered pre.mx-code-clipped { box-shadow: inset -3px 0 0 rgb(var(--color-red-rgb)), inset -14px 0 12px -10px rgba(var(--color-red-rgb), .9); }
 .markdown-rendered code.mx-copyable { cursor: copy; }
 .markdown-rendered code.mx-copyable:hover::after { content: ' ⧉'; opacity: .7; }
 .mx-inline-code { display: inline-flex; align-items: baseline; gap: .15em; }
@@ -14071,7 +14084,8 @@ body :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible 
   .markdown-rendered .callout-content { display: block !important; }
   .markdown-rendered pre { white-space: pre-wrap; }
   .markdown-rendered pre, .markdown-rendered table, .markdown-rendered .callout { break-inside: avoid; }
-  .copy-code-button, .mx-inline-copy { display: none !important; }
+  .copy-code-button, .mx-inline-copy, .mx-code-tools { display: none !important; }
+  .markdown-rendered pre.mx-code-clipped { box-shadow: none; }
 }
 /* Keep the entire vault-relative note path visible above its actions. */
 #root .view-header { height: auto; min-height: var(--header-height); flex-wrap: wrap; }
@@ -14187,6 +14201,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
                       <span class="mx-sep"></span>
                       <button class="clickable-icon view-action" data-action="wikilink" title="Wiki link [[ ]]" data-icon="link-2"></button>
                       <button class="clickable-icon view-action" data-action="link" data-hk="link" data-hk-base="Link" title="Link (Ctrl+K)" data-icon="link"></button>
+                      <button class="clickable-icon view-action" data-action="date" data-hk="date" data-hk-base="Insert current date" title="Insert current date (Alt+Shift+D)" data-icon="calendar-plus"></button>
                       <span class="mx-sep"></span>
                       <button class="clickable-icon view-action mx-act-spell" id="act-spell" title="Spellcheck" data-icon="spell-check"></button>
                     </div>
@@ -14243,7 +14258,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item" id="st-save" hidden></div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.6.7+d1fbeec</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.6.8+ca51cd4</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -18986,6 +19001,7 @@ const ICONS = {
   'arrow-left': '<path d="m12 19-7-7 7-7M5 12h14"/>',
   'arrow-right': '<path d="m12 5 7 7-7 7M19 12H5"/>',
   'calendar': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  'calendar-plus': '<path d="M16 3v4M8 3v4M3 10h18"/><path d="M21 13V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8"/><path d="M16 19h6M19 16v6"/>',
   'spell-check': '<path d="m6 16 6-12 6 12"/><path d="M8 12h8"/><path d="m16 20 2 2 4-4"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
   'chevron-up': '<path d="m18 15-6-6-6 6"/>',
@@ -19630,7 +19646,7 @@ const State = {
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
       style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [] },
-      editor: { defaultView: '', live: true, spell: false, autosaveMs: 1000, codeCopyVisible: true, lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false },
+      editor: { defaultView: '', live: true, spell: false, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
@@ -20591,6 +20607,13 @@ function literalPasteAt(state, from, to) {
   return false;
 }
 
+// Today's date (Settings > Editor > Date format, Obsidian/moment tokens) in place of the selection, caret after it.
+const DATE_FORMAT = 'YYYY-MM-DD';
+function insertDate(view) {
+  const r = view.state.selection.main, text = dailyFormat(String(State.data.editor.dateFormat || '').trim() || DATE_FORMAT);
+  edReplace(view, r.from, r.to, text, r.from + text.length);
+}
+
 function insertWikilink(view) {
   const r = view.state.selection.main, t = view.state.sliceDoc(r.from, r.to);
   edReplace(view, r.from, r.to, '[[' + t + ']]', r.from + 2, r.from + 2 + t.length);
@@ -21016,6 +21039,7 @@ const appKeys = Prec.highest(EditorView.domEventHandlers({
     return true;
   },
   drop(e, view) {
+    if (e.dataTransfer?.types.includes(NOTE_DRAG)) return dropNoteLink(e, view);
     const images = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
     if (!images.length || view.state.readOnly) return false;
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
@@ -21044,6 +21068,21 @@ const wrapInput = EditorView.inputHandler.of((view, from, to, text) => {
 // drop handler inserts the text; it moves it (deletes the source) only inside the same view. Runs after CodeMirror's dragstart.
 // (CM.dropCursor is not used: its pending measure can run against a later state and throw.)
 const EDITOR_DRAG = 'application/x-maxidian-text';
+// A note dragged from the file tree (which also sets 'text/x-maxidian' for folder drops) inserts a link to it where it is dropped.
+const NOTE_DRAG = 'application/x-maxidian-note';
+function dropNoteLink(e, view) {
+  e.preventDefault(); hideDropCaret();
+  const path = e.dataTransfer.getData(NOTE_DRAG), file = App.vault?.files.get(path);
+  const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }, false);
+  if (!file || pos == null || view.state.readOnly) return true;
+  const from = App.pathForView(view) || '', title = noteTitle(file.path);
+  let link = App.vault.linkMarkup(file, from);
+  // Named link: a wiki link whose target is a path (duplicate names, absolute/relative format) shows the note's name.
+  if (!App.vault.linkCfg?.markdown && App.vault.linkText(file, from) !== title) link = link.slice(0, -2) + '|' + title.replace(/[|\]]/g, '') + ']]';
+  view.dispatch({ changes: { from: pos, insert: link }, selection: { anchor: pos + link.length }, userEvent: 'input.drop', scrollIntoView: true });
+  view.focus();
+  return true;
+}
 let dropCaret = null;
 const hideDropCaret = () => { dropCaret?.remove(); dropCaret = null; };
 addEventListener('dragend', hideDropCaret, true);
@@ -21055,7 +21094,7 @@ function copyOnlyDrag(view) {
     try { e.dataTransfer.setData(EDITOR_DRAG, '1'); } catch {}
   });
   view.dom.addEventListener('dragover', e => {
-    if (view.state.readOnly || !e.dataTransfer?.types.includes(EDITOR_DRAG)) return;
+    if (view.state.readOnly || !e.dataTransfer?.types.some(t => t === EDITOR_DRAG || t === NOTE_DRAG)) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
     // The browser draws no drop caret for a drop it was told to accept, so show one (a plain element: no CodeMirror measure cycle).
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }, false), c = view.coordsAtPos(pos);
@@ -22310,7 +22349,7 @@ class RenderW extends WidgetType {
     el.addEventListener('mousedown', e => {
       if (e.button === 2 && (App.linkAt(e.target) || e.target.closest('img[data-vault-path]'))) e.preventDefault();   // a menu opens; a moved caret would reveal the source under the pointer
       if (e.button > 1) return;
-      if (e.target.closest('.copy-code-button, .mx-inline-copy, .mx-copyable')) { e.preventDefault(); e.stopPropagation(); return; }
+      if (e.target.closest('.mx-code-tools, .copy-code-button, .mx-inline-copy, .mx-copyable')) { e.preventDefault(); e.stopPropagation(); return; }
       const img = e.target.closest('img[data-vault-path]');
       if (img) { e.preventDefault(); e.stopPropagation(); return e.button === 0 && App.viewImage(img); }
       const a = e.target.closest('a');
@@ -22924,6 +22963,46 @@ class TableW extends RenderW {
   // Our own cell edits already show in this DOM: keep it (and the focused cell).
   updateDOM(dom) { return dom.mxSrc === this.src; }
 }
+
+/* ===== src/js/67-codewrap.js ===== */
+/* Code block tools: the Word wrap toggle under the Copy button (Reading view and Live Preview) and the red right edge
+   that marks a block whose lines run past the visible width. Wrapping is one vault-wide setting (State.data.editor.codeWrap). */
+const CodeWrap = {
+  // A removed block reports a last resize (its box goes away): stop observing it, so Live Preview rebuilds leak nothing.
+  ro: typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+    for (const e of entries) { if (e.target.isConnected) CodeWrap.clip(e.target); else CodeWrap.ro.unobserve(e.target); }
+  }) : null,
+  on() { return !!State.data?.editor?.codeWrap; },
+  // Clipped = some text lies right of the visible area (not wrapping, and not scrolled to the end).
+  // Also keeps the corner tools in place while the block scrolls sideways, and lays them side by side when the block is
+  // too short to stack them (a one-line block would cut the Word wrap button off).
+  clip(pre) {
+    pre.classList.toggle('mx-code-clipped', !this.on() && pre.scrollLeft + pre.clientWidth < pre.scrollWidth - 1);
+    const tools = pre.querySelector(':scope > .mx-code-tools'); if (!tools) return;
+    tools.style.right = 6 - pre.scrollLeft + 'px';
+    const [a, b] = tools.children;
+    if (a && b) tools.classList.toggle('is-row', a.offsetHeight + b.offsetHeight + 4 + 12 > pre.clientHeight);
+  },
+  // Adds the Word wrap button under `copy` (both in one corner box) and starts watching the block for clipped text.
+  attach(pre, copy) {
+    const b = h('button', { class: 'mx-code-wrap-button', type: 'button', title: 'Word wrap', 'aria-label': 'Word wrap', 'aria-pressed': String(this.on()),
+      onclick: e => { e.preventDefault(); e.stopPropagation(); this.toggle(); } }, 'Wrap');
+    b.classList.toggle('is-active', this.on());
+    pre.classList.add('mx-code-has-tools');
+    pre.append(h('div', { class: 'mx-code-tools' }, copy, b));
+    pre.addEventListener('scroll', () => this.clip(pre), { passive: true });
+    this.ro?.observe(pre);
+  },
+  apply() {
+    document.body.classList.toggle('mx-code-wrap', this.on());
+    for (const b of $$('.mx-code-wrap-button')) { b.classList.toggle('is-active', this.on()); b.setAttribute('aria-pressed', String(this.on())); }
+    for (const pre of $$('pre.mx-code-has-tools')) this.clip(pre);
+  },
+  toggle() {
+    State.data.editor.codeWrap = !this.on(); this.apply(); State.save();
+    toast(this.on() ? 'Word wrap on: code blocks wrap long lines' : 'Word wrap off: long code lines scroll sideways', 1800);
+  },
+};
 
 /* ===== src/js/70-favorites.js ===== */
 /* ---------- Maxidian favorites, seeded from read-only Obsidian bookmarks ----------
@@ -23565,6 +23644,16 @@ const History = {
 
 /* ===== src/js/75-selmenu.js ===== */
 /* Floating actions for a selection or a just-pasted range. */
+
+// Clipboard text only when the browser already allows reading it, and only if it answers quickly. On file:// an unasked
+// readText() can wait forever on a permission bubble (or never resolve in Edge), which made "Make link" look dead.
+async function quickClipboard(ms = 400) {
+  try {
+    const p = await Promise.race([navigator.permissions.query({ name: 'clipboard-read' }), new Promise(r => setTimeout(r, ms))]);
+    if (p?.state !== 'granted') return '';
+    return String(await Promise.race([navigator.clipboard.readText(), new Promise(r => setTimeout(() => r(''), ms))]) || '').trim();
+  } catch { return ''; }
+}
 const SelMenu = {
   el: null, view: null, reading: '',   // owner: the editor view, or the selected text in Reading view
   hide() { this.el?.remove(); this.el = null; this.view = null; this.reading = ''; },
@@ -23619,7 +23708,7 @@ const SelMenu = {
         ['Callout…', () => { if (App.docForView(view) === doc && view.state === state) App.chooseCallout(view); }],
         ['Make link', async () => {
           const doc = App.docForView(view), state = view.state;
-          let target = ''; try { target = (await navigator.clipboard.readText()).trim(); } catch {}
+          let target = await quickClipboard();
           if (App.docForView(view) !== doc || view.state !== state) return;
           if (!URL_RE.test(target)) target = await App.prompt('Make link', 'URL', '', 'Insert');
           if (!target || App.docForView(view) !== doc || view.state !== state || view.state.readOnly) return;
@@ -24313,6 +24402,7 @@ const App = {
     this.markNewBuild();
     this.configureAutosave();
     this.applyCodeCopySetting();
+    CodeWrap.apply();
     this.applyChecklistSetting();
     this.applyLineWidth();
     this.applyFindSetting();
@@ -24568,7 +24658,7 @@ const App = {
           ondblclick: note ? e => { e.preventDefault(); e.stopPropagation(); this.treeRename(e.currentTarget, p); } : null,
           onauxclick: note ? e => { if (e.button === 1) this.openFile(p, { newTab: true }); } : null,
           oncontextmenu: e => { e.preventDefault(); note ? this.fileMenu(e, p) : this.otherFileMenu(e, p); },
-          ondragstart: note ? e => e.dataTransfer.setData('text/x-maxidian', JSON.stringify({ type: 'file', path: p })) : null,
+          ondragstart: note ? e => { e.dataTransfer.setData('text/x-maxidian', JSON.stringify({ type: 'file', path: p })); e.dataTransfer.setData(NOTE_DRAG, p); } : null,
         }, h('div', { class: 'tree-item-inner nav-file-title-content' }, note ? noteTitle(p) : basename(p)))));
     }
     return out;
@@ -25370,7 +25460,7 @@ const App = {
         Prism.highlightElement(code);
       }
       const pre = code.parentElement;
-      if (!pre.querySelector('.copy-code-button')) pre.append(h('button', {
+      if (!pre.querySelector('.copy-code-button')) CodeWrap.attach(pre, h('button', {
         class: 'copy-code-button', type: 'button', title: 'Copy code',
         onclick: async e => { e.preventDefault(); e.stopPropagation(); toast(await copyText(code.textContent) ? 'Copied' : 'Copy failed'); },
       }, 'Copy'));
@@ -25424,7 +25514,7 @@ const App = {
 
   async onPreviewClick(e, split = false) {
     const doc = split ? Split.doc : this.cur, preview = split ? Split.preview : this.el.preview;
-    if (!doc || e.target.closest('.copy-code-button, .mx-inline-copy, .mx-copyable')) return;
+    if (!doc || e.target.closest('.mx-code-tools, .copy-code-button, .mx-inline-copy, .mx-copyable')) return;
     const img = e.target.closest('img[data-vault-path]');
     if (img) { e.preventDefault(); return this.viewImage(img); }
     const a = e.target.closest('a');
@@ -26353,7 +26443,7 @@ const App = {
   async richHtml(doc) {
     const root = h('div', { html: renderMarkdown(doc.text) });
     await this.postProcess(root, doc.path, 0);
-    $$('.copy-code-button, .mx-inline-copy, .markdown-embed-link', root).forEach(el => el.remove());
+    $$('.mx-code-tools, .copy-code-button, .mx-inline-copy, .markdown-embed-link', root).forEach(el => el.remove());
     for (const input of $$('input.task-list-item-checkbox', root)) input.replaceWith(document.createTextNode(input.checked ? '☑ ' : '☐ '));
     for (const el of $$('h1, h2, h3, h4, h5, h6', root)) el.style.fontSize = ({H1:'2em', H2:'1.5em', H3:'1.25em', H4:'1.1em', H5:'1em', H6:'0.9em'})[el.tagName];
     for (const el of $$('code', root)) el.style.cssText = 'font-family:monospace;background:#f1f1f1';
@@ -26625,6 +26715,11 @@ Object.assign(App, {
     const lineWidth = h('input', { type: 'number', min: '300', max: '4000', step: '50', placeholder: 'theme', 'aria-label': 'Maximum text width in pixels' });
     lineWidth.value = State.data.editor.lineWidth || '';
     lineWidth.addEventListener('change', () => { State.data.editor.lineWidth = Number(lineWidth.value); this.applyLineWidth(); lineWidth.value = State.data.editor.lineWidth || ''; State.save(); });
+    const dateFormat = h('input', { type: 'text', placeholder: DATE_FORMAT, spellcheck: 'false', 'aria-label': 'Date format' });
+    dateFormat.value = State.data.editor.dateFormat || '';
+    const dateHint = () => 'Inserted by the toolbar date button' + (this.keyLabel('date') ? ' and ' + this.keyLabel('date') : '') + '. Tokens: YYYY YY MMMM MMM MM M DD D Do dddd ddd HH mm ss; [text] is literal. Now: '
+      + dailyFormat(dateFormat.value.trim() || DATE_FORMAT);
+    dateFormat.addEventListener('input', () => { State.data.editor.dateFormat = dateFormat.value; dateFormat.closest('.setting-item').querySelector('.setting-item-description').textContent = dateHint(); State.save(); });
     // Current Style Settings value: Maxidian override, else the vault's Style Settings data, else Maxidian's default.
     const styleValue = (sec, s) => (s.id in st.overrides ? st.overrides[s.id] : Theme.styleData[sec.id + '@@' + s.id]) ?? Theme.defaults[s.id] ?? s.default;
     let rainbow = null, rainbowOpacity = null;
@@ -26692,6 +26787,7 @@ Object.assign(App, {
       row('Editing view', 'Live Preview hides Markdown markup except where the cursor is; Source mode shows all of it. Applies to every open note at once; a note in Reading view stays there.'
         + (this.keyLabel('live') ? ' Hotkey: ' + this.keyLabel('live') + '.' : ''),
         sel(State.data.editor.live !== false ? 'live' : 'source', [['live', 'Live Preview'], ['source', 'Source mode']], v => this.setEditorOpt('live', v === 'live'))),
+      row('Date format', dateHint(), dateFormat),
       row('Autosave delay (ms)', 'Wait after typing before saving. 250–60000 ms.', saveDelay),
       row('Save when leaving a note', 'Save immediately when you switch notes or tabs or the window loses focus. When off, the autosave delay still applies.', toggle(State.data.editor.saveOnLeave !== false, v => { State.data.editor.saveOnLeave = v; State.save(); })),
       row('Maximum text width (px)', 'Width of the text column in Reading view and Editing view, 300–4000. Blank uses the theme default.', lineWidth),
@@ -26939,7 +27035,7 @@ Object.assign(App, {
       bold: w => toggleWrap(w, '**'), italic: w => toggleWrap(w, '*'), strike: w => toggleWrap(w, '~~'), mark: w => toggleWrap(w, '=='),
       code: w => toggleWrap(w, '`'), link: w => insertLink(w), wikilink: w => insertWikilink(w),
       task: w => toggleCheckbox(w), ul: w => toggleLinePrefix(w, '- '), ol: w => toggleLinePrefix(w, '1. '), quote: w => toggleLinePrefix(w, '> '), heading: w => cycleHeading(w),
-      table: w => formatTableAtCursor(w),
+      table: w => formatTableAtCursor(w), date: w => insertDate(w),
     };
     $$('[data-action]').forEach(b => {
       b.addEventListener('mousedown', e => e.preventDefault()); // preserve the editor selection
@@ -27873,6 +27969,8 @@ Object.assign(App, {
     const destination = joinPath(folder, basename(path));
     if (destination === path || type === 'folder' && (folder + '/').startsWith(path + '/')) return false;
     const moved = type === 'folder' ? await this.renameFolder(path, destination) : await this.renameFile(path, destination);
+    // Last notice of the move (after the link-update counts), so the end of a long move is unmistakable.
+    if (moved) toast(`Successfully moved "${basename(path)}" to ${folder || '/ (vault root)'}`, 5000).classList.add('mx-moved-notice');
     if (moved && State.data.files.expandOnMove) {
       this.revealFolder(folder);
       // revealFolder re-renders the tree, so re-apply the settled flash on the moved row.
@@ -28154,6 +28252,7 @@ const Hotkeys = {
     { id: 'italic', label: 'Italic', keys: ['Ctrl+I'], scope: 'editor', edit: true, run: v => { toggleWrap(v, '*'); } },
     { id: 'strike', label: 'Strikethrough', keys: ['Ctrl+Shift+X'], scope: 'editor', edit: true, run: v => { toggleWrap(v, '~~'); } },
     { id: 'link', label: 'Insert link', keys: ['Ctrl+K'], scope: 'editor', edit: true, run: v => { insertLink(v); } },
+    { id: 'date', label: 'Insert current date (format in Settings > Editor)', keys: ['Alt+Shift+D'], scope: 'editor', edit: true, run: v => { insertDate(v); } },
     { id: 'task', label: 'Toggle checkbox', keys: ['Ctrl+L'], scope: 'editor', edit: true, run: v => { toggleCheckbox(v); } },
     { id: 'redo', label: 'Redo (Ctrl+Y also redoes)', keys: ['Ctrl+Shift+Z'], scope: 'editor', edit: true, run: v => CM.redo(v) },
     { id: 'indent', label: 'Indent / next table cell', keys: ['Tab'], scope: 'editor', edit: true, run: v => { tabCmd(v, false); } },

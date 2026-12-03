@@ -1,7 +1,8 @@
 ### New
-- **Copy link** from the right-click menu in Live Preview or Reading view. The menu copies the full URL for a web link or a wiki link for a vault note. Right-click keeps the link rendered.
-- **Remove from note…** is available in the image viewer and the image's right-click menu. The viewer button stays visible while a large image is zoomed or scrolled. You can also press `Delete` in the viewer. Removal asks for confirmation, supports undo, and keeps the image file in the vault.
-- **Edit tables in place in Live Preview.** Click a rendered cell to edit it. `Tab` / `Shift+Tab`, `Enter` and the arrow keys move between cells. `Enter` on the last row adds a row, and `Esc` leaves the table. A `|` typed in a cell is escaped automatically.
+- **Insert current date**: a toolbar button and `Alt+Shift+D` (remappable in Settings > Hotkeys). The format is set in Settings > Editor > **Date format**, using Obsidian tokens such as `YYYY-MM-DD`, `dddd, D MMMM YYYY` or `HH:mm`, with `[text]` for literal text. The setting shows a live preview as you type.
+- **Word wrap for code blocks**: a **Wrap** button under **Copy**. It glows red while wrapping is on, and the setting applies to every note. With wrapping off, a block whose lines run past the edge gets a red right border.
+- **Drag a note from the file tree into the editor** to insert a link to it at the drop point.
+- **Move to…** ends with a "Successfully moved" notice.
 
 ### Fixed
-- Right-clicking an image in Live Preview no longer moves the cursor.
+- **Make link** in the selection menu now always opens the URL prompt. Before, it could do nothing while the browser waited on a clipboard permission.
