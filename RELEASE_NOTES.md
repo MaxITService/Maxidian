@@ -1,8 +1,9 @@
 ### New
-- **Insert current date**: a toolbar button and `Alt+Shift+D` (remappable in Settings > Hotkeys). The format is set in Settings > Editor > **Date format**, using Obsidian tokens such as `YYYY-MM-DD`, `dddd, D MMMM YYYY` or `HH:mm`, with `[text]` for literal text. The setting shows a live preview as you type.
-- **Word wrap for code blocks**: a **Wrap** button under **Copy**. It glows red while wrapping is on, and the setting applies to every note. With wrapping off, a block whose lines run past the edge gets a red right border.
-- **Drag a note from the file tree into the editor** to insert a link to it at the drop point.
-- **Move to…** ends with a "Successfully moved" notice.
+- **Settings > Help lists every shortcut and feature**, grouped and with a filter box: navigation, editing, tables, find & replace, search, files and tabs, Reading view, Live Preview and vault safety. Remappable shortcuts show your current keys.
+- **Better vault search.** Fuzzy search requires all words and ranks literal title, alias and heading matches first, then phrases, then scattered words. English and Russian word forms match. A wrong keyboard layout gets a suggestion. Large searches run in the background and stay responsive.
+- **Opening a search result in Reading view** scrolls to and flashes the exact match, including text inside links, formatting and code.
 
 ### Fixed
-- **Make link** in the selection menu now always opens the URL prompt. Before, it could do nothing while the browser waited on a clipboard permission.
+- Jumping to a heading works when the heading contains inline code, links, reference links or HTML entities.
+- A tag property that isn't a valid tag (for example a number) is shown as text instead of an empty pill.
+- A note that fails to index no longer breaks search for the rest of the vault.

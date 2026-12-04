@@ -1005,6 +1005,7 @@ input.task-list-item-checkbox:checked::after {
 .mx-hotkeys kbd { white-space: nowrap; }
 .mx-hk-help, .mx-help-intro { color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .mx-hk-group, .mx-help-group { margin: 14px 0 4px; font-weight: var(--font-semibold); color: var(--text-muted); font-size: var(--font-ui-small); text-transform: uppercase; letter-spacing: .04em; }
+.mx-help-filter { width: 100%; margin: 8px 0 4px; }
 .mx-hk-row { display: grid; grid-template-columns: minmax(140px, 1fr) auto; align-items: center; gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--background-modifier-border); }
 .mx-hk-row.is-recording { background: var(--background-modifier-hover); }
 .mx-hk-label { font-size: var(--font-ui-small); }
@@ -14115,6 +14116,16 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
 .mod-sidedock .workspace-tab-header-container-inner { flex: 0 1 auto; max-width: 100%; }
 .mod-sidedock .workspace-tab-header { max-width: 100%; }
 .mod-sidedock .workspace-tab-header .workspace-tab-header-inner-title { max-width: none; }
+
+/* Ranked search modal: path/alias badge, non-selectable "Similar spellings" separator, clickable layout suggestion. */
+.mx-search-head { display: flex; align-items: baseline; gap: var(--size-4-2); }
+.mx-search-head .suggestion-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-match-badge { flex: none; padding: 0 6px; border-radius: 10px; background: var(--background-modifier-border); color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.4; }
+.mx-search-sep { padding: var(--size-4-2) var(--size-4-3) var(--size-2-2); margin-top: var(--size-4-1); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); color: var(--text-faint); text-transform: uppercase; letter-spacing: .04em; user-select: none; }
+.mx-search-sep:first-child { margin-top: 0; border-top: 0; padding-top: var(--size-2-2); }
+.mx-search-status:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--size-4-2); }
+.mx-did-you-mean { background: transparent; box-shadow: none; min-height: 0; height: auto; padding: 0 2px; border: 0; color: var(--text-accent); font-size: inherit; cursor: pointer; }
+.mx-did-you-mean:hover { background: transparent; text-decoration: underline; }
 </style>
 </head>
 <body class="mx-app">
@@ -14258,7 +14269,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item" id="st-save" hidden></div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.6.8+ca51cd4</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.6.9+5a8349b</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19779,6 +19790,13 @@ const CALLOUT_ICONS = {
 };
 
 const md = new marked.Marked({ gfm: true, breaks: true });
+const wikiLabel = t => t.alias || t.target.replace(/#\^?/, ' > ').replace(/^ > /, '');
+
+function renderListItem(text, task, checked, span) {
+  const source = span ? ` data-list-start="${span[0]}" data-list-end="${span[1]}"` : '';
+  const checkbox = task ? ` class="task-list-item${checked ? ' is-checked' : ''}" data-task="${checked ? 'x' : ''}"` : '';
+  return `<li${checkbox}${source} dir="auto">${text}</li>\n`;
+}
 
 md.use({
   extensions: [
@@ -19817,7 +19835,7 @@ md.use({
         if (m) return { type: 'wikiLink', raw: m[0], target: m[1].replace(/\\$/, '').trim(), alias: m[2] };
       },
       renderer(t) {
-        const shown = t.alias != null && t.alias !== '' ? t.alias : t.target.replace(/#\^?/, ' > ').replace(/^ > /, '');
+        const shown = wikiLabel(t);
         return `<a class="internal-link" data-href="${escapeHtml(t.target)}" href="#">${escapeHtml(shown)}</a>`;
       },
     },
@@ -19844,10 +19862,7 @@ md.use({
     heading(text, level, raw) {
       return `<h${level} data-heading="${escapeHtml(raw)}" dir="auto">${text}</h${level}>\n`;
     },
-    listitem(text, task, checked) {
-      if (!task) return `<li dir="auto">${text}</li>\n`;
-      return `<li class="task-list-item${checked ? ' is-checked' : ''}" data-task="${checked ? 'x' : ''}" dir="auto">${text}</li>\n`;
-    },
+    listitem: renderListItem,
     checkbox(checked) {
       return `<input class="task-list-item-checkbox" type="checkbox"${checked ? ' checked' : ''}>`;
     },
@@ -19883,6 +19898,10 @@ md.use({
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 /* DOMPurify's default URI allow-list plus file: and obsidian: (they keep their href so a click can open or explain them). */
 const URI_OK = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file|obsidian):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+const tagProperty = /^tags?$/i;
+function propertyTags(value) {
+  return [].concat(value).flatMap(v => v.split(/[\s,]+/)).map(t => t.replace(/^#/, '')).filter(t => TAG_ANY_NONDIGIT.test(t));
+}
 /* A name ending in a file extension the vault handles is a vault link even with an @ in it (x@y.md, img@2x.png). */
 const VAULT_EXT_RE = /\.(?:md|canvas|base|pdf|png|jpe?g|gif|svg|webp|avif|bmp|ico|mp3|wav|ogg|m4a|flac|webm|mp4|mov|mkv|ogv|txt|json|csv|js|css|html?|xml|ya?ml|log|zip)$/i;
 function emailHref(s) {
@@ -19900,34 +19919,70 @@ function splitFrontmatter(text) {
   return m ? { yaml: m[1], body: text.slice(m[0].length), offset: m[0].length } : { yaml: null, body: text, offset: 0 };
 }
 
+function stripPropertyComment(raw, hashTags = false) {
+  const quoted = raw.match(/^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')/);
+  // Keep numbered references in plain text and consecutive hashtags in tag properties.
+  const separator = quoted ? /[ \t]+#/g : hashTags ? /[ \t]+#(?=[ \t]|$)/g : /[ \t]+#(?!\d)/g;
+  separator.lastIndex = quoted?.[0].length || 0;
+  return raw.slice(0, separator.exec(raw)?.index ?? raw.length);
+}
+
 // Parse only simple scalar and sequence properties; preserve complex YAML as raw text.
-function parseProperties(yaml) {
+function parseProperties(yaml, only) {
+  if (only) {
+    // Index a single top-level property even if a different property needs raw YAML rendering.
+    return yaml.split(/\n(?=(?!#|-[ \t])\S)/).flatMap(block => {
+      const key = /^([\w.-]+):/.exec(block)?.[1];
+      return key?.toLowerCase() === only ? parseProperties(block) || [] : [];
+    });
+  }
   const entries = [];
   const scalar = raw => {
     const s = raw.trim();
     if (!s) return '';
     if (s[0] === '"') { try { const v = JSON.parse(s); return typeof v === 'string' ? v : null; } catch { return null; } }
     if (s[0] === "'") return /^'(?:[^']|'')*'$/.test(s) ? s.slice(1, -1).replace(/''/g, "'") : null;
-    if (/^[\[{>&*!|%@`]|:\s|\s#|[\]}]$/.test(s)) return null;
+    if (/^[\[{>&*!|%@`]|:\s|[\]}]$/.test(s)) return null;
     return s;
   };
+  const flowItem = /[ \t]*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,'"\]\s][^,\]]*|)[ \t]*([,\]])/y;
+  const sequenceComment = /\n(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]*-[ \t]+/y;
+  let end = -1;
   for (const line of yaml.split('\n')) {
-    if (!line.trim()) continue;
-    const item = line.match(/^\s+-\s+(.+)$/);
+    end += line.length + 1;
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const item = line.match(/^[ \t]*-[ \t]+(.+)$/);
     if (item && entries.length && Array.isArray(entries.at(-1)[1])) {
-      const v = scalar(item[1]); if (v == null) return null; entries.at(-1)[1].push(v); continue;
+      const values = entries.at(-1)[1];
+      const v = scalar(stripPropertyComment(item[1]));
+      if (v == null) return null;
+      values.push(v); continue;
     }
     const m = line.match(/^([\w.-]+):(?:\s+(.*))?\s*$/);
     if (!m) return null;
     const raw = (m[2] || '').trim();
-    if (!raw) { entries.push([m[1], []]); continue; }
+    sequenceComment.lastIndex = end;
+    if (!raw || /^#(?:[ \t]|$)/.test(raw) ||
+        (raw.startsWith('#') && /^(?:aliases|tags?)$/i.test(m[1]) && sequenceComment.test(yaml))) {
+      entries.push([m[1], []]); continue;
+    }
     if (raw.startsWith('[')) {
-      if (!raw.endsWith(']')) return null;
-      const parts = raw.slice(1, -1).match(/(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,])+/g) || [];
-      const vals = parts.map(scalar); if (vals.some(v => v == null)) return null;
+      const vals = [];
+      flowItem.lastIndex = 1;
+      while (true) {
+        const part = flowItem.exec(raw);
+        if (!part) return null;
+        const v = scalar(part[1]);
+        if (v == null) return null;
+        if (part[1]) vals.push(v);
+        if (part[2] === ']') break;
+      }
+      if (!/^(?:[ \t]+#.*)?$/.test(raw.slice(flowItem.lastIndex))) return null;
       entries.push([m[1], vals]); continue;
     }
-    const v = scalar(raw); if (v == null) return null; entries.push([m[1], v]);
+    const v = scalar(stripPropertyComment(raw, tagProperty.test(m[1]) && raw.startsWith('#')));
+    if (v == null) return null;
+    entries.push([m[1], v]);
   }
   return entries;
 }
@@ -19935,32 +19990,140 @@ function parseProperties(yaml) {
 function renderProperties(yaml) {
   const entries = parseProperties(yaml);
   if (!entries) return `<pre class="frontmatter"><code>${escapeHtml(yaml)}</code></pre>`;
-  const value = (v, key) => {
-    if (key.toLowerCase() === 'tags') return `<a href="#" class="tag" data-tag="${escapeHtml(v.replace(/^#/, ''))}">#${escapeHtml(v.replace(/^#/, ''))}</a>`;
-    return md.parseInline(v);
-  };
+  // A tag value that is not a valid tag (all digits, say) is shown as plain text rather than an empty pill.
+  const tagValue = v => { const tags = propertyTags(v); return tags.length ? tags.map(t => `<a href="#" class="tag" data-tag="${escapeHtml(t)}">#${escapeHtml(t)}</a>`).join(' ') : escapeHtml(String(v)); };
+  const value = (v, key) => tagProperty.test(key) ? tagValue(v) : md.parseInline(v);
   return `<div class="metadata-content"><div class="metadata-properties">${entries.map(([key, v]) =>
     `<div class="metadata-property" data-property-key="${escapeHtml(key)}"><div class="metadata-property-key"><span class="metadata-property-key-input">${escapeHtml(key)}</span></div><div class="metadata-property-value">${Array.isArray(v) ? `<div class="multi-select-container">${v.map(x => `<div class="multi-select-pill"><div class="multi-select-pill-content">${value(x, key)}</div></div>`).join('')}</div>` : value(v, key)}</div></div>`
   ).join('')}</div></div>`;
 }
 
+// Match Marked's preprocessing while keeping coordinates in the original UTF-16 source.
+function markdownBlockSource(source) {
+  const shifts = [];
+  let shift = 0;
+  const text = source.replace(/\r\n?|^( *)(\t+)/gm, (raw, spaces, tabs, i) => {
+    const normalized = tabs ? spaces + '    '.repeat(tabs.length) : '\n';
+    shift += raw.length - normalized.length;
+    shifts.push([i + raw.length - shift, shift, i + (spaces?.length || 0)]);
+    return normalized;
+  });
+  const original = pos => {
+    let lo = 0, hi = shifts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (shifts[mid][0] <= pos) lo = mid + 1; else hi = mid;
+    }
+    const mapped = pos + (shifts[lo - 1]?.[1] || 0);
+    return shifts[lo] ? Math.min(mapped, shifts[lo][2]) : mapped;
+  };
+  return { text, original };
+}
+
+function previewTokens(body, { blocksOnly = false, listSpans = false, deadline = Infinity } = {}) {
+  const root = markdownBlockSource(body), frames = new WeakMap();
+  let frame;
+  const checkDeadline = () => {
+    if (deadline !== Infinity && performance.now() > deadline) throw new RangeError('Markdown block scan exceeded its budget');
+  };
+  // Observe each lexer step. Definitions consume input without adding a token,
+  // and a later step can extend a previous token, so summing raw lengths can drift.
+  function observe(src, tokens) {
+    checkDeadline();
+    if (!frame || tokens !== frame.tokens) return;
+    if (tokens.length > frame.starts.length) frame.starts.push(frame.start);
+    frame.start = frame.text.length - src.length;
+  }
+  const extensions = md.defaults.extensions;
+  const lexer = new marked.Lexer({ ...md.defaults, extensions: { ...extensions, block: [observe, ...extensions.block] } });
+  const blockTokens = lexer.blockTokens;
+  lexer.blockTokens = function (src, tokens = []) {
+    if (!listSpans && tokens !== this.tokens) return blockTokens.call(this, src, tokens);
+    const outer = frame;
+    frame = { ...(outer ? markdownBlockSource(src) : root), tokens, starts: [], start: 0 };
+    try {
+      blockTokens.call(this, frame.text, tokens);
+      if (tokens.length > frame.starts.length) frame.starts.push(frame.start);
+      frames.set(tokens, frame);
+      return tokens;
+    } finally { frame = outer; }
+  };
+  const tokens = blocksOnly ? lexer.blockTokens(root.text, lexer.tokens) : lexer.lex(root.text);
+  checkDeadline();
+  const positions = frames.get(tokens).starts;
+  return { tokens, starts: positions.map(root.original),
+    end: (i, length) => root.original(positions[i] + length),
+    ...(listSpans ? { frames, positions } : {}) };
+}
+
+// Marked removes list and quote prefixes before tokenizing their children. Project each
+// child line back onto its corresponding parent line, including lazy continuations.
+function markdownChildSource(raw, text, original) {
+  const sourceLines = raw.split('\n'), lines = [], starts = [];
+  let start = 0, sourceStart = 0;
+  for (const [i, line] of text.split('\n').entries()) {
+    const source = sourceLines[i] || '';
+    const at = line ? source.lastIndexOf(line) : source.length;
+    starts.push(start);
+    lines.push({ start: sourceStart + (at < 0 ? source.length - line.length : at), min: sourceStart });
+    start += line.length + 1;
+    sourceStart += source.length + 1;
+  }
+  return pos => {
+    let lo = 0, hi = starts.length;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= pos) lo = mid; else hi = mid;
+    }
+    return original(Math.max(lines[lo].min, lines[lo].start + pos - starts[lo]));
+  };
+}
+
+function markdownListSpans(token, start, original, frames, spans = []) {
+  const descend = (raw, text, children, from) => {
+    const frame = frames.get(children);
+    if (!frame) return;
+    const project = markdownChildSource(raw, text, pos => original(from + pos));
+    for (const [i, child] of children.entries()) {
+      if (child.type === 'list' || child.type === 'blockquote')
+        markdownListSpans(child, frame.starts[i], pos => project(frame.original(pos)), frames, spans);
+    }
+  };
+  if (token.type === 'blockquote') descend(token.raw, token.text, token.tokens, start);
+  if (token.type === 'list') for (const item of token.items) {
+    const end = start + item.raw.length;
+    descend(item.raw, item.text, item.tokens, start);
+    // The parser calls listitem after rendering the item's children.
+    spans.push([original(start), original(end)]);
+    start = end;
+  }
+  return spans;
+}
+
 /* Renders top-level blocks one by one so every block carries its source
    offset (data-off) -> clicking the preview puts the caret at the same spot. */
-function renderMarkdown(text) {
+function renderMarkdown(text, listSpans = false) {
   const { yaml, body, offset } = splitFrontmatter(text);
   let html = '';
   if (yaml != null) {
     html += `<div class="el-pre mod-frontmatter" data-off="0"><div class="metadata-container"><details class="mx-props" open><summary class="metadata-properties-heading">Properties</summary>${renderProperties(yaml)}</details></div></div>`;
   }
-  const tokens = md.lexer(body);
-  let off = offset;
-  for (const tok of tokens) {
-    const start = off;
-    off += tok.raw.length;
+  const { tokens, starts, frames, positions } = previewTokens(body, { listSpans });
+  for (const [i, tok] of tokens.entries()) {
     if (tok.type === 'space') continue;
+    const start = offset + starts[i];
     const one = [tok]; one.links = tokens.links;
     let inner;
-    try { inner = md.parser(one); } catch (e) { inner = `<pre>${escapeHtml(tok.raw)}</pre>`; }
+    try {
+      let options;
+      if (listSpans && (tok.type === 'list' || tok.type === 'blockquote')) {
+        const spans = markdownListSpans(tok, positions[i], pos => offset + frames.get(tokens).original(pos), frames);
+        let next = 0;
+        options = { ...md.defaults, renderer: Object.create(md.defaults.renderer) };
+        options.renderer.listitem = (content, task, checked) => renderListItem(content, task, checked, spans[next++]);
+      }
+      inner = md.parser(one, options);
+    } catch (e) { inner = `<pre>${escapeHtml(tok.raw)}</pre>`; }
     const cls = tok.type === 'heading' ? 'el-h' + tok.depth : tok.type === 'list' ? (tok.ordered ? 'el-ol' : 'el-ul') : tok.type === 'code' ? 'el-pre' : tok.type === 'paragraph' ? 'el-p' : 'el-' + tok.type;
     html += `<div class="${cls}" data-off="${start}">${inner}</div>`;
   }
@@ -20008,22 +20171,107 @@ function extractHeadings(text) {
   return out;
 }
 
+// Reference definitions ([label]: url "title") in Marked's link-map shape, for reading headings like "## [Docs][ref]".
+function markdownRefLinks(text) {
+  if (!/^ {0,3}\[[^\]\n]+\]:/m.test(text)) return null;
+  const links = {};
+  for (const m of text.matchAll(/^ {0,3}\[([^\]\n]+)\]:[ \t]*<?([^\s>]+)>?(?:[ \t]+(?:"([^"\n]*)"|'([^'\n]*)'|\(([^)\n]*)\)))?[ \t]*$/gm)) {
+    const key = m[1].trim().replace(/\s+/g, ' ').toLowerCase();
+    if (key && !Object.hasOwn(links, key)) links[key] = { href: m[2], title: m[3] ?? m[4] ?? m[5] ?? '' };
+  }
+  return links;
+}
+
 // Headings with source offsets for the outline; skips frontmatter and fenced code.
 function outlineHeadings(text) {
-  const { body, offset } = splitFrontmatter(text), out = [];
+  const { body, offset } = splitFrontmatter(text), out = [], links = markdownRefLinks(text);
   let off = offset, fence = null;
   for (const line of body.split('\n')) {
     const step = linkFence(line, fence); fence = step.fence;
     if (!step.marker && !fence) {
       const m = line.match(/^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/);
-      if (m && m[2]) out.push({ level: m[1].length, text: plainInline(m[2]), off });
+      if (m && m[2]) out.push({ level: m[1].length, text: headingInline(m[2], links).text, off });
     }
     off += line.length + 1;
   }
   return out;
 }
+
+const inlineEntities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', colon: ':' };
+function inlineText(s) {
+  return s.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z\d]*);/gi, (raw, entity) => {
+    if (entity[0] !== '#') {
+      if (Object.hasOwn(inlineEntities, entity)) return inlineEntities[entity];
+      if (typeof document === 'undefined') return raw;
+      const box = inlineText.box ||= document.createElement('textarea');
+      box.innerHTML = raw;
+      return box.value;
+    }
+    const n = /^#x/i.test(entity) ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\ufffd';
+  });
+}
+
+// Extract display text and the source ranges whose terms should rank as body text.
+function headingInline(raw, links) {
+  if (!/[\\`*_~=[\]<!&#%\^\n]/.test(raw)) return { text: raw.trim(), hidden: [] };
+  try {
+    if (raw.length <= 4096) {
+      const lexer = new marked.Lexer({ ...md.defaults });
+      if (links) lexer.tokens.links = links;
+      const hidden = [];
+      const hide = (from, to) => { if (from < to) hidden.push(from, to); };
+      function label(tokens, start) {
+        let text = '';
+        for (const token of tokens) {
+          const end = start + token.raw.length;
+          if (token.type === 'wikiLink') {
+            if (token.alias) hide(start, start + token.raw.indexOf('|') + 1);
+            text += wikiLabel(token);
+          } else if (token.type === 'tag') text += '#' + token.tag;
+          else if (token.type === 'br') text += ' ';
+          else if (['image', 'wikiEmbed', 'html', 'comment', 'blockId'].includes(token.type)) hide(start, end);
+          else if (token.tokens) {
+            const length = token.tokens.reduce((n, child) => n + child.raw.length, 0);
+            const prefix = token.type === 'link' ? Number(/^[<[]/.test(token.raw)) : (token.raw.length - length) / 2;
+            const from = start + prefix, to = from + length;
+            text += label(token.tokens, from);
+            if (token.type === 'link') hide(to, end);
+          } else text += inlineText(token.text ?? token.raw);
+          start = end;
+        }
+        return text;
+      }
+      const text = label(lexer.inlineTokens(raw), 0).trim();
+      return { text, hidden };
+    }
+  } catch { /* A heading can still be indexed when its inline markup cannot be parsed. */ }
+  const hidden = [];
+  const shown = raw.replace(/%%[\s\S]*?%%/g, (comment, at) => { hidden.push(at, at + comment.length); return ''; });
+  return { text: plainInline(shown), hidden };
+}
+
 function plainInline(s) {
-  return s.replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, a, b) => b || a).replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_=~`]+/g, '').trim();
+  return s.replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_, a, b) => b || a)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(`+)[\s\S]*?\1(?!`)|==(?=\S)([\s\S]*?\S)==|~~(?=[^\s~])([\s\S]*?[^\s~])~~(?!~)/g,
+      (raw, ticks, highlight, strike) => ticks ? raw : highlight ?? strike)
+    .replace(/[*`]+/g, '')
+    .replace(/_+/g, (m, i, text) => /[\p{L}\p{N}]$/u.test(text.slice(Math.max(0, i - 2), i)) &&
+      /^[\p{L}\p{N}]/u.test(text.slice(i + m.length, i + m.length + 2)) ? m : '').trim();
+}
+// Heading text without the inline-code copy buttons and other controls Reading view adds.
+function renderedHeadingText(el) {
+  const copy = el.cloneNode(true);
+  for (const b of copy.querySelectorAll('button, .mx-code-tools')) b.remove();
+  return copy.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function findRenderedHeading(root, sub, partial = false) {
+  const want = sub.trim().toLowerCase(), headings = $$('[data-heading]', root);
+  const names = headings.map(h => [renderedHeadingText(h), headingInline(h.dataset.heading).text.toLowerCase(), h.dataset.heading.trim().toLowerCase()]);
+  const at = names.findIndex(n => n.includes(want));
+  if (at >= 0) return headings[at];
+  return partial ? headings[names.findIndex(n => n.some(s => s.includes(want)))] || null : null;
 }
 function findHeading(text, sub) {
   const want = sub.trim().toLowerCase();
@@ -20035,7 +20283,7 @@ function findHeading(text, sub) {
 function noteTags(text) {
   const out = new Set(), { yaml, body } = splitFrontmatter(text);
   if (yaml != null) for (const [k, v] of parseProperties(yaml) || [])
-    if (/^tags?$/i.test(k)) for (const t of [].concat(v).flatMap(x => x.split(/[\s,]+/))) { const tag = t.replace(/^#/, ''); if (TAG_ANY_NONDIGIT.test(tag)) out.add(tag); }
+    if (tagProperty.test(k)) for (const tag of propertyTags(v)) out.add(tag);
   let fence = null, comment = false;
   for (const line of body.split('\n')) {
     if (!comment) { const step = linkFence(line, fence); fence = step.fence; if (step.marker) continue; }
@@ -20052,45 +20300,930 @@ function stripForIndex(text) {
   return text.replace(/^---\n[\s\S]*?\n---/, m => m.replace(/^\w+:/gm, ' ')).replace(/[*_~=`>#\[\]|]+/g, ' ');
 }
 
-/* ===== src/js/50-search.js ===== */
-/* ---------- full-text fuzzy search index (MiniSearch, same engine Omnisearch uses) ----------
-   Built in memory when a vault opens (every .md is read once), then kept
-   current on save / reload / create. Also caches text + headings per note. */
+/* ===== src/js/49-rank.js ===== */
+/* Shared positional ranker for vault search. All public offsets index the original UTF-16 source. */
+function createRank(readBlocks, readHeading) {
+  const pattern = /[\p{L}\p{N}]+(?:[+#]+(?![\p{L}\p{N}+#])|(?:[.'’-][\p{L}\p{N}]+)*)/gu;
+  const strip = s => s.toLowerCase().normalize('NFD').replace(/ς/g, 'σ').replace(/и\u0306/g, 'й').replace(/\p{M}/gu, '');
+  const simple = /^[\x00-\x7fа-яА-ЯёЁ]*$/;
+  const lowerSimple = s => s.toLowerCase().replace(/ё/g, 'е');
+  const normalize = raw => simple.test(raw) ? lowerSimple(raw) : strip(raw);
+  const foldRuns = /([\x00-\x7fа-яА-ЯёЁ]+)(?!\p{M})|\P{M}\p{M}*|\p{M}+/gu;
+  function sourceMap(raw, length) {
+    foldRuns.lastIndex = 0;
+    let map, out = 0;
+    for (let m; (m = foldRuns.exec(raw));) {
+      const start = m.index, size = m[0].length, count = m[1] ? size : strip(m[0]).length;
+      if (!map && !m[1] && (size !== 1 || count !== 1)) {
+        map = new Uint32Array(length + 1);
+        for (let i = 0; i < out; i++) map[i] = i;
+      }
+      if (map && m[1]) for (let i = 0; i < count; i++) map[out + i] = start + i;
+      else if (map) map.fill(start, out, out + count);
+      out += count;
+    }
+    if (map) map[length] = raw.length;
+    return map;
+  }
+  function fold(raw) {
+    if (simple.test(raw)) return { s: lowerSimple(raw) };
+    const s = strip(raw);
+    // A non-mark BMP character emits at least one unit. If the total length stayed
+    // the same, all spans are identity spans. Surrogate pairs still need grouping.
+    if (s.length === raw.length && !/\p{M}|[\u{10000}-\u{10ffff}]/u.test(raw)) return { s };
+    return { s, get map() {
+      const map = sourceMap(raw, s.length);
+      Object.defineProperty(this, 'map', { value: map });
+      return map;
+    } };
+  }
 
-const normalizeTerm = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  // Every folded unit of an expanded source character and its attached marks shares a start.
+  // After accepting a partial hit, skip the rest of that source span so replacements stay disjoint.
+  function* literalRanges(hay, raw, needle, wholeWord, overlap = false) {
+    if (!needle) return;
+    let i = hay.s.indexOf(needle);
+    if (i < 0) return;
+    const map = hay.map;
+    for (; i >= 0;) {
+      const end = i + needle.length;
+      let a = i, b = end, next = end, partial = false;
+      if (map) {
+        a = map[i];
+        while (map[next] === map[end - 1]) next++;
+        b = map[next];
+        partial = next !== end || map[i - 1] === a;
+      }
+      const splitsPair = raw.codePointAt(a - 1) > 0xffff || raw.codePointAt(b - 1) > 0xffff;
+      const ok = !splitsPair && (!wholeWord || (!partial && !notBounded(raw, a, b)));
+      if (ok) yield [a, b];
+      i = hay.s.indexOf(needle, ok && !overlap ? next : i + 1);
+    }
+  }
+
+  // Compounds have both a whole posting and postings for their parts. A query keeps the whole spelling.
+  function tokens(s) {
+    const out = [];
+    for (const m of s.matchAll(pattern)) {
+      out.push({ t: m[0], from: m.index, to: m.index + m[0].length });
+      if (/[.'’-]/.test(m[0])) for (const p of m[0].matchAll(/[\p{L}\p{N}]+/gu))
+        out.push({ t: p[0], from: m.index + p.index, to: m.index + p.index + p[0].length });
+    }
+    return out;
+  }
+
+  // Snowball suffix rules. RV starts after the first vowel, R1/R2 after vowel-consonant transitions.
+  const region = (w, re, start = 0) => {
+    const m = re.exec(w.slice(start));
+    return m ? start + m.index + m[0].length : w.length;
+  };
+  function russian(w) {
+    const vc = /[аеиоуыэюя][^аеиоуыэюя]/, rv = region(w, /[аеиоуыэюя]/), r2 = region(w, vc, region(w, vc));
+    let s = w.slice(rv);
+    const cut = re => { const before = s; s = s.replace(re, ''); return s !== before; };
+    if (!cut(/(?:ившись|ывшись|ивши|ывши|ив|ыв|(?<=[ая])(?:вшись|вши|в))$/)) {
+      cut(/ся$|сь$/);
+      if (cut(/(?:ими|ыми|его|ого|ему|ому|ее|ие|ые|ое|ей|ий|ый|ой|ем|им|ым|ом|их|ых|ую|юю|ая|яя|ою|ею)$/))
+        cut(/(?:ивш|ывш|ующ|(?<=[ая])(?:ем|нн|вш|ющ|щ))$/);
+      else if (!cut(/(?:ейте|уйте|ите|ила|ыла|ена|или|ыли|ило|ыло|ено|ены|ить|ыть|ишь|ую|ей|уй|ил|ыл|им|ым|ен|ят|ует|уют|ит|ыт|ю|(?<=[ая])(?:ете|йте|ешь|нно|ла|на|ли|ем|ло|но|ет|ны|ть|й|л|н))$/))
+        cut(/(?:иями|ями|ами|ией|иям|ием|иях|ью|ия|ья|ев|ов|ие|ье|еи|ии|ей|ой|ий|ям|ем|ам|ом|ах|ях|ию|ю|а|е|и|й|о|у|ы|ь|я)$/);
+    }
+    cut(/и$/);
+    const deriv = /ость?$/.exec(s);
+    if (deriv && rv + deriv.index >= r2) s = s.slice(0, deriv.index);
+    if (!cut(/ь$/)) { cut(/ейше?$/); s = s.replace(/нн$/, 'н'); }
+    return w.slice(0, rv) + s;
+  }
+
+  const step2 = { tional:'tion', enci:'ence', anci:'ance', abli:'able', entli:'ent', izer:'ize', ization:'ize',
+    ational:'ate', ation:'ate', ator:'ate', alism:'al', aliti:'al', alli:'al', fulness:'ful', ousli:'ous',
+    ousness:'ous', iveness:'ive', iviti:'ive', biliti:'ble', bli:'ble', fulli:'ful', lessli:'less', ogi:'og', li:'' };
+  const step3 = { tional:'tion', ational:'ate', alize:'al', icate:'ic', iciti:'ic', ical:'ic', ful:'', ness:'', ative:'' };
+  const suffixRe = map => new RegExp('(?:' + Object.keys(map).sort((a,b) => b.length-a.length).join('|') + ')$');
+  const re2 = suffixRe(step2), re3 = suffixRe(step3);
+  function english(w) {
+    if (w.length < 3) return w;
+    w = w.replace(/^y|(?<=[aeiouy])y/g, 'Y');
+    const vc = /[aeiouy][^aeiouy]/, r1 = /^(gener|commun|arsen)/.exec(w)?.[0].length || region(w, vc), r2 = region(w, vc, r1);
+    const short = s => /(?:^[aeiouy][^aeiouy]|[^aeiouy][aeiouy][^aeiouywxY])$/.test(s);
+    if (/sses$/.test(w)) w = w.slice(0,-2);
+    else if (/(ied|ies)$/.test(w)) w = w.slice(0,-3) + (w.length > 4 ? 'i' : 'ie');
+    else if (!/(ss|us)$/.test(w) && /[aeiouy].+s$/.test(w)) w = w.slice(0,-1);
+    const end = /(eedly|ingly|edly|eed|ing|ed)$/.exec(w);
+    if (end) {
+      const pre = w.slice(0, end.index);
+      if (end[0].startsWith('eed')) { if (pre.length >= r1) w = pre + 'ee'; }
+      else if (/[aeiouy]/.test(pre)) {
+        w = pre;
+        if (/(at|bl|iz)$/.test(w)) w += 'e';
+        else if (/([bdfgmnprt])\1$/.test(w)) w = w.slice(0,-1);
+        else if (r1 >= w.length && short(w)) w += 'e';
+      }
+    }
+    w = w.replace(/(?<=.[^aeiouy])[yY]$/, 'i');
+    const a = re2.exec(w);
+    if (a && a.index >= r1 && (a[0] !== 'ogi' || w[a.index-1] === 'l') && (a[0] !== 'li' || /[cdeghkmnrt]/.test(w[a.index-1])))
+      w = w.slice(0,a.index) + step2[a[0]];
+    const b = re3.exec(w);
+    if (b && b.index >= (b[0] === 'ative' ? r2 : r1)) w = w.slice(0,b.index) + step3[b[0]];
+    const c = /(al|ance|ence|er|ic|able|ible|ant|ement|ment|ent|ism|ate|iti|ous|ive|ize|ion)$/.exec(w);
+    if (c && c.index >= r2 && (c[0] !== 'ion' || /[st]/.test(w[c.index-1]))) w = w.slice(0,c.index);
+    const last = w.length - 1;
+    if (w.endsWith('e') && (last >= r2 || (last >= r1 && !short(w.slice(0,-1))))) w = w.slice(0,-1);
+    else if (last >= r2 && w.endsWith('ll')) w = w.slice(0,-1);
+    return w.toLowerCase();
+  }
+  const stem = t => /^[а-я]+$/.test(t) ? russian(t) : /^[a-z]+$/.test(t) ? english(t) : t;
+  function layoutSwap(raw) {
+    const en = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.", ru = 'ёйцукенгшщзхъфывапролджэячсмитьбю';
+    const src = /[а-яё]/i.test(raw) ? ru : en, dst = src === ru ? en : ru;
+    const swapped = Array.from(raw, c => {
+      const i = src.indexOf(c.toLowerCase());
+      return i < 0 ? c : c !== c.toLowerCase() ? dst[i].toUpperCase() : dst[i];
+    }).join('');
+    return /\p{L}/u.test(raw) && Array.from(raw).some(c => /\p{L}/u.test(c) && src.includes(c.toLowerCase())) ? swapped.trim() : null;
+  }
+  const basename = path => path.split(/[\\/]/).pop().replace(/\.md$/i, '');
+  const unnumber = s => s.replace(/^(?:(?:\p{Extended_Pictographic}[\uFE0F\u200D\p{Emoji_Modifier}\p{Extended_Pictographic}]*\s+)|(?:\d+(?:\.\d+)*[.)]?(?:\s+[\s._-]*|[._]+\s*|-+\s+)))+/u, '').trim();
+  const cleanTitle = path => unnumber(basename(path));
+  function indexWords(raw) {
+    const s = normalize(raw), out = s.match(pattern) || [];
+    if (!/[.'’-]/.test(s)) return out;
+    // Keep compound parts immediately after the whole token (MiniSearch insertion order).
+    const terms = [];
+    for (const word of out) {
+      terms.push(word);
+      if (/[.'’-]/.test(word)) terms.push(...word.split(/[.'’-]/));
+    }
+    return terms;
+  }
+  const words = s => Array.from(s.matchAll(pattern), m => m[0]);
+  const compactSpace = s => s.trim().replace(/\s+/gu, ' ');
+  function prepareQuery(raw, {prefixLast = true} = {}) {
+    const text = compactSpace(normalize(raw)), ws = words(text);
+    return { raw, text, terms: ws.map((t, i) => ({ t, stem: stem(t), prefix: prefixLast && i === ws.length-1 && !/\s$/u.test(raw) })) };
+  }
+  const add = (map, key, val) => { let a = map.get(key); if (!a) map.set(key, a = []); a.push(val); };
+  function bodyOffset(text) {
+    const yaml = /^---\r?\n(?:---[ \t]*(?:\r?\n|$)|[\s\S]*?\n---[ \t]*(?:\r?\n|$))/.exec(text);
+    return yaml ? yaml[0].length : 0;
+  }
+  // Keep the search index numeric. Passage objects and field strings are materialized only for candidates.
+  const headingLine = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/d;
+  const setextLine = /^ {0,3}(?:=+|-+)[ \t]*$/;
+  const thematicBreak = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})$/;
+  function setextSpans(text, offset) {
+    const body = text.slice(offset);
+    if (!readBlocks || body.length > 256 * 1024 ||
+        !/(?:^|\n)[ \t]*[^ \t\r\n][^\n]*\n {0,3}(?:=+|-+)[ \t]*\r?(?=\n|$)/.test(body)) return null;
+    try {
+      const { tokens, starts, end } = readBlocks(body, { blocksOnly: true, deadline: performance.now() + 250 });
+      const spans = new Map();
+      for (const [i, token] of tokens.entries()) {
+        if (token.type !== 'heading') continue;
+        const underline = /\n {0,3}(?:=+|-+)[ \t]*\n*$/.exec(token.raw);
+        if (underline) spans.set(offset + starts[i], offset + end(i, underline.index));
+      }
+      return { spans, links: tokens.links };
+    } catch { return null; } // Keep plain-text indexing available on timeout or lexer failure.
+  }
+  function indexDoc(path, text, aliases, contentCounts) {
+    const folded = fold(text), map = folded.map, original = i => map ? map[i] : i;
+    const offset = bodyOffset(folded.s), lists = new Map(), fieldEnds = [], passages = [];
+    const bounds = [], setext = setextSpans(text, bodyOffset(text)), headings = {};
+    const refLinks = setext || typeof markdownRefLinks !== 'function' ? null : markdownRefLinks(text);
+    let passage = -1, setextEnd = -1;
+    const pos = () => bounds.length / 2;
+    const re = new RegExp(pattern);
+    function index(s, off, map, content) {
+      for (let m; (m = re.exec(s));) {
+        const word = m[0], from = off+m.index;
+        add(lists,word,pos());
+        if (content) contentCounts?.set(word,(contentCounts.get(word) || 0)+1);
+        if (!/[.'’-]/.test(word)) bounds.push(map ? map[from] : from,map ? map[from+word.length] : from+word.length);
+        else for (const part of word.matchAll(/[\p{L}\p{N}]+/gu)) {
+          const t = part[0], a = from+part.index, b = a+t.length;
+          add(lists,t,pos()); bounds.push(map ? map[a] : a,map ? map[b] : b);
+          if (content) contentCounts?.set(t,(contentCounts.get(t) || 0)+1);
+        }
+      }
+    }
+    const title = basename(path), folder = path.slice(0, Math.max(0,path.lastIndexOf('/')));
+    for (const raw of [title,...aliases,folder]) {
+      const f = fold(raw);
+      index(f.s,0,f.map,false); fieldEnds.push(pos());
+    }
+    let fence = null;
+    function heading(from, to) {
+      const raw = text.slice(from, to), atx = headingLine.exec(raw);
+      const begin = from + (atx?.indices[1][0] || 0);
+      const { text: label, hidden } = readHeading(atx?.[1] ?? raw, setext ? setext.links : refLinks);
+      if (!label) return;
+      const normalized = unnumber(normalize(label));
+      headings[passage] = { text: normalized, hidden: hidden.map(pos => begin + pos) };
+      passages[passage]++;
+    }
+    const lines = /[^\n]+|\n/g;
+    lines.lastIndex = offset;
+    for (let m; (m = lines.exec(folded.s));) {
+      if (m[0] === '\n') { if (m.index === 0 || folded.s[m.index-1] === '\n') passage = -1; continue; }
+      const line = m[0].replace(/\r$/, ''), start = m.index;
+      const sourceStart = start ? original(start - 1) + 1 : 0;
+      const sourceEnd = original(start + line.length);
+      if (setextEnd >= 0 && sourceStart >= setextEnd) { passage = -1; setextEnd = -1; }
+      const parsedEnd = setext?.spans.get(sourceStart);
+      if (parsedEnd != null) {
+        passage = passages.length;
+        passages.push(2*pos(), sourceStart, parsedEnd);
+        heading(sourceStart, parsedEnd);
+        setextEnd = parsedEnd;
+        fence = null;
+      }
+      if (setextEnd >= 0) { index(line,start,map,true); continue; }
+      const step = linkFence(line, fence); fence = step.fence;
+      if (step.marker || !line.trim()) {
+        passage = -1; continue;
+      }
+      if (!fence && setextLine.test(line)) {
+        passage = -1; continue;
+      }
+      if (!fence && thematicBreak.test(line)) { passage = -1; continue; }
+      const atx = !fence && headingLine.test(line);
+      const item = !fence && /^\s*(?:[-*+]|\d+[.)])\s+/.test(line);
+      const row = !fence && /(?:^\s*\||\s\|\s|\|\s*$)/.test(line);
+      if (passage < 0 || atx || item || row) {
+        passage = passages.length;
+        passages.push(2*pos(),original(start),0);
+      }
+      passages[passage+2] = sourceEnd;
+      if (atx) heading(original(start), sourceEnd);
+      index(line,start,map,true);
+      if (atx || row) passage = -1;
+    }
+    const vocab = [...lists.keys()].sort(), starts = [0];
+    for (const word of vocab) starts.push(starts.at(-1)+lists.get(word).length);
+    const Positions = bounds.length/2 < 65536 ? Uint16Array : Uint32Array;
+    const Offsets = Math.max(text.length,path.length,bounds.length+1,aliases.reduce((n,a)=>Math.max(n,a.length),0)) < 65536 ? Uint16Array : Uint32Array;
+    const postings = new Positions(starts.at(-1));
+    for (let k = 0; k < vocab.length; k++) postings.set(lists.get(vocab[k]),starts[k]);
+    return { vocab, starts:starts.at(-1)<65536 ? Uint16Array.from(starts) : Uint32Array.from(starts), postings,
+      bounds:Offsets.from(bounds), passages:Offsets.from(passages), headings, offset:original(offset), fieldEnds, aliases };
+  }
+  function prepareDoc(path, text, meta = {}) {
+    const grid = meta.index || indexDoc(path,text,meta.aliases || []), { aliases, fieldEnds } = grid;
+    const title = basename(path), clean = cleanTitle(path), folder = path.slice(0,Math.max(0,path.lastIndexOf('/')));
+    const fields = [title,...aliases,folder].map((raw,i) => ({
+      raw, folded:fold(raw), field:i === 0 ? 'title' : i === fieldEnds.length-1 ? 'path' : 'alias',
+      start:i ? fieldEnds[i-1] : 0, end:fieldEnds[i], range:[0,raw.length],
+    }));
+    return { ...grid, path, text, title, clean, titleKey:fields[0].folded.s, cleanKey:fold(clean).s,
+      aliases:fields.slice(1,-1).map(f=>f.folded.s), aliasRaw:aliases, fields, bodyStart:fieldEnds.at(-1), segments:[], headingIndex:grid.headings,
+      get headings() {
+        const out = [], ps = grid.passages;
+        for (let i = 0; i < ps.length; i += 3) if (ps[i] % 2) {
+          const from = ps[i+1], to = ps[i+2], h = grid.headings[i].text;
+          out.push({text:h, tokens:words(h), from, to});
+        }
+        return out;
+      } };
+  }
+  function segmentAt(doc, i) {
+    if (i < doc.bodyStart) return doc.fields[lower(doc.fieldEnds,i+1,x=>x)];
+    const ps = doc.passages;
+    let lo = 0, hi = ps.length/3;
+    while (lo < hi) { const mid = (lo+hi) >>> 1; if (ps[3*mid] < 2*i+2) lo = mid+1; else hi = mid; }
+    const k = lo-1;
+    if (doc.segments[k]) return doc.segments[k];
+    const range = [ps[3*k+1],ps[3*k+2]], heading = doc.headingIndex[3*k];
+    const end = lo*3 < ps.length ? Math.floor(ps[lo*3]/2) : doc.bounds.length/2;
+    const p = {field:heading ? 'heading' : 'body', key: heading ? words(heading.text).join(' ') : '', range, end};
+    if (heading?.hidden.length) {
+      p.hidden = heading.hidden;
+      p.body = { field: 'body', key: '', range, end };
+    }
+    return doc.segments[k] = p;
+  }
+  function hitPassage(p, from, to) {
+    const spans = p.hidden;
+    if (spans) for (let i = 0; i < spans.length; i += 2) if (from < spans[i+1] && to > spans[i]) return p.body;
+    return p;
+  }
+  function occurrences(doc, word) {
+    const k = lower(doc.vocab,word,x => x), hits = [];
+    if (doc.vocab[k] !== word) return hits;
+    const width = word.split(/[.'’-]/).length;
+    for (let n = doc.starts[k]; n < doc.starts[k+1]; n++) {
+      const i = doc.postings[n], j = i+width;
+      const from = doc.bounds[2*i], to = doc.bounds[2*j-1];
+      hits.push({ i, j, from, to, p:hitPassage(segmentAt(doc,i),from,to) });
+    }
+    return hits;
+  }
+  function lower(a, key, value) {
+    let l = 0, r = a.length;
+    while (l < r) { const mid = (l+r) >>> 1; if (value(a[mid]) < key) l = mid+1; else r = mid; }
+    return l;
+  }
+  // A compound query can also be spelled out as separate words in a passage.
+  function spelledOut(get, t, exact, lastHits) {
+    if (!/[.'’-]/.test(t)) return exact;
+    const parts = t.split(/[.'’-]/), lists = parts.map(get);
+    if (lastHits) lists[parts.length - 1] = lastHits;
+    if (lists.some(l => !l.length)) return exact;
+    const starts = new Set(exact.map(h => h.i)), extra = [];
+    for (const first of lists[0]) {
+      if (starts.has(first.i)) continue;
+      let prev = first;
+      for (let k = 1; k < lists.length; k++) {
+        const list = lists[k], next = list[lower(list,prev.j,h => h.i)];
+        if (!next || next.i !== prev.j || next.p !== first.p) break;
+        prev = next;
+        if (k === lists.length-1) extra.push({ ...first, j:prev.j, to:prev.to });
+      }
+    }
+    return extra.length ? exact.concat(extra).sort((a,b) => a.i-b.i) : exact;
+  }
+  const bodyHit = h => h && (h.p.field === 'body' || h.p.field === 'heading');
+  const compare = (a,b) => a.tier-b.tier || (b.strong|0)-(a.strong|0) || b.coverage-a.coverage || a.gap-b.gap || (b.phrases|0)-(a.phrases|0) || b.lexical-a.lexical ||
+    (a.fallback && b.fallback ? basename(a.path).localeCompare(basename(b.path)) : 0) || a.path.length-b.path.length || a.path.localeCompare(b.path);
+
+  // Exact needles may be quoted, case-sensitive, substrings, or punctuation. Locate their actual spans
+  // on the same passage/position grid, including every occurrence beyond the display cap.
+  const notBounded = (raw, a, b) => (a > 0 && /[\p{L}\p{N}_]$/u.test(raw.slice(Math.max(0, a - 2), a))) || (b < raw.length && /^[\p{L}\p{N}_]/u.test(raw.slice(b, b + 2)));
+  function exactLists(doc, branch) {
+    // Positions in body order and in each path/title field have separate offset origins.
+    const bounds = doc.bounds, bodyStart = doc.bodyStart, bodyEnd = bounds.length / 2;
+    const edge = (lo, hi, value, side) => {
+      while (lo < hi) { const mid = (lo + hi) >>> 1; if (bounds[2 * mid + side] < value) lo = mid + 1; else hi = mid; }
+      return lo;
+    };
+    let begin = 0;
+    return branch.ends.map((end, id) => {
+      const hits = [];
+      const needle = branch.matchCase ? branch.needles[id] : normalize(branch.needles[id]);
+      if (needle) for (const p of doc.fields) {
+        if (p.field !== 'alias' && !branch.pathHit) continue;
+        const hay = branch.matchCase ? { s: p.raw } : p.folded;
+        const raw = p.raw, lo = p.start, hi = p.end;
+        for (const [a, b] of literalRanges(hay, raw, needle, branch.wholeWord, true)) {
+          const i = edge(lo, hi, a + 1, 1);
+          if (i >= hi) continue;
+          const j = bounds[2 * i] >= b ? i : (i + 1 >= hi || bounds[2 * (i + 1)] >= b ? i + 1 : edge(i + 1, hi, b, 0));
+          if (i < j) hits.push({ from: a, to: b, i, j, p, whole: a <= bounds[2 * i] && b >= bounds[2 * j - 1] });
+        }
+      }
+      let cur = bodyStart, prevFrom = -1, prevI = Infinity, p = null;
+      const spans = branch.spans;
+      for (let k = begin; k < end; k++) {
+        const span = spans[k], from = span[0], to = span[1];
+        let lo;
+        if (from >= prevFrom) lo = cur;
+        else { lo = bodyStart; p = null; prevI = Infinity; }
+        prevFrom = from;
+        if (lo < bodyEnd && bounds[2 * lo + 1] < from + 1) {
+          let step = 1;
+          while (lo + step < bodyEnd && bounds[2 * (lo + step) + 1] < from + 1) { lo += step; step <<= 1; }
+          lo = edge(lo + 1, Math.min(bodyEnd, lo + step + 1), from + 1, 1);
+        }
+        const i = lo;
+        cur = i;
+        if (i >= bodyEnd) continue;
+        const j = bounds[2 * i] >= to ? i : (i + 1 >= bodyEnd || bounds[2 * (i + 1)] >= to ? i + 1 : edge(i + 1, bodyEnd, to, 0));
+        if (i >= j) continue;
+        if (!p || i < prevI || i >= p.end) p = segmentAt(doc, i);
+        prevI = i;
+        if (j > p.end || from < p.range[0] || to > p.range[1]) continue;
+        hits.push({ from, to, i, j, p: hitPassage(p,from,to), whole: from <= bounds[2 * i] && to >= bounds[2 * j - 1] });
+      }
+      begin = end; return hits;
+    });
+  }
+  // Streaming fast path for single-needle Exact branches: avoids allocating hit arrays or sorting events.
+  function exactSingle(doc, q, branch, lexical) {
+    const n = q.terms.length, key = n === 1 ? q.terms[0].t : q.terms.map(t => t.t).join(' ');
+    const bounds = doc.bounds, bodyStart = doc.bodyStart, bodyEnd = bounds.length / 2;
+    const edge = (lo, hi, value, side) => {
+      while (lo < hi) { const mid = (lo + hi) >>> 1; if (bounds[2 * mid + side] < value) lo = mid + 1; else hi = mid; }
+      return lo;
+    };
+    const branchId = branch.id ?? null;
+    let phrases = 0, pStrong = -1, pField = '', pFrom = -1, pTo = -1;
+    let wStrong = -1, wField = '', wFrom = -1, wTo = -1;
+    const visit = (from, to, p, whole) => {
+      const f = p.field, isBody = f === 'body' || f === 'heading', strong = f !== 'body' && f !== 'path' ? 1 : 0;
+      if (f !== 'path' && whole) {
+        if (f === 'title')
+          return { tier: 3, field: f, strong: 3, phrases: 0, matchKind: 'literal', coverage: n, gap: 0, lexical,
+            from: -1, to: -1, highlights: [], why: 'phrase in title', branchId, path: doc.path };
+        if (f === 'heading' && p.key === key)
+          return { tier: 3, field: f, strong: 1, phrases: 0, matchKind: 'literal', coverage: n, gap: 0, lexical,
+            from, to, highlights: [[from, to]], why: 'heading', branchId, path: doc.path };
+        phrases++;
+        if (strong > pStrong) { pStrong = strong; pField = f; pFrom = isBody ? from : -1; pTo = isBody ? to : -1; }
+      } else if (!phrases && (strong > wStrong || (strong === wStrong && wField === 'path' && isBody))) {
+        wStrong = strong; wField = f; wFrom = isBody ? from : -1; wTo = isBody ? to : -1;
+      }
+      return null;
+    };
+    const needle = branch.matchCase ? branch.needles[0] : normalize(branch.needles[0]);
+    if (needle) for (const p of doc.fields) {
+      if (p.field !== 'alias' && !branch.pathHit) continue;
+      const hay = branch.matchCase ? { s: p.raw } : p.folded;
+      const raw = p.raw, lo = p.start, hi = p.end;
+      for (const [a, b] of literalRanges(hay, raw, needle, branch.wholeWord, true)) {
+        const i = edge(lo, hi, a + 1, 1);
+        if (i >= hi) continue;
+        const j = bounds[2 * i] >= b ? i : (i + 1 >= hi || bounds[2 * (i + 1)] >= b ? i + 1 : edge(i + 1, hi, b, 0));
+        if (i >= j) continue;
+        const res = visit(a, b, p, a <= bounds[2 * i] && b >= bounds[2 * j - 1]);
+        if (res) return res;
+      }
+    }
+    const end = branch.ends[0], spans = branch.spans;
+    let cur = bodyStart, prevFrom = -1, prevI = Infinity, p = null;
+    for (let k = 0; k < end; k++) {
+      const span = spans[k], from = span[0], to = span[1];
+      let lo;
+      if (from >= prevFrom) lo = cur;
+      else { lo = bodyStart; p = null; prevI = Infinity; }
+      prevFrom = from;
+      if (lo < bodyEnd && bounds[2 * lo + 1] < from + 1) {
+        let step = 1;
+        while (lo + step < bodyEnd && bounds[2 * (lo + step) + 1] < from + 1) { lo += step; step <<= 1; }
+        lo = edge(lo + 1, Math.min(bodyEnd, lo + step + 1), from + 1, 1);
+      }
+      const i = lo;
+      cur = i;
+      if (i >= bodyEnd) continue;
+      const j = bounds[2 * i] >= to ? i : (i + 1 >= bodyEnd || bounds[2 * (i + 1)] >= to ? i + 1 : edge(i + 1, bodyEnd, to, 0));
+      if (i >= j) continue;
+      if (!p || i < prevI || i >= p.end) p = segmentAt(doc, i);
+      prevI = i;
+      if (j > p.end || from < p.range[0] || to > p.range[1]) continue;
+      const res = visit(from, to, hitPassage(p,from,to), from <= bounds[2 * i] && to >= bounds[2 * j - 1]);
+      if (res) return res;
+    }
+    if (phrases > 0)
+      return { tier: 4, field: pField, strong: pStrong, phrases, matchKind: 'literal', coverage: n, gap: 0, lexical,
+        from: pFrom, to: pTo, highlights: pFrom >= 0 ? [[pFrom, pTo]] : [], why: 'phrase in ' + pField, branchId, path: doc.path };
+    if (wStrong >= 0)
+      return { tier: 5, field: wField, strong: wStrong, phrases: 0, matchKind: 'literal', coverage: n, gap: 0, lexical,
+        from: wFrom, to: wTo, highlights: wFrom >= 0 ? [[wFrom, wTo]] : [], why: 'nearby words', branchId, path: doc.path };
+    const field = branch.pathHit ? 'path' : 'body';
+    return { tier: 5, field, strong: 0, phrases: 0, matchKind: 'literal', coverage: n, gap: Infinity, lexical,
+      from: -1, to: -1, highlights: [], why: 'words across passages or fields', branchId, path: doc.path };
+  }
+
+  // One term needs a count and the first strongest passage. Count posting runs in that
+  // passage together, including very common words in long notes, without building hit objects.
+  function single(doc, q) {
+    const term = q.terms[0], t = term.t, vocab = doc.vocab;
+    const at = lower(vocab,t,x=>x);
+    let kind = 'literal', forms = [];
+    if (vocab[at] === t) forms.push(at);
+    else {
+      kind = 'stem';
+      for (const word of term.roots || vocab.filter(w=>stem(w) === term.stem)) {
+        const k = lower(vocab,word,x=>x);
+        if (vocab[k] === word) forms.push(k);
+      }
+      if (!forms.length && term.prefix) {
+        kind = 'prefix';
+        for (let k = at; k < vocab.length && vocab[k].startsWith(t); k++) forms.push(k);
+      }
+    }
+    if (!forms.length) return null;
+    let tf = 0, phrases = 0, tier = Infinity, strong = 0, first = Infinity, width = 1, field;
+    for (const k of forms) {
+      const end = doc.starts[k+1], posts = doc.postings;
+      for (let n = doc.starts[k]; n < end;) {
+        const i = posts[n], base = segmentAt(doc,i);
+        const p = hitPassage(base,doc.bounds[2*i],doc.bounds[2*i+1]);
+        let next = n+1;
+        if (!base.hidden && next < end && posts[next] < p.end) {
+          let hi = end;
+          if (posts[end-1] < p.end) next = end;
+          else while (next < hi) { const mid = (next+hi) >>> 1; if (posts[mid] < p.end) next = mid+1; else hi = mid; }
+        }
+        const count = next-n, f = p.field;
+        tf += count * (f === 'heading' ? 2 : f === 'title' || f === 'body' ? 1 : 0);
+        if (f !== 'path') phrases += count;
+        const level = kind !== 'literal' ? 6 : f === 'heading' && p.key === t ? 3 : f === 'path' ? 5 : 4;
+        const power = Number(f !== 'path' && f !== 'body');
+        // A path-only spelling is considered only when the phrase loop has no non-path hit.
+        if (level < tier || level === tier && (power > strong || power === strong &&
+            (field === 'path' && f !== 'path' || (field === 'path') === (f === 'path') && i < first))) {
+          tier = level; strong = power; first = i; field = f; width = vocab[k].split(/[.'’-]/).length;
+        }
+        n = next;
+      }
+    }
+    let why = tier === 3 ? 'heading' : field === 'path' ? 'nearby words' : 'phrase in '+field;
+    if (compactSpace(doc.titleKey) === q.text) { tier = 0; field = 'title'; why = 'title'; }
+    else if (compactSpace(doc.cleanKey) === q.text) { tier = 1; field = 'title'; why = 'numbered or prefixed title'; }
+    else if (doc.aliases.some(a => compactSpace(a) === q.text)) { tier = 2; field = 'alias'; why = 'alias'; }
+    if (tier <= 3) { phrases = 0; strong = 1; }
+    const body = field === 'heading' || field === 'body';
+    const from = body ? doc.bounds[2*first] : -1, to = body ? doc.bounds[2*(first+width)-1] : -1;
+    return {tier, field, strong, phrases, matchKind:kind, coverage:1, gap:0, lexical:tf/(tf+1.2),
+      from, to, highlights:body ? [[from,to]] : [], why, branchId:null, path:doc.path};
+  }
+  // Exact title promotion uses verified needle hits in scoreMatch. In Fuzzy, a half-typed
+  // multiword name can outrank a heading, and complete title phrases beat title prefixes.
+  function score(doc, q, branch) {
+    const r = scoreMatch(doc, q, branch);
+    if (branch || !r || r.tier < 3) return r;
+    const ts = q.titleParts ||= q.terms.flatMap(term => term.t.split(/[.'’-]/)), n = ts.length;
+    const prefix = q.terms.at(-1).prefix;
+    const ws = doc.titleWords ||= words(doc.titleKey).flatMap(word => word.split(/[.'’-]/));
+    let strong = 0;
+    for (let s = 0; s + n <= ws.length; s++) {
+      let k = 0;
+      while (k < n && ws[s+k] === ts[k]) k++;
+      if (k === n) { strong = 3; break; }
+      if (prefix && k === n - 1 && ws[s+k].startsWith(ts[k])) strong = n > 1 ? 2 : 1;
+    }
+    if (!strong || (strong === 1 && (r.tier === 3 || (r.tier === 4 && r.strong >= 1)))) return r;
+    return { ...r, tier: strong === 1 ? 4 : 3, field: 'title', strong, gap: 0, phrases: 0,
+      matchKind: strong === 3 ? 'literal' : 'prefix', from: -1, to: -1, highlights: [], why: 'phrase in title' };
+  }
+  function scoreMatch(doc, q, branch) {
+    const n = q.terms.length;
+    if (!n) return null;
+    if (!branch && n === 1 && !/[.'’-]/.test(q.terms[0].t)) return single(doc, q);
+    const fromCaller = !!(branch && !branch.ends);
+    if (fromCaller) {
+      // Public callers may supply just the flat spans. A repeated needle shares its occurrence list.
+      const needles = q.terms.map(t => t.t), spans = [], ends = [];
+      for (const t of needles) {
+        for (const s of branch.spans) if (fold(doc.text.slice(s[0], s[1])).s === t) spans.push(s);
+        ends.push(spans.length);
+      }
+      branch = { ...branch, needles, spans, ends };
+    }
+    let lexical = 0, literal = true, kind = 'literal';
+    let groups = null;
+    if (branch) {
+      let start = 0;
+      for (const end of branch.ends) {
+        const tf = end - start;
+        lexical += tf / (tf + 1.2);
+        start = end;
+      }
+    } else {
+      groups = new Map();
+      const lookup = new Map();
+      const get = word => { if (!lookup.has(word)) lookup.set(word, occurrences(doc, word)); return lookup.get(word); };
+      const byPosition = (a, b) => a.i - b.i || a.j - b.j;
+      function prefixHits(t, roots) {
+        const v = doc.vocab, hits = [];
+        for (let i = lower(v, t, x => x); i < v.length && v[i].startsWith(t); i++)
+          if (v[i] !== t && !roots.includes(v[i])) for (const h of get(v[i])) hits.push(h);
+        return hits;
+      }
+      for (const term of q.terms) {
+        if (!groups.has(term.t)) groups.set(term.t, { term, count: 0 });
+        const g = groups.get(term.t); g.count++; if (term.prefix) g.term = term;
+      }
+      for (const [t, g] of groups) {
+        const exact = get(t);
+        let hits = spelledOut(get, t, exact);
+        if (hits.length < g.count) {
+          const roots = g.term.roots || doc.vocab.filter(word => stem(word) === g.term.stem);
+          for (const word of roots) if (word !== t) hits = hits.concat(get(word));
+          if (hits.length < g.count) {
+            if (!g.term.prefix || hits.length < g.count - 1) return null;
+            let expanded = hits.concat(prefixHits(t, roots));
+            const last = t.split(/[.'’-]/).at(-1);
+            if (last !== t) expanded = spelledOut(get, t, expanded, prefixHits(last, []).sort(byPosition));
+            if (expanded.length < g.count) return null;
+            hits = expanded;
+            kind = 'prefix';
+          } else if (kind !== 'prefix') kind = 'stem';
+          hits = hits.slice().sort(byPosition);
+          literal = false;
+        }
+        const tf = hits.reduce((sum, h) => sum + (h.p.field === 'heading' ? 2 : h.p.field === 'body' || h.p.field === 'title' ? 1 : 0), 0);
+        lexical += g.count * tf / (tf + 1.2);
+        g.hits = hits;
+      }
+    }
+    let best = null;
+    function offer(tier, field, gap, sample, why) {
+      const strong = tier === 3 && field === 'title' ? 3 : Number(gap !== Infinity && field !== 'body' && field !== 'path');
+      if (best && (tier > best.tier || (tier === best.tier && (strong < best.strong || (strong === best.strong && gap >= best.gap))))) return;
+      const hs = sample.filter(bodyHit), from = hs.length ? hs[0].from : -1, to = hs.length ? hs.at(-1).to : -1;
+      best = { tier, field, strong, phrases: 0, matchKind: kind, coverage: n, gap, lexical, from, to, highlights: hs.map(h => [h.from, h.to]), why,
+        branchId: branch?.id ?? null, path: doc.path };
+    }
+    const queryKey = branch?.matchCase ? q.raw : branch ? normalize(q.raw) : q.text;
+    const equals = (raw, folded) => (branch ? branch.matchCase ? raw : folded : compactSpace(folded)) === queryKey;
+    const canRankTitle = !branch || branch.pathHit;
+    const cleanStart = doc.title.lastIndexOf(doc.clean);
+    if (canRankTitle && equals(doc.title, doc.titleKey)) offer(0, 'title', 0, [], 'title');
+    else if (canRankTitle && equals(doc.clean, doc.cleanKey) &&
+      (!branch?.wholeWord || !notBounded(doc.title, cleanStart, cleanStart + doc.clean.length))) offer(1, 'title', 0, [], 'numbered or prefixed title');
+    else if (doc.aliases.some((a, i) => equals(doc.aliasRaw[i], a))) offer(2, 'alias', 0, [], 'alias');
+    if (best) return best;
+
+    if (branch && !fromCaller && branch.ends.length === 1) return exactSingle(doc, q, branch, lexical);
+
+    const termLists = branch ? exactLists(doc, branch) : q.terms.map(t => groups.get(t.t).hits);
+    const need = branch ? branch.needles : q.terms.map(t => t.t);
+    const key = q.terms.map(t => t.t).join(' ');
+
+    let phrases = 0;   // phrase occurrences: more of them = more about it
+    // First look for adjacent evidence in query order. Each list is sorted on document position.
+    if (termLists.length && termLists.every(l => l.length)) for (const start of termLists[0]) {
+      if (start.p.field === 'path' || start.whole === false) continue;
+      const heading = start.p.field === 'heading' && start.p.key === key, seq = [start];
+      for (let k = 1; k < termLists.length; k++) {
+        const list = termLists[k];
+        let end = seq[k - 1].j;
+        // A heading phrase stays adjacent across hidden markup ("[Secure](url) Boot" reads "Secure Boot").
+        if (!heading && start.p.hidden) while (end < doc.bounds.length / 2 &&
+          hitPassage(start.p, doc.bounds[2 * end], doc.bounds[2 * end + 1]) === start.p.body && doc.bounds[2 * end] < start.p.range[1]) end++;
+        let nextIndex = lower(list, end, h => h.i);
+        if (heading) while (list[nextIndex]?.p === start.p.body && start.p.body) nextIndex++;
+        const next = list[nextIndex];
+        if (!next || (!heading && next.i !== end) || next.p !== start.p || next.whole === false) break;
+        seq.push(next);
+      }
+      if (seq.length !== termLists.length) continue;
+      const f = start.p.field;
+      const tier = !literal ? 6 : heading || (branch && f === 'title') ? 3 : 4;
+      phrases++; offer(tier, f, 0, seq, heading ? 'heading' : 'phrase in ' + f);
+      if (tier === 3) return best;
+    }
+    if (best) { best.phrases = phrases; return best; }
+
+    // Sliding window over occurrences in one passage. Group identical needles so a repeat needs another occurrence.
+    const distinct = new Map();
+    need.forEach((s, i) => { if (!distinct.has(s)) distinct.set(s, { count: 0, hits: termLists[i] }); distinct.get(s).count++; });
+    const wanted = [], events = [];
+    for (const g of distinct.values()) {
+      const id = wanted.length; wanted.push(g.count);
+      for (const h of g.hits) events.push({ h, id });
+    }
+    events.sort((a, b) => a.h.i - b.h.i || a.h.j - b.h.j);
+    const counts = new Array(wanted.length).fill(0);
+    let have = 0, left = 0, p = null, pStrong = 0, skipPassage = false;
+    const tier = literal ? 5 : 6;
+    for (let right = 0; right < events.length; right++) {
+      const { h, id } = events[right];
+      if (p !== h.p) {
+        p = h.p;
+        pStrong = p.field !== 'body' && p.field !== 'path' ? 1 : 0;
+        skipPassage = !!(best && (pStrong < best.strong || (pStrong === best.strong && best.gap === 0)));
+        if (skipPassage) continue;
+        counts.fill(0); have = 0; left = right;
+      } else if (skipPassage) continue;
+      if (++counts[id] === wanted[id]) have++;
+      while (have === wanted.length) {
+        const first = events[left];
+        if (counts[first.id] === wanted[first.id]) {
+          const remain = wanted.slice(), hs = [];
+          let skipped = 0, end = first.h.i, worse = false;
+          const cap = best && pStrong === best.strong ? best.gap : Infinity;
+          for (let k = left; k <= right; k++) {
+            const e = events[k];
+            if (remain[e.id]-- <= 0) continue;
+            skipped += Math.max(0, e.h.i - end);
+            if (skipped >= cap) { worse = true; break; }
+            end = Math.max(end, e.h.j); hs.push(e.h);
+          }
+          if (!worse) {
+            offer(tier, p.field, skipped, hs, skipped ? 'words ' + skipped + ' apart' : 'nearby words');
+            if (best && best.gap === 0) {
+              if (best.strong === 1) break;
+              skipPassage = true;
+              break;
+            }
+          }
+        }
+        if (counts[first.id]-- === wanted[first.id]) have--;
+        left++;
+      }
+      if (best && best.strong === 1 && best.gap === 0) break;
+    }
+    if (!best) {
+      const first = events.find(e => bodyHit(e.h))?.h || events[0]?.h;
+      const field = bodyHit(first) ? first.p.field : events.some(e => e.h.p.field === 'path') || branch?.pathHit ? 'path' : first?.p.field || 'body';
+      offer(tier, field, Infinity, first ? [first] : [], 'words across passages or fields');
+    }
+    return best;
+  }
+  return { bodyOffset, fold, normalize, literalRanges, indexWords, indexDoc, tokens, stem, layoutSwap, cleanTitle, prepareDoc, prepareQuery, score, compare };
+}
+const Rank = createRank(previewTokens, headingInline);
+
+/* ===== src/js/50-search.js ===== */
+/* In-memory vault search. Rank owns strict matches and MiniSearch supplies spelling alternatives. */
+const normalizeTerm = Rank.normalize;
+const EXACT_FOLD_BUDGET = 8 * 1024 * 1024;
+// Reserve the possible lazy map up front so materializing it cannot exceed the cache budget.
+const estimateFoldBytes = folded => 64 + folded.s.length * 2 + (Object.hasOwn(folded, 'map') ? (folded.s.length + 1) * 4 : 0);
+
+// The bundled MiniSearch radix tree already holds term -> field -> document frequencies.
+// Reuse those postings for candidate sets and count repeated tokens once per field on save.
+class VaultSearchIndex extends MiniSearch {
+  constructor() {
+    const counts = new Map();
+    super({
+      idField:'path', fields:['title','headings','path','content'], storeFields:['title'],
+      tokenize: (s,field) => {
+        if (field === 'content') return [...this.contentCounts.keys()];
+        counts.clear();
+        for (const word of Rank.indexWords(field === 'path' ? s.replace(/\.md$/i, '') : s)) counts.set(word,(counts.get(word) || 0)+1);
+        return [...counts.keys()];
+      },
+      processTerm: term => term,
+    });
+    this.counts = counts;
+  }
+  addTerm(field, id, term) {
+    super.addTerm(field, id, term);
+    const count = (field === this._fieldIds.content ? this.contentCounts : this.counts).get(term);
+    if (count > 1) this._index.get(term).get(field).set(id,count);
+  }
+  indexNote(path, text, headings, aliases) {
+    this.contentCounts = new Map();
+    try {
+      const index = Rank.indexDoc(path,text,aliases,this.contentCounts);
+      // The content tokenizer consumes the counts from this pass.
+      const doc = {path, title:noteTitle(path), headings:headings.map(h=>h.text).concat(aliases).join('\n'), content:''};
+      if (this.has(path)) this.replace(doc); else this.add(doc);
+      // Share vocabulary strings across documents for as long as their postings exist.
+      for (let i = 0; i < index.vocab.length; i++) {
+        const word = index.vocab[i], fields = this._index.get(word);
+        if (fields) index.vocab[i] = fields.word ||= word;
+      }
+      return index;
+    } finally { this.counts.clear(); this.contentCounts = null; this.roots = null; }
+  }
+  *candidates(q) {
+    this.roots ||= new Map();
+    const sets = [];
+    let work = 0;
+    for (const term of q.terms) {
+      // Both stemmers retain the initial letter. Inspect just that radix subtree on first use.
+      const prefix = term.stem.slice(0,1);
+      let bucket = this.roots.get(prefix);
+      if (!bucket) {
+        bucket = new Map();
+        for (const word of this._index.atPrefix(prefix).keys()) {
+          if (++work % 256 === 0) yield null;
+          const stem = Rank.stem(word);
+          if (stem === word) continue;
+          let forms = bucket.get(stem);
+          if (!forms) bucket.set(stem, forms = []);
+          forms.push(word);
+        }
+        this.roots.set(prefix, bucket);
+      }
+      term.roots = bucket.get(term.stem) || [];
+      if (Rank.stem(term.stem) === term.stem) term.roots = [term.stem,...term.roots];
+      const forms = new Set([term.t, ...term.roots, term.t.split(/[.'’-]/,1)[0]]);
+      const ids = new Set();
+      const postings = function* (fields) {
+        if (!fields) return;
+        for (const field of fields.values()) for (const id of field.keys()) {
+          ids.add(id);
+          if (++work % 256 === 0) yield null;
+        }
+      };
+      for (const form of forms) yield* postings(this._index.get(form));
+      if (term.prefix) for (const [word, fields] of this._index.atPrefix(term.t)) {
+        if (++work % 256 === 0) yield null;
+        if (!forms.has(word)) yield* postings(fields);
+      }
+      if (!ids.size) return;
+      sets.push(ids);
+    }
+    sets.sort((a,b) => a.size-b.size);
+    for (const id of sets[0]) {
+      if (++work % 256 === 0) yield null;
+      const path = this._documentIds.get(id);
+      if (path !== undefined && sets.every(set => set.has(id))) yield path;
+    }
+  }
+
+  *spelling(q, inScope, strict, positions) {
+    if (!q.terms.some(term => term.t.length > 3)) return [];
+    const options = { boost: { title: 4, headings: 2, path: 1.5 } };
+    const tail = q.terms.at(-1), tailPrefix = tail.prefix && q.terms.length > 1;
+    const tailPart = tail.t.split(/[.'’-]/).at(-1);
+    const compound = tailPrefix && tailPart !== tail.t && Rank.prepareQuery(tail.t);
+    const matches = [];
+    // Keep spellings per token. Check the unfinished prefix in shortlisted notes without expanding the whole radix subtree again.
+    for (const {t, prefix} of q.terms) {
+      const found = this.executeQuerySpec({term:t, prefix:false, fuzzy:t.length > 3 ? 0.2 : false, termBoost:1}, options);
+      if (!found.size && !(prefix && tailPrefix)) return [];
+      matches.push(found);
+      yield null;
+    }
+    const required = tailPrefix ? matches.slice(0,-1) : matches;
+    const smallest = required.reduce((a,b) => a.size <= b.size ? a : b), rows = [];
+    let work = 0;
+    for (const id of smallest.keys()) {
+      if (++work % 256 === 0) yield null;
+      const path = this._documentIds.get(id);
+      if (!path || strict.has(path) || (inScope && !inScope(path))) continue;
+      if (!required.every(set => set.has(id))) continue;
+      const hits = matches.map(set => set.get(id));
+      const vocab = positions.get(path)?.vocab;
+      let completes = tailPrefix && vocab?.some(word => word.startsWith(tail.t));
+      // A prefix of the last piece can also complete a spelled-out compound. Check the
+      // compound's positions before letting an unrelated standalone word suppress a typo.
+      if (!completes && compound && vocab?.some(word => word.startsWith(tailPart))) {
+        completes = !!(yield { path, q:compound });
+      }
+      if (!hits.at(-1) && !completes) continue;
+      const terms = hits.map((hit,i) => {
+        const {t, prefix} = q.terms[i];
+        if (prefix && completes) return t;
+        const forms = Object.keys(hit.match);
+        return forms.includes(t) ? t : forms[0];
+      });
+      if (!terms.some((term,i) => term !== q.terms[i].t)) continue;
+      rows.push({ path, terms, score: hits.reduce((sum, hit) => sum + (hit?.score || 0), 0) });
+    }
+    return rows.sort((a,b) => b.score - a.score);
+  }
+}
 
 const Search = {
   ms: null,
-  texts: new Map(),     // path -> raw text
-  headings: new Map(),  // path -> [{level, text}]
-  mtimes: new Map(),    // path -> lastModified at indexing time
-  tags: new Map(),      // path -> [tag]
+  positions: new Map(),   // compact token positions from the same pass that counts content terms for MiniSearch
+  docs: new Map(),      // decoded fields and passages, built only for search candidates
+  folds: new Map(),     // byte-bounded LRU of exact-mode folded text and non-identity offset maps
+  foldBytes: 0,
+  texts: new Map(),
+  headings: new Map(),
+  mtimes: new Map(),
+  tags: new Map(),
   onChange: null,
   ready: false,
+  revision: 0,
+
+  releaseRank() {
+    this.docs.clear(); this.folds.clear(); this.foldBytes = 0;
+    if (this.ms) this.ms.roots = null;
+  },
 
   reset() {
-    this.ms = new MiniSearch({
-      idField: 'path',
-      fields: ['title', 'headings', 'path', 'content'],
-      storeFields: ['title'],
-      tokenize: s => s.split(/[\s\p{P}\p{S}]+/u).filter(Boolean),
-      processTerm: t => normalizeTerm(t) || null,
-    });
+    this.releaseRank(); this.positions.clear(); this.revision++;
+    this.ms = new VaultSearchIndex();
     this.texts = new Map(); this.headings = new Map(); this.mtimes = new Map(); this.tags = new Map(); this.ready = false;
   },
 
-  docFor(path, text) {
-    const hs = extractHeadings(text);
-    this.headings.set(path, hs);
-    return { path, title: noteTitle(path), headings: hs.map(x => x.text).join(' \n '), content: stripForIndex(text) };
+  folded(path) {
+    const cached = this.folds.get(path);
+    if (cached) {
+      this.folds.delete(path);
+      this.folds.set(path, cached);
+      return cached;
+    }
+    const folded = Rank.fold(this.texts.get(path)), bytes = estimateFoldBytes(folded);
+    if (bytes > EXACT_FOLD_BUDGET) return folded;
+    while (this.foldBytes + bytes > EXACT_FOLD_BUDGET) this.forgetFold(this.folds.keys().next().value);
+    this.folds.set(path, folded);
+    this.foldBytes += bytes;
+    return folded;
+  },
+
+  forgetFold(path) {
+    const cached = this.folds.get(path);
+    if (cached) { this.foldBytes -= estimateFoldBytes(cached); this.folds.delete(path); }
+  },
+
+  rankDoc(path) {
+    const text = this.texts.get(path);
+    if (text == null) return null;
+    let doc = this.docs.get(path);
+    if (!doc) {
+      doc = Rank.prepareDoc(path, text, { index:this.positions.get(path) });
+      this.docs.set(path, doc);
+    }
+    return doc;
+  },
+
+  aliases(yaml) {
+    return yaml == null ? [] : parseProperties(yaml, 'aliases').flatMap(([,v]) => v);
   },
 
   update(path, text) {
     if (!this.ms) return;
-    this.texts.set(path, text);
-    this.tags.set(path, noteTags(text));
-    const doc = this.docFor(path, text);
-    if (this.ms.has(path)) this.ms.replace(doc); else this.ms.add(doc);
+    // One unparseable note must not abort a save, rename or vault scan.
+    let hs, grid;
+    try {
+      hs = extractHeadings(text);
+      grid = this.ms.indexNote(path,text,hs,this.aliases(splitFrontmatter(text).yaml));
+    } catch (e) { console.warn('Search: could not index', path, e); return; }
+    this.positions.set(path,grid); this.headings.set(path,hs);
+    this.docs.delete(path); this.forgetFold(path);
+    this.texts.set(path,text); this.tags.set(path,noteTags(text));
+    this.revision++;
     this.onChange?.();
   },
 
@@ -20107,7 +21240,8 @@ const Search = {
 
   remove(path) {
     if (this.ms && this.ms.has(path)) this.ms.discard(path);
-    this.texts.delete(path); this.headings.delete(path); this.mtimes.delete(path); this.tags.delete(path);
+    this.positions.delete(path); this.docs.delete(path); this.forgetFold(path); this.texts.delete(path); this.headings.delete(path); this.mtimes.delete(path); this.tags.delete(path);
+    this.revision++;
     this.onChange?.();
   },
 
@@ -20128,32 +21262,129 @@ const Search = {
     onProgress?.(notes.length, notes.length);
   },
 
-  query(q, limit = 50, inScope = null) {   // inScope(path): filtered inside MiniSearch, so the limit still fills and the AND -> OR fallback sees only in-scope notes
-    if (!this.ms || !q.trim()) return [];
-    const opts = { boost: { title: 4, headings: 2, path: 1.5 }, prefix: true, fuzzy: t => (t.length > 3 ? 0.2 : 0), combineWith: 'AND', ...(inScope && { filter: r => inScope(r.id) }) };
-    let res = this.ms.search(q, opts);
-    if (!res.length) res = this.ms.search(q, { ...opts, combineWith: 'OR' });
-    return res.slice(0, limit);
+  *strict(q, inScope, first = false) {
+    const out = [];
+    if (!q.terms.length) return out;
+    for (const path of this.ms.candidates(q)) {
+      if (path === null) { yield null; continue; }
+      if (inScope && !inScope(path)) continue;
+      const rank = yield {path,q};
+      if (rank) { out.push(rank); if (first) break; }
+    }
+    return out;
   },
 
-  // ~160 chars around the first matched term, terms highlighted.
-  snippet(path, terms) {
-    const text = this.texts.get(path) || '';
-    const flat = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
-    const norm = normalizeTerm(flat);   // NFD+strip marks keeps length for most scripts; fall back if not
-    const src = norm.length === flat.length ? norm : flat.toLowerCase();
-    let first = -1;
-    for (const t of terms) { const i = src.indexOf(t); if (i >= 0 && (first < 0 || i < first)) first = i; }
-    if (first < 0) return escapeHtml(flat.slice(0, 160));
-    const a = Math.max(0, first - 60), b = Math.min(flat.length, first + 120);
-    const piece = flat.slice(a, b), pieceSrc = src.slice(a, b);
-    const marks = [];
-    for (const t of terms) { let i = -1; while ((i = pieceSrc.indexOf(t, i + 1)) >= 0) marks.push([i, i + t.length]); }
-    marks.sort((x, y) => x[0] - y[0]);
-    let out = '', pos = 0;
-    for (const [s, e] of marks) { if (s < pos) continue; out += escapeHtml(piece.slice(pos, s)) + '<span class="suggestion-highlight">' + escapeHtml(piece.slice(s, e)) + '</span>'; pos = e; }
-    out += escapeHtml(piece.slice(pos));
-    return (a > 0 ? '…' : '') + out.replace(/\n+/g, ' ') + (b < flat.length ? '…' : '');
+  scoreCandidate(request) {
+    if (!request) return null;
+    const {path,q} = request;
+    const doc = this.rankDoc(path);
+    return doc && Rank.score(doc,q);
+  },
+  finish(steps) {
+    let step = steps.next();
+    while (!step.done) step = steps.next(this.scoreCandidate(step.value));
+    return step.value;
+  },
+  query(raw, limit = 50, inScope = null) { return this.finish(this.querySteps(raw,limit,inScope)); },
+  *querySteps(raw, limit, inScope) {
+    if (!this.ms || !raw.trim() || limit <= 0) return [];
+    const q = Rank.prepareQuery(raw), terms = q.terms.map(t => t.t);
+    if (!terms.length) return [];
+    const ranks = (yield* this.strict(q,inScope)).sort(Rank.compare);
+    const rows = ranks.slice(0,limit).map(rank => ({ id: rank.path, title: noteTitle(rank.path), terms, rank, approx: false }));
+    if (ranks.length >= 3 || rows.length >= limit) return rows;
+    const strict = new Set(rows.map(r => r.id));
+    const similar = yield* this.ms.spelling(q, inScope, strict, this.positions);
+    for (const r of similar) {
+      const prefixLast = q.terms.at(-1).prefix && r.terms.at(-1) === terms.at(-1);
+      const match = yield {path:r.path, q:Rank.prepareQuery(r.terms.join(' '), {prefixLast})};
+      if (!match) continue;
+      rows.push({ id: r.path, title: noteTitle(r.path), terms: r.terms, approx: true,
+        rank: { ...match, tier: 7, matchKind: 'approx', why: 'similar spelling' } });
+      if (rows.length >= limit) break;
+    }
+    return rows;
+  },
+
+  find(raw, options = {}) { return this.finish(this.findSteps(raw,options)); },
+  // Small modal queries still finish inside the key handler. Let the browser process input
+  // between batches of a broad query, and abandon a batch when its input or modal changes.
+  findModal(raw, options, active, done) {
+    this.cancelModal?.();
+    let revision = this.revision, steps = this.findSteps(raw,options), worker, url, timer, workerFailed = false;
+    const stop = () => {
+      clearTimeout(timer); worker?.terminate(); if (url) URL.revokeObjectURL(url);
+      if (this.cancelModal === stop) this.cancelModal = null;
+    };
+    this.cancelModal = stop;
+    const slice = rank => {
+      if (!active()) return stop();
+      if (revision !== this.revision) { revision = this.revision; steps = this.findSteps(raw,options); rank = null; }
+      const until = performance.now()+8;
+      do {
+        const step = steps.next(rank);
+        if (step.done) { stop(); done(step.value); return; }
+        const request = step.value, index = request && this.positions.get(request.path);
+        // Even a single oversized candidate can contain hundreds of thousands of occurrences.
+        if (!workerFailed && index?.bounds.length > 65536) {
+          try {
+            if (!worker) {
+              // The worker scores a main-thread index, including parsed heading metadata.
+              // It must receive `index` on every request and never invoke the Markdown lexer.
+              const code = `const Rank = (${createRank})();
+onmessage = ({data:{path,text,index,q}}) => postMessage(Rank.score(Rank.prepareDoc(path,text,{index}),q));`;
+              url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+              worker = new Worker(url);
+            }
+            worker.onmessage = e => slice(e.data);
+            worker.onerror = () => { workerFailed = true; if (active()) slice(this.scoreCandidate(request)); else stop(); };
+            worker.postMessage({...request,index,text:this.texts.get(request.path)});
+            return;
+          } catch { workerFailed = true; }
+        }
+        rank = this.scoreCandidate(request);
+      } while (performance.now() < until);
+      timer = setTimeout(()=>slice(rank),0);
+    };
+    slice();
+  },
+  *findSteps(raw, { limit = 60, inScope = null }) {
+    const rows = yield* this.querySteps(raw,limit,inScope);
+    let suggestion = null;
+    if (limit > 0 && raw.trim() && (!rows.length || rows[0].approx)) {
+      const alt = Rank.layoutSwap(raw);
+      if (this.ms && alt && (yield* this.strict(Rank.prepareQuery(alt),inScope,true)).length) suggestion = alt;
+    }
+    const results = rows.map(({id:path, title, rank, approx}) => {
+      const match = rank.from >= 0 ? { start: rank.from, len: rank.to-rank.from, text: this.texts.get(path).slice(rank.from,rank.to) } : null;
+      return { path, title, rank, approx, match, snippet: this.snippet(path, rank) };
+    });
+    return { results, suggestion };
+  },
+
+  snippet(path, rank) {
+    const text = this.texts.get(path);
+    if (text == null) return '';
+    const offset = this.docs.get(path)?.offset ?? Rank.bodyOffset(text);
+    if (Array.isArray(rank)) rank = Rank.score(this.rankDoc(path), Rank.prepareQuery(rank.join(' ')));
+    // Move a clipping edge left to the start of its code point and any base character.
+    function boundary(i) {
+      while (i > offset && i < text.length) {
+        if (/[\uDC00-\uDFFF]/.test(text[i]) && /[\uD800-\uDBFF]/.test(text[i-1])) i--;
+        else if (/\p{M}/u.test(String.fromCodePoint(text.codePointAt(i)))) i--;
+        else break;
+      }
+      return i;
+    }
+    const start = boundary(Math.max(offset,(rank?.from ?? -1)-50)), end = boundary(Math.min(text.length,start+160));
+    let out = '', at = start;
+    for (const [s,e] of rank?.highlights || []) {
+      if (s >= end) break;
+      if (s < at || e <= s) continue;
+      out += escapeHtml(text.slice(at,s)) + '<span class="suggestion-highlight">' + escapeHtml(text.slice(s,Math.min(e,end))) + '</span>';
+      at = Math.min(e,end);
+    }
+    return (start > offset ? '…' : '') + (out + escapeHtml(text.slice(at,end))).replace(/\n+/g,' ') + (end < text.length ? '…' : '');
   },
 };
 
@@ -20179,8 +21410,8 @@ function fuzzyScore(query, target) {
 /* ===== src/js/51-query.js ===== */
 /* ---------- exact search: parser, matcher, excerpts, regex worker (pure logic, no DOM) ----------
    Syntax: words (AND), "phrase", -exclude, a OR b, path:/file:/tag:, /regex/, backslash escapes.
-   The matcher `Query.core` is self-contained: it runs on the main thread and, stringified, inside a Worker
-   (regex terms can backtrack forever; a worker can be terminated, the tab cannot). `mkRegex` is shipped with it. */
+   `Query.core` runs on the main thread and, stringified with Rank and mkRegex, inside a Worker
+   (regex terms can backtrack forever; a worker can be terminated, the tab cannot). */
 
 function mkRegex(src, matchCase) {   // unicode first (\p{L}); legacy syntax (\-) as a fallback
   const f = 'gm' + (matchCase ? '' : 'i');
@@ -20246,40 +21477,25 @@ const Query = {
   },
 
   // job: { alts, notes: [[path, text, tags]], matchCase, wholeWord, limit, deadline? } -> { hits: [{path, ranges, pathHit, capped}], timeout }
-  // Offsets always index the ORIGINAL text, also when the accent fold changes its length (start/end maps).
+  // Offsets always index the original text, also when the accent fold changes its length.
   core: function (job) {
-    const strip = t => t.normalize('NFD').replace(/\p{M}/gu, ''), nf = t => strip(t).toLowerCase(), LIM = job.limit, word = /[\p{L}\p{N}_]/u;
-    // fold -> { s: folded text, start/end: original offset of each folded character (omitted for plain ASCII) }
-    const fold = job.matchCase ? s => ({ s }) : s => {
-      if (/^[\x00-\x7f]*$/.test(s)) return { s: s.toLowerCase() };
-      const o = { s: '', start: [], end: [] }; let p = 0;
-      for (const c of s) {
-        const f = c < '\x80' ? c : strip(c);
-        for (let k = 0; k < f.length; k++) { o.start.push(p); o.end.push(p + c.length); }
-        if (!f && o.end.length) o.end[o.end.length - 1] = p + c.length;   // a stripped accent belongs to the letter before it
-        o.s += f; p += c.length;
-      }
-      o.s = o.s.toLowerCase();
-      return o;
-    };
+    const LIM = job.limit, word = /[\p{L}\p{N}_]/u;
+    const fold = raw => job.matchCase ? { s: raw } : Rank.fold(raw);
     const edge = ch => ch !== undefined && word.test(ch);
     const bounded = (s, a, b) => !edge([...s.slice(Math.max(0, a - 2), a)].pop()) && !edge([...s.slice(b, b + 2)][0]);
-    const find = (h, orig, needle) => {
+    const find = (h, orig, needle, limit = 1) => {
       const out = [];
-      if (!needle) return out;
-      for (let i = h.s.indexOf(needle); i >= 0 && out.length < LIM;) {
-        const a = h.start ? h.start[i] : i, b = h.start ? h.end[i + needle.length - 1] : i + needle.length;
-        const ok = !job.wholeWord || bounded(orig, a, b);
-        if (ok) out.push([a, b]);
-        i = h.s.indexOf(needle, i + (ok ? needle.length : 1));   // a rejected candidate may overlap a valid one
+      for (const range of Rank.literalRanges(h, orig, needle, job.wholeWord)) {
+        out.push(range);
+        if (out.length >= limit) break;
       }
       return out;
     };
-    const rfind = (re, text) => {
+    const rfind = (re, text, limit = LIM) => {
       const out = [];
       re.lastIndex = 0;
       const step = i => re.unicode && text.codePointAt(i) > 0xffff ? 2 : 1;
-      for (let m; out.length < LIM && (m = re.exec(text));) {
+      for (let m; out.length < limit && (m = re.exec(text));) {
         if (!m[0]) {
           if (re.lastIndex >= text.length) break;
           re.lastIndex += step(re.lastIndex);
@@ -20292,72 +21508,274 @@ const Query = {
     };
     const prep = new Map();
     for (const g of job.alts) for (const t of g)
-      prep.set(t, t.kind === 're' ? mkRegex(t.val, job.matchCase) : t.kind === 'tag' ? t.val.replace(/^#/, '').toLowerCase() : job.matchCase ? t.val : nf(t.val));
-    const needText = job.alts.some(g => g.some(t => t.kind === 'text'));
-    const test = (t, n) => {
-      const p = prep.get(t);
-      switch (t.kind) {
-        case 're': { const r = rfind(p, n.text); return { ok: r.length > 0, r }; }
-        case 'tag': return { ok: n.tags.some(x => (x = x.toLowerCase()) === p || x.startsWith(p + '/')) };
-        case 'path': return { ok: find(n.fpath, n.path, p).length > 0 };
-        case 'file': return { ok: find(n.fname, n.name, p).length > 0 };
-        default: { const r = find(n.ftext, n.text, p), inPath = find(n.fpath, n.path, p).length > 0; return { ok: r.length > 0 || inPath, r, inPath }; }
-      }
-    };
+      prep.set(t, t.kind === 're' ? mkRegex(t.val, job.matchCase) : t.kind === 'tag' ? t.val.replace(/^#/, '').toLowerCase() : job.matchCase ? t.val : Rank.normalize(t.val));
     const hits = [];
-    for (const [path, text, tags] of job.notes) {
-      if (job.deadline && Date.now() > job.deadline) return { hits, timeout: true };
-      const name = path.slice(path.lastIndexOf('/') + 1);
-      const n = { path, name, text, tags, fpath: fold(path), fname: fold(name), ftext: needText ? fold(text) : { s: '' } };
-      let ranges = [], matched = false, pathHit = false;
-      for (const g of job.alts) {
-        const r = []; let ok = true, ph = false;
-        for (const t of g) {
-          const x = test(t, n);
-          if (x.ok === !!t.neg) { ok = false; break; }   // a wanted term is missing, or an excluded one is present
-          if (!t.neg) { if (x.r) r.push(...x.r); ph = ph || !!x.inPath; }
+    const needles = job.alts.map(g => g.filter(t => t.kind === 'text' && !t.neg).map(t => t.val));
+    // Evaluate cheap metadata filters and exclusions before folding note text or allocating uncapped span lists.
+    const cheap = job.alts.map(g => g.filter(t => t.kind === 'tag' || t.kind === 'path' || t.kind === 'file'));
+    const required = job.alts.map(g => g.filter(t => t.kind === 'text' && !t.neg).map(t => prep.get(t)).sort((a, b) => b.length - a.length));
+    const negText = job.alts.map(g => g.filter(t => t.kind === 'text' && t.neg));
+    const rest = job.alts.map(g => g.filter(t => (t.kind === 'text' && !t.neg) || t.kind === 're'));
+    for (const [path, text, tags, cached] of job.notes) {
+      if (job.deadline && Date.now() > job.deadline) return { hits, needles, matchCase: job.matchCase, wholeWord: job.wholeWord, timeout: true };
+      let name = null, fpath = null, fname = null, ftext = null;
+      const getName = () => name === null ? (name = path.slice(path.lastIndexOf('/') + 1)) : name;
+      const getFpath = () => fpath || (fpath = fold(path));
+      const getFname = () => fname || (fname = fold(getName()));
+      const getFtext = () => ftext || (ftext = cached ? (typeof cached === 'function' ? cached() : cached) : fold(text));
+      const ranges = [], branches = [];
+      let pathHit = false;
+      for (let id = 0; id < job.alts.length; id++) {
+        let ok = true;
+        for (const t of cheap[id]) {
+          const p = prep.get(t);
+          const matched = t.kind === 'tag' ? tags.some(x => (x = x.toLowerCase()) === p || x.startsWith(p + '/'))
+            : t.kind === 'path' ? find(getFpath(), path, p).length > 0
+            : find(getFname(), getName(), p).length > 0;
+          if (matched === !!t.neg) { ok = false; break; }
         }
-        if (ok) { matched = true; ranges.push(...r); pathHit = pathHit || ph; }
+        if (!ok) continue;
+        if (required[id].length) {
+          const ft = getFtext().s, fp = getFpath().s;
+          if (required[id].some(s => !ft.includes(s) && !fp.includes(s))) continue;
+        }
+        for (const t of negText[id]) {
+          const p = prep.get(t);
+          if (find(getFtext(), text, p, 1).length > 0 || find(getFpath(), path, p, 1).length > 0) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const display = [], spans = [], ends = [];
+        let ph = false;
+        for (const t of rest[id]) {
+          const p = prep.get(t);
+          if (t.kind === 're') {
+            const r = rfind(p, text, t.neg ? 1 : LIM);
+            if ((r.length > 0) === !!t.neg) { ok = false; break; }
+            if (!t.neg) for (let i = 0; i < r.length && i < LIM; i++) display.push(r[i]);
+          } else {
+            const r = find(getFtext(), text, p, Infinity), inPath = find(getFpath(), path, p, 1).length > 0;
+            if (!(r.length > 0 || inPath)) { ok = false; break; }
+            for (let i = 0; i < r.length && i < LIM; i++) display.push(r[i]);
+            for (const span of r) spans.push(span);
+            ends.push(spans.length);
+            ph ||= inPath;
+          }
+        }
+        if (ok) {
+          branches.push({ id, spans, ends, pathHit: ph, first: display[0] || null, count: Math.min(LIM, display.length) });
+          for (const span of display) ranges.push(span);
+          pathHit ||= ph;
+        }
       }
-      if (!matched) continue;
+      if (!branches.length) continue;
       ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
       const merged = [];
       for (const r of ranges) { const l = merged.at(-1); if (l && r[0] < l[1]) l[1] = Math.max(l[1], r[1]); else merged.push([r[0], r[1]]); }
-      hits.push({ path, ranges: merged.slice(0, LIM), pathHit, capped: merged.length >= LIM });
+      hits.push({ path, branches, ranges: merged.slice(0, LIM), pathHit, capped: merged.length >= LIM });
     }
-    return { hits, timeout: false };
+    return { hits, needles, matchCase: job.matchCase, wholeWord: job.wholeWord, timeout: false };
   },
 
   // o: { matchCase, wholeWord, inScope(path) -> bool (the future folder picker plugs in here), deadline }
-  job(p, o) {
+  job(p, o, local = false) {
     const notes = [];
-    for (const [path, text] of Search.texts) if (!o.inScope || o.inScope(path)) notes.push([path, text, Search.tags.get(path) || []]);
+    const cached = local && !o.matchCase && p.alts.some(g => g.some(t => t.kind === 'text'));
+    for (const [path, text] of Search.texts) if (!o.inScope || o.inScope(path))
+      notes.push([path, text, Search.tags.get(path) || [], cached ? () => Search.folded(path) : null]);
     return { alts: p.alts, notes, matchCase: !!o.matchCase, wholeWord: !!o.wholeWord, limit: this.LIMIT, deadline: o.deadline };
   },
-  // Notes whose path matches first, then most matches, then title.
-  rank(r) {
-    r.hits.sort((a, b) => b.pathHit - a.pathHit || b.ranges.length - a.ranges.length || noteTitle(a.path).localeCompare(noteTitle(b.path)));
+  // Eligibility belongs to the matcher. Only its successful OR branches can affect the order or the jump.
+  rank(r, source = Search) {
+    const queries = r.needles.map(ns => Rank.prepareQuery(ns.join(' '), {prefixLast:false}));
+    r.hits = r.hits.filter(hit => {
+      const text = source.texts.get(hit.path);
+      if (text == null) return false;
+      const needsDoc = hit.branches.some(b => queries[b.id].terms.length);
+      const doc = needsDoc && source.rankDoc(hit.path);
+      if (needsDoc && !doc) return false;
+      let best = null;
+      for (const branch of hit.branches) {
+        const q = queries[branch.id];
+        const rank = q.terms.length ? Rank.score(doc,q,{ ...branch, needles:r.needles[branch.id], matchCase:r.matchCase, wholeWord:r.wholeWord }) : null;
+        const span = branch.first;
+        const score = rank || { path:hit.path, tier:5, coverage:Number(branch.pathHit), gap:Infinity, lexical:hit.branches.length === 1 ? hit.ranges.length : branch.count,
+          fallback:true, field:branch.pathHit ? 'path' : 'body', matchKind:'literal', why:'exact filter', branchId:branch.id,
+          from:span?.[0] ?? -1, to:span?.[1] ?? -1, highlights:span ? [span] : [] };
+        if (!best || Rank.compare(score,best) < 0) best = score;
+      }
+      hit.rank = best;
+      hit.best = best.from < 0 ? null : { start:best.from, len:best.to-best.from, text:text.slice(best.from,best.to) };
+      return true;
+    });
+    r.hits.sort((a,b) => Rank.compare(a.rank,b.rank));
     return r;
   },
-  run(p, o = {}) { return this.rank(this.core(this.job(p, o))); },
-  // Regex search in a Worker (blob URL); terminated after TIMEOUT or by the next query/cancel. Resolves null when cancelled.
+  run(p, o = {}) { return this.rank(this.core(this.job(p, o, true))); },
+  workerCode() {
+    // As with Fuzzy, scored notes carry an index from the main thread. The worker has no Markdown lexer.
+    return `${mkRegex}
+const Rank = (${createRank})();
+const Query = {core:${this.core}, ${this.rank}};
+onmessage = ({data}) => {
+  const texts = new Map(), indices = new Map();
+  for (const [path,text,,,index] of data.notes) { texts.set(path,text); indices.set(path,index); }
+  const r = Query.rank(Query.core(data), {texts,rankDoc:path=>Rank.prepareDoc(path,texts.get(path),{index:indices.get(path)})});
+  if (data.displayOnly) for (const hit of r.hits) delete hit.branches;
+  postMessage(r);
+};`;
+  },
+  // Time-sliced main-thread Exact search for literal (non-regex) modal queries.
+  // Reuses Search.folded() and Search.rankDoc() caches; offloads oversized single notes to a Worker.
+  runModal(p, o = {}, active, done) {
+    this.cancel();
+    const matchCase = !!o.matchCase, wholeWord = !!o.wholeWord, inScope = o.inScope;
+    const needText = !matchCase && p.alts.some(g => g.some(t => t.kind === 'text'));
+    const needles = p.alts.map(g => g.filter(t => t.kind === 'text' && !t.neg).map(t => t.val));
+    const queries = needles.map(ns => Rank.prepareQuery(ns.join(' '), { prefixLast: false }));
+    const indexed = needles.some(ns => ns.length > 0);
+    const baseJob = { alts: p.alts, matchCase, wholeWord, limit: this.LIMIT };
+    let revision = Search.revision, paths = [], at = 0, hits = [], snapshots = new Map();
+    let timer = null, worker = null, url = null, workerFailed = false;
+    const init = () => {
+      revision = Search.revision;
+      paths = [];
+      for (const path of Search.texts.keys()) if (!inScope || inScope(path)) paths.push(path);
+      at = 0; hits = []; snapshots = new Map();
+    };
+    init();
+    const end = () => {
+      clearTimeout(timer); timer = null;
+      worker?.terminate(); worker = null;
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      if (this.stop === cancel) this.stop = null;
+    };
+    const cancel = () => { end(); };
+    this.stop = cancel;
+    const rankHit = hit => {
+      const text = Search.texts.get(hit.path);
+      if (text == null) return null;
+      const needsDoc = hit.branches.some(b => queries[b.id].terms.length);
+      const doc = needsDoc && Search.rankDoc(hit.path);
+      if (needsDoc && !doc) return null;
+      let best = null;
+      for (const branch of hit.branches) {
+        const q = queries[branch.id];
+        const rank = q.terms.length ? Rank.score(doc, q, { ...branch, needles: needles[branch.id], matchCase, wholeWord }) : null;
+        const span = branch.first;
+        const score = rank || { path: hit.path, tier: 5, coverage: Number(branch.pathHit), gap: Infinity, lexical: hit.branches.length === 1 ? hit.ranges.length : branch.count,
+          fallback: true, field: branch.pathHit ? 'path' : 'body', matchKind: 'literal', why: 'exact filter', branchId: branch.id,
+          from: span?.[0] ?? -1, to: span?.[1] ?? -1, highlights: span ? [span] : [] };
+        if (!best || Rank.compare(score, best) < 0) best = score;
+      }
+      hit.rank = best;
+      hit.best = best.from < 0 ? null : { start: best.from, len: best.to - best.from, text: text.slice(best.from, best.to) };
+      if (o.displayOnly) delete hit.branches;
+      return hit;
+    };
+    const finish = () => {
+      const current = hits.filter(h => Search.texts.get(h.path) === snapshots.get(h.path));
+      current.sort((a, b) => Rank.compare(a.rank, b.rank));
+      end();
+      if (active()) done({ hits: current, needles, matchCase, wholeWord, timeout: false });
+    };
+    const runOversized = (path, text, tags, index) => {
+      try {
+        if (!worker) {
+          url = URL.createObjectURL(new Blob([this.workerCode()], { type: 'text/javascript' }));
+          worker = new Worker(url);
+        }
+        snapshots.set(path, text);
+        worker.onmessage = e => {
+          if (!active()) return end();
+          for (const hit of e.data.hits) hits.push(hit);
+          slice();
+        };
+        worker.onerror = () => {
+          workerFailed = true;
+          if (!active()) return end();
+          const r = this.core({ ...baseJob, notes: [[path, text, tags, needText ? () => Search.folded(path) : null]] });
+          for (const hit of r.hits) { const ranked = rankHit(hit); if (ranked) hits.push(ranked); }
+          slice();
+        };
+        worker.postMessage({ ...baseJob, displayOnly: !!o.displayOnly, notes: [[path, text, tags, null, index]] });
+        return true;
+      } catch { workerFailed = true; return false; }
+    };
+    const slice = () => {
+      if (!active()) return end();
+      if (revision !== Search.revision) init();
+      const until = performance.now() + 8;
+      while (at < paths.length) {
+        const batch = [];
+        let batchChars = 0;
+        while (at < paths.length && batch.length < 16 && batchChars < 64 * 1024) {
+          const path = paths[at++];
+          const text = Search.texts.get(path);
+          if (text == null) continue;
+          const tags = Search.tags.get(path) || [];
+          const index = indexed ? Search.positions.get(path) : null;
+          if (!workerFailed && (text.length > 256 * 1024 || index?.bounds.length > 65536)) {
+            if (batch.length) { at--; break; }
+            if (runOversized(path, text, tags, index)) return;
+          }
+          snapshots.set(path, text);
+          batch.push([path, text, tags, needText ? () => Search.folded(path) : null]);
+          batchChars += text.length;
+        }
+        if (batch.length) {
+          const r = this.core({ ...baseJob, notes: batch });
+          for (const hit of r.hits) { const ranked = rankHit(hit); if (ranked) hits.push(ranked); }
+        }
+        if (at >= paths.length) { finish(); return; }
+        if (performance.now() >= until) { timer = setTimeout(slice, 0); return; }
+      }
+      finish();
+    };
+    slice();
+  },
+  // Keep the matcher, uncapped spans and positional scoring together off the UI thread (used for regex queries).
+  // Send bounded batches. Only display ranges and the winning original-text match come back.
   runWorker(p, o = {}) {
     this.cancel();
-    const job = this.job(p, o);
+    const job = this.job(p,o), notes = job.notes, hits = [], snapshots = new Map(), indexed = p.alts.some(g => g.some(t=>t.kind === 'text' && !t.neg));
+    delete job.notes;
+    job.displayOnly = !!o.displayOnly;
+    if (!notes.length) return Promise.resolve(this.core({...job,notes}));
+    let at = 0, info;
     return new Promise(resolve => {
       let url, w, timer;
       const end = () => { clearTimeout(timer); w?.terminate(); if (url) URL.revokeObjectURL(url); if (this.stop === cancel) this.stop = null; };
       const cancel = () => { end(); resolve(null); };
-      const local = () => { end(); resolve(this.run(p, { ...o, deadline: Date.now() + this.TIMEOUT })); };   // no Worker available: main thread, checked between notes
+      const local = () => { end(); resolve(this.run(p, p.regex ? { ...o, deadline:Date.now()+this.TIMEOUT } : o)); };
       this.stop = cancel;
       try {
-        url = URL.createObjectURL(new Blob([`${mkRegex}\nonmessage=e=>postMessage((${this.core})(e.data))`], { type: 'text/javascript' }));
+        url = URL.createObjectURL(new Blob([this.workerCode()], { type:'text/javascript' }));
         w = new Worker(url);
       } catch { return local(); }
-      timer = setTimeout(() => { end(); resolve({ hits: [], timeout: true }); }, this.TIMEOUT);
-      w.onmessage = e => { end(); resolve(this.rank(e.data)); };
+      const next = () => {
+        if (at >= notes.length) {
+          const current = hits.filter(h=>Search.texts.get(h.path) === snapshots.get(h.path));
+          end(); resolve({...info, hits:current.sort((a,b)=>Rank.compare(a.rank,b.rank)), timeout:false}); return;
+        }
+        const batch = [];
+        let size = 0;
+        do {
+          const note = notes[at++], grid = indexed && Search.positions.get(note[0]);
+          if (Search.texts.get(note[0]) === note[1]) {
+            batch.push([...note,grid]); snapshots.set(note[0],note[1]);
+          }
+          size += note[1].length;
+        } while (at < notes.length && size < 128*1024 && batch.length < 64);
+        w.postMessage({...job,notes:batch});
+      };
+      if (p.regex) timer = setTimeout(() => { end(); resolve({hits:[],timeout:true}); }, this.TIMEOUT);
+      w.onmessage = e => {
+        const {hits:batch, ...result} = e.data;
+        info = result; for (const hit of batch) hits.push(hit);
+        next();
+      };
       w.onerror = local;
-      w.postMessage(job);
+      next();
     });
   },
   cancel() { this.stop?.(); },
@@ -21491,19 +22909,6 @@ function findFuzzyTokenOk(word, q, wholeWord) {
   return max > 0 && findEditDist(word, q, max) <= max;
 }
 
-function findFold(text) {
-  if (/^[\x00-\x7f]*$/.test(text)) return { s: text.toLowerCase() };
-  const o = { s: '', start: [], end: [] };
-  let p = 0;
-  for (const c of text) {
-    const f = normalizeTerm(c);
-    for (let k = 0; k < f.length; k++) { o.start.push(p); o.end.push(p + c.length); }
-    if (!f && o.end.length) o.end[o.end.length - 1] = p + c.length;
-    o.s += f; p += c.length;
-  }
-  return o;
-}
-
 // Step past one code unit, or one surrogate pair for /u regexes so lastIndex never lands mid-surrogate.
 const findRegexStep = (text, re, pos) => (re.unicode && text.codePointAt(pos) > 0xffff ? 2 : 1);
 
@@ -21605,19 +23010,11 @@ function computeFindMatches(text, opts) {
     return { matches, capped, error: '' };
   }
 
-  const hay = opts.caseSensitive ? { s: text } : findFold(text);
+  const hay = opts.caseSensitive ? { s: text } : Rank.fold(text);
   const needle = opts.caseSensitive ? q : normalizeTerm(q);
-  if (!needle) return { matches: [], capped: false, error: '' };
-  for (let i = hay.s.indexOf(needle); i >= 0;) {
-    const a = hay.start ? hay.start[i] : i;
-    const b = hay.start ? hay.end[i + needle.length - 1] : i + needle.length;
-    const ok = !opts.wholeWord || findBounded(text, a, b);
-    if (ok) {
-      if (matches.length >= limit) { capped = true; break; }
-      matches.push({ from: a, to: b });
-    }
-    // A rejected whole-word candidate may overlap a valid one ("a a" in "xa a a"): retry one step later.
-    i = hay.s.indexOf(needle, i + (ok ? needle.length : 1));
+  for (const [from, to] of Rank.literalRanges(hay, text, needle, opts.wholeWord)) {
+    if (matches.length >= limit) { capped = true; break; }
+    matches.push({ from, to });
   }
   return { matches, capped, error: '' };
 }
@@ -24214,7 +25611,7 @@ const Split = {
         off += line.length + 1;
       }
     } else {
-      const el = sub.startsWith('^') ? this.preview.querySelector('[data-block-id="' + CSS.escape(sub.slice(1)) + '"]') : [...this.preview.querySelectorAll('[data-heading]')].find(e => e.dataset.heading.trim().toLowerCase() === sub.trim().toLowerCase());
+      const el = sub.startsWith('^') ? this.preview.querySelector('[data-block-id="' + CSS.escape(sub.slice(1)) + '"]') : findRenderedHeading(this.preview, sub);
       el?.scrollIntoView({ block: 'center' });
     }
   },
@@ -25416,15 +26813,20 @@ const App = {
     return blk ? +blk.dataset.off : 0;
   },
 
-  syncPreviewTo(offset) {
+  previewBlockAt(offset) {
     let best = null;
     for (const b of $$(':scope > [data-off]', this.el.preview)) { if (+b.dataset.off <= offset) best = b; else break; }
+    return best;
+  },
+
+  syncPreviewTo(offset) {
+    const best = this.previewBlockAt(offset);
     if (best) best.scrollIntoView({ block: 'center' }); else this.el.reading.scrollTop = 0;
   },
 
   renderPreview() {
     const doc = this.cur;
-    this.el.preview.innerHTML = renderMarkdown(doc.text);
+    this.el.preview.innerHTML = renderMarkdown(doc.text, true);
     this.el.reading.querySelector('.markdown-preview-view').classList.toggle('mx-readonly', doc.readOnly);
     this.postProcess(this.el.preview, doc.path, 0);
   },
@@ -26163,51 +27565,100 @@ const App = {
       }
       return;
     }
-    const want = sub.trim().toLowerCase();
     if (this.el.leaf.dataset.mode === 'source') {
       const heading = findHeading(Editor.view.state.doc.toString(), sub);
       if (heading) Editor.view.dispatch({ selection: { anchor: heading.off }, effects: EditorView.scrollIntoView(heading.off, { y: 'start' }) });
       return;
     }
-    const el = $$('[data-heading]', this.el.preview).find(x => x.dataset.heading.trim().toLowerCase() === want)
-      || $$('[data-heading]', this.el.preview).find(x => x.dataset.heading.toLowerCase().includes(want));
+    const el = findRenderedHeading(this.el.preview, sub, true);
     if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('mx-flash'); setTimeout(() => el.classList.remove('mx-flash'), 1500); }
   },
 
   // Scroll to and briefly mark the first occurrence of a search term in the reading view.
-  // `match` ({start, len, text}, from exact search) selects that exact range in the editor, or marks the same occurrence in Reading.
-  flashText(term, match, skip = 0) {
+  // `match` ({start, len, text}) selects a source range in the editor or opens its block in Reading.
+  flashText(term, match) {
     if (match) return this.flashMatch(match);
     if (!term) return;
     if (this.el.leaf.dataset.mode === 'source') {
-      const v = Editor.view, text = v.state.doc.toString(), norm = normalizeTerm(text);
-      const i = (norm.length === text.length ? norm : text.toLowerCase()).indexOf(term);
-      if (i < 0) return;
-      v.dispatch({ selection: { anchor: i, head: i + term.length }, scrollIntoView: true });
+      const v = Editor.view, text = v.state.doc.toString();
+      const [hit] = Rank.literalRanges(Rank.fold(text), text, term, false);
+      if (!hit) return;
+      v.dispatch({ selection: { anchor: hit[0], head: hit[1] }, scrollIntoView: true });
       v.focus();
       return;
     }
-    const tw = document.createTreeWalker(this.el.preview, NodeFilter.SHOW_TEXT);
-    let left = skip;   // occurrences to pass first (the n-th match of an exact search)
-    for (let n; (n = tw.nextNode());) {
-      const raw = n.nodeValue, norm = normalizeTerm(raw);
-      const src = norm.length === raw.length ? norm : raw.toLowerCase();
-      let i = src.indexOf(term);
-      while (i >= 0 && left > 0) { left--; i = src.indexOf(term, i + term.length); }
-      if (i < 0) continue;
-      const range = document.createRange();
-      range.setStart(n, i); range.setEnd(n, i + term.length);
-      const mark = h('mark', { class: 'mx-flash' });
-      try { range.surroundContents(mark); } catch { continue; }
-      mark.scrollIntoView({ block: 'center' });
-      setTimeout(() => mark.replaceWith(...mark.childNodes), 2500);
-      return;
-    }
-    if (skip) this.flashText(term);   // the rendered text has fewer occurrences than the source: use the first
+    this.flashReadingTerm(term);
   },
 
-  // Exact search: select the matched range in the editor (the text may have moved if the note has unsaved edits: use the nearest
-  // copy of it, else just open), or mark the same occurrence in Reading.
+  // Highlight one occurrence of `term` in the rendered text of `root`. Text is joined across inline
+  // elements (Prism tokens, emphasis), so a phrase split by markup still matches. With `expected`, the
+  // caller counted visible source occurrences; if the DOM count differs, `ratio` (0..1) picks the nearest hit.
+  flashReadingTerm(term, root = this.el.preview, occurrence = 0, expected, ratio) {
+    const item = root.matches('li[data-list-start]') ? root : null;
+    const blockOf = el => el.closest('p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, div, dt, dd');
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let joined = '', prevBlock = null;
+    for (let n; (n = tw.nextNode());) {
+      const el = n.parentElement;
+      if (el.closest('button, .internal-embed, .markdown-embed, .mx-code-tools')) continue;
+      if (expected != null && el.closest('li[data-list-start]') !== item) continue;
+      const b = blockOf(el);
+      if (parts.length && b !== prevBlock) joined += '\n';
+      prevBlock = b;
+      parts.push({ n, at: joined.length });
+      joined += n.nodeValue;
+    }
+    const hits = parts.length ? [...Rank.literalRanges(Rank.fold(joined), joined, term, false)] : [];
+    if (!hits.length) return false;
+    let pick;
+    if (expected == null || hits.length === expected) pick = hits[occurrence];
+    else if (ratio != null) {
+      const want = ratio * joined.length;
+      pick = hits.reduce((a, b) => Math.abs(b[0] - want) < Math.abs(a[0] - want) ? b : a);
+    }
+    if (!pick) return false;
+    const [from, to] = pick, marks = [];
+    for (const { n, at } of parts) {
+      const a = Math.max(from, at), z = Math.min(to, at + n.nodeValue.length);
+      if (a >= z) continue;
+      const range = document.createRange();
+      range.setStart(n, a - at); range.setEnd(n, z - at);
+      const mark = h('mark', { class: 'mx-flash' });
+      range.surroundContents(mark);
+      marks.push(mark);
+    }
+    if (!marks.length) return false;
+    marks[0].scrollIntoView({ block: 'center' });
+    setTimeout(() => {
+      for (const mark of marks) {
+        const parent = mark.parentNode;
+        if (!parent) continue;
+        mark.replaceWith(...mark.childNodes);
+        parent.normalize();
+      }
+    }, 2500);
+    return true;
+  },
+
+  // Source ranges Reading view does not show as text: fence info strings, %% comments %%, link URLs,
+  // reference labels and definitions, wiki targets behind an alias, embeds, HTML tags and entities.
+  hiddenSourceRanges(source) {
+    const out = [];
+    const add = (re, pick) => { for (const m of source.matchAll(re)) { const r = pick(m); if (r) out.push(r); } };
+    const whole = m => [m.index, m.index + m[0].length];
+    add(/^[ \t]*(?:>[ \t]*)*(?:`{3,}|~{3,})([^\n]*)$/gm, m => m[1] ? [m.index + m[0].length - m[1].length, m.index + m[0].length] : null);
+    add(/%%[\s\S]*?(?:%%|$)/g, whole);
+    add(/\]\((?:[^()\n]|\([^()\n]*\))*\)/g, whole);
+    add(/\]\[[^\]\n]*\]/g, whole);
+    add(/^[ \t]{0,3}\[[^\]\n]+\]:[^\n]*(?:\n[ \t]+\S[^\n]*)?/gm, whole);
+    add(/(!?)\[\[([^\]\n|]*)(\|?)[^\]\n]*\]\]/g, m => m[1] ? whole(m) : m[3] ? [m.index, m.index + 3 + m[2].length] : null);
+    add(/<\/?[a-z][^>\n]*>/gi, whole);
+    add(/&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/gi, whole);
+    return out;
+  },
+
+  // Use the nearest copy of the range if an unsaved edit moved it.
   flashMatch(m) {
     const src = this.el.leaf.dataset.mode === 'source';
     const text = src ? Editor.view.state.doc.toString() : this.cur?.text || '';
@@ -26223,11 +27674,31 @@ const App = {
       v.focus();
       return;
     }
-    const term = normalizeTerm(m.text.split('\n')[0]).slice(0, 80), norm = normalizeTerm(text);
-    const flat = norm.length === text.length ? norm : text.toLowerCase();
-    let skip = 0;
-    for (let i = flat.indexOf(term); term && i >= 0 && i < at; i = flat.indexOf(term, i + term.length)) skip++;
-    this.flashText(term, null, skip);
+    const block = this.previewBlockAt(at);
+    if (!block) return;
+    const items = $$('li[data-list-start]', block);
+    const target = items.findLast(item => +item.dataset.listStart <= at && at < +item.dataset.listEnd) || block;
+    const start = target === block ? +block.dataset.off : +target.dataset.listStart;
+    const end = target === block ? +(block.nextElementSibling?.dataset.off ?? text.length) : +target.dataset.listEnd;
+    const nested = target === block ? items : $$('li[data-list-start]', target);
+    const term = normalizeTerm(m.text.split('\n')[0]);
+    const source = text.slice(start, end);
+    const hidden = this.hiddenSourceRanges(source);
+    let count = 0, occurrence = -1, child = 0, clickedHidden = false;
+    for (const [from, to] of Rank.literalRanges(Rank.fold(source), source, term, false)) {
+      const pos = start + from;
+      while (child < nested.length && +nested[child].dataset.listEnd <= pos) child++;
+      if (child < nested.length && +nested[child].dataset.listStart < start + to) continue;
+      if (hidden.some(([x, y]) => from < y && to > x)) { if (pos === at) clickedHidden = true; continue; }
+      if (pos === at) occurrence = count;
+      count++;
+    }
+    const ratio = source.length ? (at - start) / source.length : 0;
+    if (!clickedHidden && occurrence >= 0 && this.flashReadingTerm(term, target, occurrence, count, ratio)) return;
+    // Hidden text or a phrase split by markup can still be located by its source container.
+    target.scrollIntoView({ block: 'center' });
+    target.classList.add('mx-flash');
+    setTimeout(() => target.classList.remove('mx-flash'), 2500);
   },
 
   /* ===== saving & external changes ===== */
@@ -26298,8 +27769,11 @@ const App = {
     if (w.terms) Object.assign(doc, { terms: w.terms, mixedEol: new Set(w.terms).size > 1, eol: majorEol(w.terms, doc.eol) });
     doc.lastModified = r.lastModified; doc.size = r.size; doc.savedText = w.text;
     doc.dirty = doc.text !== w.text;
-    Search.update(doc.path, w.text); Search.mtimes.set(doc.path, r.lastModified);
-    this.renderBacklinks();
+    try {
+      Search.update(doc.path, w.text);
+      Search.mtimes.set(doc.path, r.lastModified);
+      this.renderBacklinks();
+    } catch (e) { console.warn('Could not update search after saving', doc.path, e); }
   },
 
   // The bytes save() writes for text: the doc's encoding, BOM and line endings.
@@ -26869,18 +28343,102 @@ Object.assign(App, {
     const helpRow = (name, desc, keys) => h('div', { class: 'setting-item' },
       h('div', { class: 'setting-item-info' }, h('div', { class: 'setting-item-name' }, name), h('div', { class: 'setting-item-description' }, desc)),
       keys?.length ? h('div', { class: 'mx-hk-keys' }, ...keys.map(k => h('kbd', null, k))) : null);
+    const helpGroup = (title, ...rows) => h('div', { class: 'mx-help-section' }, h('div', { class: 'mx-help-group' }, title), ...rows);
+    const helpFilter = h('input', { type: 'search', class: 'mx-help-filter', placeholder: 'Filter shortcuts and features…', 'aria-label': 'Filter help',
+      oninput: () => {
+        const q = helpFilter.value.trim().toLowerCase();
+        for (const sec of helpFilter.parentElement.querySelectorAll('.mx-help-section')) {
+          let any = false;
+          for (const r of sec.querySelectorAll('.setting-item')) { const on = !q || r.textContent.toLowerCase().includes(q); r.hidden = !on; any ||= on; }
+          sec.hidden = !any;
+        }
+      } });
+    // Remappable actions come straight from the hotkey table, so a new action or a remap shows up here by itself.
+    const actionRows = scope => Hotkeys.actions.filter(a => a.scope === scope)
+      .map(a => helpRow(a.label, Hotkeys.differs(a.id) ? 'Remapped; default ' + (a.keys.join(', ') || 'none') + '.' : 'Remappable in Settings > Hotkeys.', Hotkeys.keys(a.id)));
     const helpPanel = [
-      h('div', { class: 'setting-item-description mx-help-intro' }, 'Shortcuts and editor tips that are easy to miss. Remappable shortcuts can be changed under Hotkeys.'),
-      h('div', { class: 'mx-help-group' }, 'Keyboard & navigation'),
-      helpRow('Select word', 'Select the word under the cursor in single-cursor mode (also blocks the browser bookmark dialog).', ['Ctrl+D']),
-      helpRow('Go to line', 'Jump to a line number; supports +N / -N relative jumps and line:col.', ['Ctrl+Alt+G']),
-      helpRow('Next / previous find match', 'Step to the next or previous on-page Find match, even while focus is inside the editor.', ['Ctrl+G', 'Ctrl+Shift+G', 'F3', 'Shift+F3']),
-      helpRow('Quick note switcher', 'Double-tap Ctrl to find a note by filename (switches an open search modal too).', [this.keyLabel('switcher') || 'Ctrl x2']),
-      h('div', { class: 'mx-help-group' }, 'Editor & workspace'),
-      helpRow('Drag list items', 'In Live Preview, drag a bullet or checkbox to reorder list items along with nested sub-items; move sideways to change the nesting level. One undo step.'),
-      helpRow('Selection helpers', 'Type *, _, =, or ~ to wrap selected text, or paste a URL over selected text to create a Markdown link.'),
-      helpRow('Split pane & tabs', 'Drag a tab to the right side of the editor for a split pane. Middle-click any internal link to open it in a new tab.'),
-      helpRow('Sidebar auto-hide', 'Right-click either sidebar toggle button to configure the minimum editor width for auto-hiding sidebars.'),
+      h('div', { class: 'setting-item-description mx-help-intro' }, 'Every shortcut and the features that are easy to miss. Shortcuts marked remappable can be changed under Hotkeys; the rest are fixed. Search syntax has its own help: the ? button in the search window.'),
+      helpFilter,
+      helpGroup('Keyboard & navigation', ...actionRows('global'),
+        helpRow('Quick note switcher', 'Double-tap Ctrl to find a note by file name. In the open search window it switches between names only and full text.', [this.keyLabel('switcher') || 'Ctrl x2']),
+        helpRow('Go to line', 'Jump to a line number; supports +N / -N relative jumps and line:col.', ['Ctrl+Alt+G']),
+        helpRow('Next / previous find match', 'Step to the next or previous Find match, even while focus is inside the editor.', ['Ctrl+G', 'Ctrl+Shift+G', 'F3', 'Shift+F3']),
+        helpRow('Close', 'Closes dialogs, menus, the image viewer and the search window. In the editor it first closes Find, then the selection menu, then returns to Reading view.', ['Esc'])),
+      helpGroup('Editing', ...actionRows('editor'),
+        helpRow('Undo / redo', 'History is kept per tab.', ['Ctrl+Z', 'Ctrl+Y']),
+        helpRow('Paste as plain text', 'Without it, formatted text and tables are pasted as Markdown, and images go to the attachment folder.', ['Ctrl+Shift+V']),
+        helpRow('Select word', 'Selects the word under the cursor (Maxidian is single-cursor; also blocks the browser bookmark dialog).', ['Ctrl+D']),
+        helpRow('Select line', '', ['Alt+L']),
+        helpRow('Move line up / down', 'Moves the current line or the selected lines.', ['Alt+Up', 'Alt+Down']),
+        helpRow('Copy line up / down', '', ['Alt+Shift+Up', 'Alt+Shift+Down']),
+        helpRow('Delete line', '', ['Ctrl+Shift+K']),
+        helpRow('Insert blank line', 'Adds an empty line below without splitting the current one.', ['Ctrl+Enter']),
+        helpRow('Indent / outdent lines', 'Tab and Shift+Tab do the same for list items.', ['Ctrl+]', 'Ctrl+[']),
+        helpRow('Fold / unfold heading', 'Folds the section under the heading at the cursor; Ctrl+Alt+[ and ] fold or unfold all.', ['Ctrl+Shift+[', 'Ctrl+Shift+]']),
+        helpRow('Toggle comment', 'Wraps the selection in an HTML comment.', ['Ctrl+/']),
+        helpRow('Go to matching bracket', '', ['Ctrl+Shift+\\']),
+        helpRow('Undo selection change', '', ['Ctrl+U']),
+        helpRow('Lists', 'Enter continues a list or task list; Enter on an empty item ends it. Backspace right after a list marker removes the marker.', ['Enter', 'Backspace']),
+        helpRow('Link autocomplete', 'Type [[ for notes, then # for headings of that note. Up / Down choose, Enter or Tab accept, Esc closes.', ['[[', '#']),
+        helpRow('Tag autocomplete', 'Type # to complete an existing tag.', ['#']),
+        helpRow('Wrap selection', 'With text selected, type *, _, =, or ~ to wrap it, like a bold, italic, highlight or strike toggle.', ['*', '_', '=', '~']),
+        helpRow('Paste a link', 'Paste a URL over selected text to make a Markdown link.'),
+        helpRow('Selection menu', 'Selecting text shows a menu: Bold, Italic, Code, Make link, Autolink, Callout…, Put in code block, Escape Markdown, Plain text, Copy as Markdown, Copy as plain text, Copy URL. Esc hides it.'),
+        helpRow('Callouts', 'Insert a Note, Tip, Warning or Todo callout from the toolbar or the selection menu; selected lines keep their lists and quotes.'),
+        helpRow('Insert current date', 'Toolbar button or the shortcut. The format is set in Settings > Editor > Date format, with Obsidian tokens such as YYYY-MM-DD, dddd, D MMMM YYYY or HH:mm and [text] for literal text.', [this.keyLabel('date')].filter(Boolean))),
+      helpGroup('Tables in Live Preview',
+        helpRow('Edit a cell', 'Click a rendered cell to edit it in place. A | typed in a cell is escaped automatically.'),
+        helpRow('Next / previous cell', 'At the last cell, Tab leaves the table.', ['Tab', 'Shift+Tab']),
+        helpRow('Next row', 'On the last row, Enter adds a new row.', ['Enter']),
+        helpRow('Cell above / below', 'Past the first or last row, the cursor leaves the table.', ['Up', 'Down']),
+        helpRow('Leave the table', '', ['Esc']),
+        helpRow('Undo / redo in a cell', '', ['Ctrl+Z', 'Ctrl+Y'])),
+      helpGroup('Find & replace in a note',
+        helpRow('Open', 'Opens the floating Find card; from Reading view it switches to Editing view first.', [this.keyLabel('find'), this.keyLabel('replace')].filter(Boolean)),
+        helpRow('Next / previous match', '', ['Enter', 'Shift+Enter', 'F3', 'Shift+F3']),
+        helpRow('Options', 'Aa matches case, ab whole words, .* regex (replace supports $1, $<name>, lookarounds and anchors), plus a Fuzzy mode. The highlight colour is in Settings.'),
+        helpRow('Close', '', ['Esc'])),
+      helpGroup('Search window',
+        helpRow('Open', 'Searches note names and text. Ctrl x2 searches names only.', Hotkeys.keys('search')),
+        helpRow('Choose a result', '', ['Up', 'Down', 'Enter']),
+        helpRow('Open in a new tab', '', ['Ctrl+Enter', 'Ctrl+click']),
+        helpRow('Create a note', 'Creates a note named after the query.', ['Shift+Enter']),
+        helpRow('Modes and scope', 'Fuzzy / Exact, Aa (case), ab (whole word) and .* (regex) buttons; In: limits the search to folders; ? shows the search syntax with clickable examples.'),
+        helpRow('Jump to the match', 'Opening a result scrolls to the matched text and flashes it, in Reading view too.')),
+      helpGroup('Files, tabs & panes',
+        helpRow('Open in a new tab', 'Ctrl+click or middle-click a note in the tree, a link, a favorite or a search result.', ['Ctrl+click', 'Middle-click']),
+        helpRow('Split pane', 'Drag a tab to the right side of the editor for a second pane. Close the pane to return its tab.'),
+        helpRow('Tab overflow', 'Tabs that do not fit go into the … menu at the end of the tab bar.'),
+        helpRow('Filter the file tree', 'Enter opens the first match, Esc clears the filter.', ['Enter', 'Esc']),
+        helpRow('Rename', 'Double-click the note path in the header, or use Rename… in the right-click menu. Links are updated.'),
+        helpRow('Move', 'Drag notes onto a folder in the tree (or the vault name for the root), or use Move to… In the Move dialog Up / Down choose, Tab completes a folder name, Alt+Down browses the folder tree, Left / Right fold folders.', ['Tab', 'Alt+Down']),
+        helpRow('Insert a link by dragging', 'Drag a note from the file tree into the editor to insert a link to it at the drop point.'),
+        helpRow('Right-click menus', 'Files and folders: copy path, new note or folder here, rename, move, delete to .trash, reveal in file tree, open to the right. Tabs: close, close others, close all. Links: open, open in new tab, copy link, edit link.'),
+        helpRow('Copy note path', 'Copies the vault-relative path of the active note.', Hotkeys.keys('copyPath')),
+        helpRow('Back / forward', 'Navigation history is kept per tab.', [...Hotkeys.keys('back'), ...Hotkeys.keys('forward')]),
+        helpRow('Missing links', 'Clicking a link to a note that does not exist creates it.')),
+      helpGroup('Reading view & media',
+        helpRow('Copy code', 'Click inline code to copy it. Code blocks have Copy and Wrap buttons; Wrap glows red while on and applies to every note.'),
+        helpRow('Copy link', 'Right-click a link in Live Preview or Reading view: a web URL or a wiki link for a vault note.'),
+        helpRow('Image viewer', 'Click an image to open it. Click to zoom, Left / Right for the other images of the note, Delete to remove it from the note (the file stays in the vault), Esc to close.', ['Left', 'Right', 'Delete', 'Esc']),
+        helpRow('Images', 'Paste or drop images to save them in the attachment folder. Right-click an image to copy it, open it, use it as the vault icon, or remove it from the note.'),
+        helpRow('Copy as rich text / print', 'The note toolbar copies the note as rich text (small images included) and prints it or saves it as PDF.'),
+        helpRow('Embeds and block links', '![[note]], ![[note#heading]] and ^block-id links render inline; the link icon opens the source.')),
+      helpGroup('Live Preview',
+        helpRow('Drag list items', 'Drag a bullet or checkbox to reorder list items with their nested items; move sideways (one level per 32 px) to change the nesting level. One undo step; Esc cancels.', ['Esc']),
+        helpRow('Checkboxes', 'Click a checkbox to toggle it, or use the shortcut.', [this.keyLabel('task')].filter(Boolean)),
+        helpRow('Reading vs Editing', 'A click in Reading view never starts editing; use the view buttons or the shortcut.', [this.keyLabel('mode'), this.keyLabel('live')].filter(Boolean))),
+      helpGroup('Vault & safety',
+        helpRow('Autosave', 'Saves after a short pause (adjustable in Settings > Editor); every write is verified by reading it back. The status circle shows the save state.', Hotkeys.keys('save')),
+        helpRow('Version history', 'Recovery snapshots per note with undoable restore and a Changes view; limits in Settings > History.'),
+        helpRow('Trash', 'Deleted notes and folders go to .trash; restore them from Settings > Trash.'),
+        helpRow('External changes', 'Clean notes reload when changed outside Maxidian; edited notes get a conflict banner.'),
+        helpRow('Daily notes', 'Uses Obsidian’s daily-note folder, date format and template.', Hotkeys.keys('daily')),
+        helpRow('Favorites', 'Private favorites, seeded from Obsidian bookmarks; Grab from Obsidian adds new bookmarks later. Right-click to group, rename or remove.'),
+        helpRow('Backlinks', 'Optional panel in the right sidebar, enabled in Settings.'),
+        helpRow('Look', 'Built-in palettes or the vault theme with its Style Settings (Theme options), pastel folder colours and optional note background patterns.'),
+        helpRow('Sidebar auto-hide', 'Right-click a sidebar toggle button to set the editor width below which the sidebars hide.'),
+        helpRow('Several vaults', 'Click the vault name or Settings > Vault launcher. Each vault gets its own URL to bookmark, and can have its own icon.')),
     ];
     const panels = [
       ['Editor', panelRows.Editor],
@@ -27326,9 +28884,9 @@ Object.assign(App, {
 });
 
 /* ===== src/js/84-search.js ===== */
-// Search modal (Ctrl+O). `openSearch(q, {names:true})` is the names-only quick switcher (double Ctrl tap only, via `App.openSwitcher`): same modal, never saved. Fuzzy (MiniSearch, 50-search.js) or Exact (operators, 51-query.js); help in 85-search-help.js.
+// Search modal (Ctrl+O). `openSearch(q, {names:true})` is the names-only quick switcher (double Ctrl tap only, via `App.openSwitcher`): same modal, never saved. Fuzzy (ranked strict-first + MiniSearch fallback, 49-rank.js/50-search.js) or Exact (operators, 51-query.js); help in 85-search-help.js.
 const SEARCH_TIPS = {
-  mode: 'Fuzzy finds notes despite typos and partial words. Exact finds only literal text. Quotes, -, OR, path:, file:, tag:, /regex/ switch to Exact automatically.',
+  mode: 'Fuzzy finds exact words first (title, heading, phrase, nearby words) and similar spellings as fallback. Exact finds only literal text. Quotes, -, OR, path:, file:, tag:, /regex/ switch to Exact automatically.',
   matchCase: 'Match case — off: "Test" also finds "test" and "tést". On: only "Test".',
   wholeWord: 'Whole word — "cat" will not match "category".',
   regex: 'Regular expression — the whole query is a JavaScript regex, e.g. Test-\\w+Channel. Stops after 2 s.',
@@ -27367,12 +28925,14 @@ Object.assign(App, {
     const info = h('div', { class: 'prompt-instructions' },
       ['↑↓ navigate', '↵ open', 'Ctrl+↵ new tab', 'Shift+↵ create note', 'Esc close'].map(t => h('div', { class: 'prompt-instruction' }, t)));
     const box = h('div', { class: 'prompt mx-search' }, h('div', { class: 'prompt-input-container' }, input, h('div', { class: 'mx-search-tools' }, Object.values(tools))), status, results, help, scopeBox, info);
-    let items = [], idx = 0, renderedQuery = null, pendingQuery = null, seq = 0, panel = null, shown = null, want = null;   // panel: 'help' | 'scope' replaces the results; want: the row to keep highlighted across a background refresh
+    let items = [], rowEls = [], selectedEl = null, idx = 0, renderedQuery = null, renderedRaw = null, pendingQuery = null, seq = 0, panel = null, shown = null, exactRendered = 0, want = null;   // panel: 'help' | 'scope' replaces the results; want: the row to keep highlighted across a background refresh
+    const EXACT_CHUNK = 30;
     let sc = SearchScope.effective(null, this.vault), inScope = () => true, scopeTail = '', lastPlan = null;   // sc: the folder scope in force
     const expanded = new Set();   // notes whose "+N more" was opened
     const m = this.modal(box, 'mod-search'), close = m.close;
+    clearTimeout(Search.releaseTimer);
     input.focus(); input.select();   // synchronously: letters typed right after Ctrl+O belong to the query, never to the note
-    m.onClose(() => { refreshLater.cancel(); refreshSoon.cancel(); Query.cancel(); this.searchModal = null; });
+    m.onClose(() => { ++seq; Search.cancelModal?.(); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel(); this.searchModal = null; Search.releaseTimer = setTimeout(() => Search.releaseRank(), 120000); });
 
     const tip = (b, t) => { b.title = t; b.setAttribute('aria-label', t); };
     const syncTools = (plan = lastPlan) => {
@@ -27403,30 +28963,39 @@ Object.assign(App, {
     };
 
     const pick = (i, e) => {
-      const q = input.value.trim();
-      if (renderedQuery !== q) { if (pendingQuery !== q) { refreshLater.cancel(); refreshSoon.cancel(); refresh(); } return; }   // still searching: wait
+      const raw = input.value, q = raw.trim();
+      if (renderedQuery !== q || (!names && !lastPlan?.exact && renderedRaw !== raw)) { if (pendingQuery !== q) { refreshLater.cancel(); refreshSoon.cancel(); refresh(); } return; }   // still searching: wait
       if (items[i]) open(items[i], e);
     };
     // A click opens the item the user sees, even if a newer query is still pending.
     const open = (it, e) => {
-      if (it.kind === 'more') { expanded.add(it.path); drawExact(); select(items.findIndex(x => x.path === it.path && x.k === it.k)); return; }
+      if (it.kind === 'more') { const keep = exactRendered; expanded.add(it.path); drawExact(keep); select(items.findIndex(x => x.path === it.path && x.k === it.k)); return; }
       close();
       const mt = it.match && { start: it.match.start, len: it.match.len, text: it.match.text };
       this.openFile(it.path, { newTab: e && (e.ctrlKey || e.metaKey), flash: it.term, match: mt });
     };
     const select = i => {
       idx = i;
-      const rows = $$('.mx-row', results);
-      rows.forEach((n, j) => { n.classList.toggle('is-selected', j === idx); n.setAttribute('aria-selected', j === idx); });
-      if (rows[idx]) { input.setAttribute('aria-activedescendant', rows[idx].id); rows[idx].scrollIntoView({ block: 'nearest' }); }
+      if (selectedEl) { selectedEl.classList.remove('is-selected'); selectedEl.setAttribute('aria-selected', 'false'); selectedEl = null; }
+      const el = rowEls[idx];
+      if (el) { el.classList.add('is-selected'); el.setAttribute('aria-selected', 'true'); selectedEl = el; input.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
       else input.removeAttribute('aria-activedescendant');
     };
     const row = (it, cls, ...kids) => {
       const i = items.length; items.push(it);
-      return h('div', { class: 'mx-row ' + cls + (i === 0 ? ' is-selected' : ''), role: 'option', id: 'mx-search-result-' + i, 'aria-selected': String(i === 0),
+      const el = h('div', { class: 'mx-row ' + cls, role: 'option', id: 'mx-search-result-' + i, 'aria-selected': 'false',
         onclick: e => open(it, e), onmousemove: () => { if (idx !== i) select(i); } }, ...kids);
+      rowEls.push(el);
+      return el;
     };
-    const say = (text, error) => { status.textContent = text; status.classList.toggle('mod-error', !!error); };
+    const say = (text, error, suggestion = null) => {
+      status.classList.toggle('mod-error', !!error);
+      if (!suggestion) { status.textContent = text; return; }
+      status.replaceChildren(
+        h('span', null, text), ' ',
+        h('button', { type: 'button', class: 'mx-did-you-mean', onclick: () => { input.value = suggestion; refreshLater.cancel(); refreshSoon.cancel(); refresh(true); input.focus(); } },
+          'Did you mean ', h('strong', null, suggestion), '?'));
+    };
     const indexing = () => (names || Search.ready ? '' : ' · Indexing… ' + Search.texts.size + ' notes so far');
     const empty = q => h('div', { class: 'suggestion-empty' }, !names && !Search.ready ? 'Indexing… ' + Search.texts.size + ' notes so far' : q ? 'No matches. Shift+Enter creates “' + q + '”.' : 'No recent notes. Type to search your vault.');
 
@@ -27436,66 +29005,100 @@ Object.assign(App, {
       if (!tag) return [];
       return [...Search.tags].filter(([p, ts]) => inScope(p) && ts.some(t => (t = t.toLowerCase()) === tag || t.startsWith(tag + '/'))).map(([p]) => p).sort((a, b) => noteTitle(a).localeCompare(noteTitle(b)));
     };
-    const plainRows = list => {   // Recent, #tag and Fuzzy: one row per note
-      items = [];
-      results.replaceChildren(...list.map(it => row({ kind: 'note', ...it }, 'suggestion-item mod-complex', h('div', { class: 'suggestion-content' },
-        h('div', { class: 'suggestion-title', html: it.title }),
-        dirname(it.path) ? h('div', { class: 'suggestion-note mx-path' }, dirname(it.path)) : null,
-        it.snippet ? h('div', { class: 'suggestion-note mx-snippet', html: it.snippet }) : null))));
+    const plainRows = list => {   // Recent, #tag and Fuzzy: one row per note; approx rows follow a non-selectable separator
+      shown = null; exactRendered = 0; items = []; rowEls = []; selectedEl = null;
+      let sepShown = false;
+      const nodes = [];
+      for (const it of list) {
+        if (it.approx && !sepShown) { sepShown = true; nodes.push(h('div', { class: 'mx-search-sep', role: 'presentation' }, 'Similar spellings')); }
+        const titleEl = h('div', { class: 'suggestion-title', html: it.title });
+        nodes.push(row({ kind: 'note', ...it }, 'suggestion-item mod-complex' + (it.approx ? ' is-approx' : ''), h('div', { class: 'suggestion-content' },
+          it.badge ? h('div', { class: 'mx-search-head' }, titleEl, h('span', { class: 'mx-match-badge' }, it.badge)) : titleEl,
+          dirname(it.path) ? h('div', { class: 'suggestion-note mx-path' }, dirname(it.path)) : null,
+          it.snippet ? h('div', { class: 'suggestion-note mx-snippet', html: it.snippet }) : null)));
+      }
+      results.replaceChildren(...nodes);
       select(locate());
       if (!list.length) results.append(empty(renderedQuery));
     };
 
-    // Exact results: Obsidian's search-pane DOM (title row + match rows), at most 3 matches per note until "+N more" is opened.
-    const drawExact = () => {
-      const { label, hits, total } = shown, top = results.scrollTop, text = path => Search.texts.get(path) || '';
-      items = [];
-      results.replaceChildren(...hits.map(hit => {
-        const lines = Query.excerpts(text(hit.path), hit.ranges), n = expanded.has(hit.path) ? lines.length : 3, count = hit.ranges.length + (hit.capped ? '+' : '');
-        const head = row({ kind: 'note', path: hit.path, match: lines[0] }, 'search-result-file-title tree-item-self',
+    // Exact results: Obsidian's search-pane DOM (title row + match rows), rendered progressively in chunks (~30 notes at a time).
+    const renderExactChunk = upto => {
+      if (!shown) return;
+      const hits = shown.hits, end = Math.min(upto, hits.length);
+      if (exactRendered >= end) return;
+      const frag = document.createDocumentFragment();
+      for (let hi = exactRendered; hi < end; hi++) {
+        const hit = hits[hi], text = Search.texts.get(hit.path) || '';
+        const lines = Query.excerpts(text, hit.ranges), n = expanded.has(hit.path) ? lines.length : 3, count = hit.ranges.length + (hit.capped ? '+' : '');
+        const head = row({ kind: 'note', path: hit.path, match: hit.best || lines[0] }, 'search-result-file-title tree-item-self',
           h('div', { class: 'tree-item-inner' }, noteTitle(hit.path)), dirname(hit.path) ? h('span', { class: 'mx-path' }, dirname(hit.path)) : null,
           lines.length ? h('div', { class: 'tree-item-flair-outer' }, h('span', { class: 'tree-item-flair' }, count)) : null);
         const body = lines.slice(0, n).map((l, k) => row({ kind: 'match', path: hit.path, match: l, k }, 'search-result-file-match tappable',
           h('span', { class: 'mx-lineno' }, l.line), h('span', { class: 'mx-excerpt' }, l.segs.map(([s, hot]) => hot ? h('span', { class: 'search-result-file-matched-text' }, s) : s))));
         if (lines.length > n) body.push(row({ kind: 'more', path: hit.path, k: n }, 'search-result-file-match mx-more', '+' + (lines.length - n) + ' more'));
-        return h('div', { class: 'search-result', role: 'group', 'aria-label': noteTitle(hit.path) }, head, h('div', { class: 'search-result-file-matches' }, body));
-      }));
+        frag.append(h('div', { class: 'search-result', role: 'group', 'aria-label': noteTitle(hit.path) }, head, h('div', { class: 'search-result-file-matches' }, body)));
+      }
+      exactRendered = end;
+      results.append(frag);
+    };
+    const drawExact = (minNotes = EXACT_CHUNK) => {
+      const { label, hits, total } = shown, top = results.scrollTop;
+      items = []; rowEls = []; selectedEl = null; exactRendered = 0;
+      results.replaceChildren();
       if (!hits.length) results.append(empty(renderedQuery));
+      else renderExactChunk(Math.max(EXACT_CHUNK, minNotes));
       results.scrollTop = top;
       say(label + ' · ' + plural(total.notes, 'note') + ', ' + plural(total.matches, 'match') + (total.notes > hits.length ? ' · showing first ' + hits.length + ' of ' + total.notes : '') + scopeTail + indexing());
     };
+    results.addEventListener('scroll', () => {
+      if (shown && exactRendered < shown.hits.length && results.scrollTop + results.clientHeight >= results.scrollHeight - 240)
+        renderExactChunk(exactRendered + EXACT_CHUNK);
+    });
     const exact = (q, plan, mine) => {
       const label = 'Exact (' + plan.why.join(', ') + ')', p = plan.parsed, c = this.searchCfg();
-      const blank = () => { items = []; want = null; results.replaceChildren(); select(0); };
+      const blank = () => { shown = null; exactRendered = 0; items = []; rowEls = []; selectedEl = null; want = null; results.replaceChildren(); select(0); };
       const fail = msg => { blank(); say(label + ' · ' + msg, true); };
       if (p.error) return fail(p.error);
       if (!p.alts.length) { blank(); return say(label + ' · type a word or phrase'); }
       const done = r => {
-        if (mine !== seq || !r) return;
-        renderedQuery = q; pendingQuery = null;
+        if (mine !== seq || input.value.trim() !== q || !r) return;
+        renderedQuery = q; renderedRaw = input.value; pendingQuery = null;
         if (r.timeout) return fail('Regular expression took longer than 2 s and was stopped — simplify it.');
         shown = { label, hits: r.hits.slice(0, 200), total: { notes: r.hits.length, matches: r.hits.reduce((n, x) => n + x.ranges.length, 0) } };
-        drawExact(); select(locate());
+        const wi = want ? shown.hits.findIndex(h => h.path === want.path) : -1;
+        drawExact(wi >= 0 ? wi + 1 : EXACT_CHUNK);
+        select(locate());
       };
       const o = { matchCase: c.matchCase, wholeWord: c.wholeWord, inScope };
-      if (!p.regex) return done(Query.run(p, o));
-      renderedQuery = null; pendingQuery = q; say(label + ' · Searching…');
-      Query.runWorker(p, o).then(done);
+      renderedQuery = null; renderedRaw = null; pendingQuery = q;
+      if (p.regex) {
+        say(label + ' · Searching…');
+        Query.runWorker(p, { ...o, displayOnly: true }).then(done);
+      } else {
+        const active = () => mine === seq && input.value.trim() === q;
+        Query.runModal(p, { ...o, displayOnly: true }, active, done);
+        if (pendingQuery === q) say(label + ' · Searching…');
+      }
     };
 
     // Re-render for an unchanged query (the index changed in the background): the highlighted row stays highlighted, so Enter opens what the user chose.
     const locate = () => {
       const w = want; want = null;
       if (!w) return 0;
+      if (shown && exactRendered < shown.hits.length && !items.some(x => x.path === w.path)) {
+        const hi = shown.hits.findIndex(h => h.path === w.path);
+        if (hi >= exactRendered) renderExactChunk(hi + 1);
+      }
       const i = items.findIndex(x => x.kind === w.kind && x.path === w.path && x.k === w.k);
       return i >= 0 ? i : Math.max(0, items.findIndex(x => x.path === w.path));
     };
     const refresh = (reset = false) => {
-      const q = input.value.trim(), mine = ++seq, c = this.searchCfg(), plan = q && !names ? Query.plan(q, c) : null, cur = items[idx];
-      want = !reset && q === renderedQuery && cur ? { kind: cur.kind, path: cur.path, k: cur.k } : null;
+      const raw = input.value, q = raw.trim(), mine = ++seq, c = this.searchCfg(), plan = q && !names ? Query.plan(q, c) : null, cur = items[idx];
+      want = !reset && q === renderedQuery && raw === renderedRaw && cur ? { kind: cur.kind, path: cur.path, k: cur.k } : null;
       syncTools(plan);
       if (q !== renderedQuery && q !== pendingQuery) expanded.clear();
-      Query.cancel(); pendingQuery = null; renderedQuery = q;
+      Search.cancelModal?.(); Query.cancel(); pendingQuery = null; renderedQuery = q; renderedRaw = raw;
       const bare = !c.matchCase && !c.wholeWord && !c.regex;
       if (!q) {
         plainRows(State.data.recent.filter(p => this.vault.files.has(p)).map(p => ({ path: p, title: escapeHtml(noteTitle(p)), snippet: '' })));
@@ -27513,36 +29116,61 @@ Object.assign(App, {
       } else if (bare && tagged(q).length) {
         plainRows(tagged(q).map(p => ({ path: p, title: escapeHtml(noteTitle(p)), snippet: '' })));
         say('Tag ' + q + ' · ' + plural(items.length, 'note') + scopeTail);
-      } else {
-        if (plan.exact) return exact(q, plan, mine);
-        const res = Search.query(q, 60, sc.whole ? null : inScope);
-        let list = res.map(r => {
-          const terms = [...new Set(r.terms)].sort((a, b) => b.length - a.length);
-          return { path: r.id, title: escapeHtml(r.title || noteTitle(r.id)), snippet: Search.snippet(r.id, terms), term: terms[0] };
-        });
-        if (!Search.ready) {   // index still building: also offer filename matches
-          const seen = new Set(list.map(i => i.path));
-          for (const f of this.vault.notes()) if (!seen.has(f.path) && inScope(f.path) && fuzzyScore(q, noteTitle(f.path)) > 0) list.push({ path: f.path, title: escapeHtml(noteTitle(f.path)), snippet: '' });
-          list = list.slice(0, 60);
+      } else if (plan.exact) {
+        return exact(q, plan, mine);
+      } else if (/^[\p{L}\p{N}]\p{M}*$/u.test(raw) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(q)) {   // one unfinished letter or digit: titles only
+        const k = Rank.normalize(q), list = [];
+        for (const f of this.vault.notes()) {
+          if (!inScope(f.path)) continue;
+          const t = Rank.normalize(noteTitle(f.path)), r = t === k ? 0 : t.startsWith(k) ? 1 : t.split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(k)) ? 2 : -1;
+          if (r >= 0) list.push({ path: f.path, r });
         }
-        plainRows(list);
-        say('Fuzzy · ' + plural(list.length, 'note') + scopeTail + indexing());
+        list.sort((a, b) => a.r - b.r || a.path.length - b.path.length || (a.path < b.path ? -1 : 1));
+        plainRows(list.slice(0, 60).map(x => ({ path: x.path, title: escapeHtml(noteTitle(x.path)), snippet: '' })));
+        say('Titles · ' + plural(list.length, 'note') + scopeTail + ' · type more to search note text');
+      } else {
+        renderedQuery = renderedRaw = null; pendingQuery = q;
+        const active = () => seq === mine && input.value === raw;
+        Search.findModal(raw, { limit:60, inScope:sc.whole ? null : inScope }, active, found => {
+          renderedQuery = q; renderedRaw = raw; pendingQuery = null;
+          let list = found.results.map(r => ({
+            path: r.path, title: escapeHtml(r.title || noteTitle(r.path)), snippet: r.snippet || '', match: r.match || null, approx: !!r.approx,
+            badge: r.rank?.field === 'path' ? 'matched in path' : r.rank?.field === 'alias' ? 'alias' : '',
+          }));
+          if (!Search.ready) {   // index still building: also offer filename matches
+            const seen = new Set(list.map(i => i.path));
+            for (const f of this.vault.notes()) if (!seen.has(f.path) && inScope(f.path) && fuzzyScore(q, noteTitle(f.path)) > 0) list.push({ path: f.path, title: escapeHtml(noteTitle(f.path)), snippet: '' });
+            list = list.slice(0, 60);
+          }
+          plainRows(list);
+          say('Fuzzy · ' + plural(list.length, 'note') + scopeTail + indexing(), false, found.suggestion);
+        });
+        if (pendingQuery === q) say('Fuzzy · Searching…');
       }
     };
-    const refreshLater = debounce(refresh, 50), refreshSoon = debounce(refresh, 100);   // Exact scans every note: a little longer
-    const later = () => (!names && Query.plan(input.value.trim(), this.searchCfg()).exact) ? (refreshLater.cancel(), refreshSoon()) : (refreshSoon.cancel(), refreshLater());
+    const refreshLater = debounce(refresh, 8), refreshSoon = debounce(refresh, 100);   // Regex workers and scope toggles wait a little longer
+    const later = () => (!names && Query.plan(input.value.trim(), this.searchCfg()).parsed.regex) ? (refreshLater.cancel(), refreshSoon()) : (refreshSoon.cancel(), refreshLater());
     // Esc (82-events.js) calls closePanel first: it closes the help or folder panel, and only a second Esc closes the modal.
-    input.addEventListener('input', () => { if (panel) setPanel(null); later(); });
+    input.addEventListener('input', () => { Search.cancelModal?.(); Query.cancel(); pendingQuery = null; if (panel) setPanel(null); later(); });
     input.addEventListener('keydown', e => {
       if (e.isComposing) return;
       if (['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
         if (panel) setPanel(null);
         refreshLater.cancel(); refreshSoon.cancel();
-        const q = input.value.trim();
-        if (renderedQuery !== q && pendingQuery !== q) refresh();
+        const raw = input.value, q = raw.trim();
+        if ((renderedQuery !== q || renderedRaw !== raw) && pendingQuery !== q) refresh();
+        if (e.key !== 'Enter' && renderedRaw !== raw) { e.preventDefault(); return; }
       }
-      if (e.key === 'ArrowDown') { e.preventDefault(); if (items.length) select((idx + 1) % items.length); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); if (items.length) select((idx - 1 + items.length) % items.length); }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (shown && exactRendered < shown.hits.length && idx + 1 >= items.length) renderExactChunk(exactRendered + EXACT_CHUNK);
+        if (items.length) select((idx + 1) % items.length);
+      }
+      else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (idx === 0 && shown && exactRendered < shown.hits.length) renderExactChunk(shown.hits.length);
+        if (items.length) select((idx - 1 + items.length) % items.length);
+      }
       else if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault(); const q = input.value.trim(); if (!q) return; close();
         this.createNoteAt(this.newNotePath(q));   // same as Alt+N (95-menus.js)
@@ -27554,7 +29182,7 @@ Object.assign(App, {
       names = on; input.placeholder = on ? PH.names : PH.full; input.setAttribute('aria-label', on ? 'Find a note by name' : 'Search notes');
       if (panel) setPanel(null); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel();
     };
-    this.searchModal = { input, refresh, close, setNames, get names() { return names; }, closePanel: () => panel && (setPanel(null), input.focus(), true), get rendered() { return renderedQuery; } };   // `rendered`: the query whose results are on screen (tests wait for it)
+    this.searchModal = { input, refresh, close, setNames, get names() { return names; }, closePanel: () => panel && (setPanel(null), input.focus(), true), get rendered() { return renderedQuery; }, get renderedRaw() { return renderedRaw; } };   // `rendered`: the query whose results are on screen (tests wait for it)
     refresh();
     requestAnimationFrame(() => { if (m.wrap.isConnected && !m.wrap.contains(document.activeElement)) input.focus(); });   // fallback only
   },
@@ -27584,7 +29212,7 @@ const SearchHelp = {
     ['Aa', 'Match case. Off: case and accents are ignored ("Test" finds "tést"). On: exact characters.'],
     ['ab', 'Whole word. "cat" does not match "category". Letters, digits and _ continue a word.'],
     ['.*', 'The whole input is one regular expression; operators are not read.'],
-    ['Fuzzy / Exact', 'Fuzzy tolerates typos and partial words. Exact finds literal text only. Exact switches on by itself for quotes, -, OR, path:, file:, tag:, /regex/, \\ escapes or any toggle; the button then reads "Exact (auto)" and the line under the box says why. Remove the trigger and it is Fuzzy again.'],
+    ['Fuzzy / Exact', 'Fuzzy matches exact words first (title > heading > phrase > nearby words), adds typo matches only as a "Similar spellings" fallback, and suggests a keyboard-layout fix when nothing matches. Exact finds literal text only. Exact switches on by itself for quotes, -, OR, path:, file:, tag:, /regex/, \\ escapes or any toggle; the button then reads "Exact (auto)" and the line under the box says why. Remove the trigger and it is Fuzzy again.'],
     ['In: All', 'Where to search. Opens a folder list with tick boxes: tick the folders you want, everything inside a ticked folder counts (also folders added later), untick a sub-folder to leave it out. Example: tick only Work to search Work and below, not Workshop. Works for Fuzzy and Exact; nothing ticked = whole vault.'],
   ],
   get keys() {   // the switcher row names the effective hotkeys (Settings > Hotkeys)
@@ -27605,7 +29233,7 @@ const SearchHelp = {
     const table = (rows, third) => h('div', { class: 'mx-help-table' }, rows.map(r => h('div', { class: 'mx-help-row' }, h('div', { class: 'mx-help-key' }, code(r[0])), h('div', null, r[1]), third ? ex(r[2]) : null)));
     return h('div', { class: 'mx-help-body' },
       h('h4', null, 'Fuzzy and Exact'),
-      h('p', null, 'Fuzzy (default) finds notes despite typos and partial words and ranks titles first. Exact finds only the literal text you type. Use the mode button, or just use quotes, - , OR, path:, file:, tag: or /regex/ and Exact switches on for that search.'),
+      h('p', null, 'Fuzzy (default) matches exact words first (title > heading > phrase > nearby words), shows typo matches only under "Similar spellings" when exact hits are scarce, and offers a clickable keyboard-layout suggestion when nothing matches. Exact finds only the literal text you type. Use the mode button, or just use quotes, - , OR, path:, file:, tag: or /regex/ and Exact switches on for that search.'),
       h('h4', null, 'Syntax (click an example to try it)'), table(this.syntax, true),
       h('h4', null, 'Buttons'), table(this.toggles, false),
       h('h4', null, 'Escaping'), h('p', null, 'A backslash makes the next character literal, inside and outside quotes. An unterminated quote runs to the end of the query.'), table(this.escapes, true),
