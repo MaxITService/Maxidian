@@ -782,6 +782,10 @@ body.mx-pane-dragging .mx-dock.is-empty { min-height: 36px; outline: 2px dashed 
 /* Outline: page heading colors, a small size step per level (State.data.outline), fold chevrons on hover only.
    Only a few px stay after the ellipsis so one or two more letters fit. */
 .mx-outline-item { font-size: calc(var(--font-ui-small) + (6 - var(--mx-ol-level, 6)) * var(--mx-outline-step, .5px)); padding-inline-end: 0; }
+.mx-outline-item[data-level="1"] { font-size: calc(var(--font-ui-small) + 5 * var(--mx-outline-step, .5px) + var(--mx-outline-h1, 1px)); }
+body.mx-outline-bold-1 .mx-outline-item[data-level="1"] .tree-item-inner, body.mx-outline-bold-2 .mx-outline-item[data-level="2"] .tree-item-inner,
+body.mx-outline-bold-3 .mx-outline-item[data-level="3"] .tree-item-inner, body.mx-outline-bold-4 .mx-outline-item[data-level="4"] .tree-item-inner,
+body.mx-outline-bold-5 .mx-outline-item[data-level="5"] .tree-item-inner, body.mx-outline-bold-6 .mx-outline-item[data-level="6"] .tree-item-inner { font-weight: var(--font-bold, 700); }
 #outline-pane { padding-inline-end: var(--size-4-1); }
 body.mx-outline-colors .mx-outline-item[data-level="1"] { color: var(--h1-color, inherit); }
 body.mx-outline-colors .mx-outline-item[data-level="2"] { color: var(--h2-color, inherit); }
@@ -791,10 +795,15 @@ body.mx-outline-colors .mx-outline-item[data-level="5"] { color: var(--h5-color,
 body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color, inherit); }
 .mx-outline-item { position: relative; }
 .mx-outline-fold { position: absolute; inset-inline-start: calc(var(--mx-ol-indent, 16px) - 16px); top: 50%; transform: translateY(-50%); display: flex; padding: 2px; border-radius: var(--radius-s); color: var(--icon-color); opacity: 0; transition: opacity .12s; }
-.mx-outline-fold .svg-icon { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .12s; }
+.mx-outline-fold .svg-icon { width: min(12px, calc(1lh - 4px)); height: min(12px, calc(1lh - 4px)); transform: rotate(90deg); transition: transform .12s; }
 .mx-outline-fold.is-collapsed .svg-icon { transform: none; }
 .mx-outline-item:hover .mx-outline-fold, .mx-outline-fold:focus-visible { opacity: 1; }
-.mx-outline-fold.is-collapsed { opacity: .55; }
+/* Collapsed: bigger and bolder, but never taller than the text line. */
+.mx-outline-fold.is-collapsed { opacity: .9; padding: 0; inset-inline-start: calc(var(--mx-ol-indent, 16px) - 15px); color: var(--text-normal); }
+.mx-outline-fold.is-collapsed .svg-icon { width: min(14px, 1lh); height: min(14px, 1lh); stroke-width: 3; }
+.mx-outline-item:hover .mx-outline-fold.is-collapsed { opacity: 1; }
+.mx-outline-bold-row { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }
+.mx-outline-bold-row label { display: inline-flex; align-items: center; gap: 4px; }
 .mx-outline-fold:hover { background: var(--background-modifier-hover); }
 .tree-item.mx-outline-hidden { display: none; }
 .mx-side-body .tree-item-flair { margin-inline-start: auto; padding-inline-start: var(--size-4-2); color: var(--text-faint); font-size: var(--font-ui-smaller); }
@@ -14311,7 +14320,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.0+7fa06f6</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.1+4dd9ada</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19753,7 +19762,7 @@ const State = {
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
       style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [], themeColor: '', callouts: {}, calloutBg: 0 },   // themeColor: '' = auto; callouts: family -> {color, icon} (20-theme.js); calloutBg 0 = default strength
-      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false },
+      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
@@ -19763,7 +19772,7 @@ const State = {
       backlinks: false,
       panes: { favorites: true, outline: true, tags: true, backlinks: true },   // sidebar panels: expanded?
       dock: { left: [], right: ['favorites', 'outline', 'tags', 'backlinks'] },   // which sidebar holds each panel, in order (88-dock.js)
-      outline: { step: 0.5, colors: true },   // outline: px between heading levels, heading colors from the page
+      outline: { step: 0.5, colors: true, h1: 1, bold: [] },   // outline: px between heading levels, heading colors from the page, extra px for H1, bold levels
       wallpapers: {},
       trash: {},                  // .trash name -> { from, at, kind, size? }: where a deleted item came from (96-trash.js)
       confirmTrash: false,        // ask before Delete moves a note to .trash
@@ -19795,11 +19804,17 @@ const State = {
     data.editor.minWidth = editorMinWidth(data.editor.minWidth);
     if (typeof data.editor.saveOnLeave !== 'boolean') data.editor.saveOnLeave = true;
     if (typeof data.editor.findSmooth !== 'boolean') data.editor.findSmooth = true;
+    if (typeof data.editor.findAutoClose !== 'boolean') data.editor.findAutoClose = true;
     if (typeof data.editor.findFuzzy !== 'boolean') data.editor.findFuzzy = false;
     { const s = data.style;
       if (typeof s.themeColor !== 'string' || (s.themeColor && !/^#[0-9a-f]{6}$/i.test(s.themeColor))) s.themeColor = '';
       if (!s.callouts || typeof s.callouts !== 'object' || Array.isArray(s.callouts)) s.callouts = {};
       s.calloutBg = Math.max(0, Math.min(1, +s.calloutBg || 0)); }
+    { const o = data.outline;
+      o.step = Number.isFinite(+o.step) ? Math.max(0, Math.min(3, +o.step)) : 0.5;
+      o.h1 = Number.isFinite(+o.h1) ? Math.max(0, Math.min(4, +o.h1)) : 1;
+      o.bold = Array.isArray(o.bold) ? [...new Set(o.bold.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 6))].sort() : [];
+      if (typeof o.colors !== 'boolean') o.colors = true; }
     if (typeof data.editor.findColor !== 'string' || (data.editor.findColor && !/^#[0-9a-f]{6}$/i.test(data.editor.findColor))) data.editor.findColor = '';
     data.editor.findColor = data.editor.findColor.toLowerCase();
     if (data.editor.findColor === '#f5b800') data.editor.findColor = '';   // FIND_DEFAULT_COLOR is stored as ''
@@ -23215,6 +23230,9 @@ const Find = {
 
   smooth() { return State.data?.editor?.findSmooth !== false; },
 
+  // Typing in the note (not in the Find box) closes the panel.
+  autoClose() { return State.data?.editor?.findAutoClose !== false; },
+
   color() { return State.data?.editor?.findColor || FIND_DEFAULT_COLOR; },
 
   // Open (or refocus) the floating Find panel on `view`.
@@ -23704,6 +23722,10 @@ class FindPanel {
   update(u) {
     if (u.transactions.some(tr => tr.selection && !tr.isUserEvent('input.replace')
       && (tr.isUserEvent('select') || tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('move')))) this.userMoved = true;
+    if (u.docChanged && Find.autoClose() && u.view.hasFocus && Find.isOpen(u.view)
+      && u.transactions.some(tr => !tr.isUserEvent('input.replace') && (tr.isUserEvent('input') || tr.isUserEvent('delete')))) {
+      queueMicrotask(() => Find.close(u.view, { moveCaret: false, focusEditor: false }));
+    }
     if (u.state.field(findField, false) !== u.startState.field(findField, false) || u.state.readOnly !== u.startState.readOnly) {
       this.sync(false);
     }
@@ -23993,7 +24015,7 @@ function buildLive(state) {
   if (!state.facet(liveFacet)) return codeLines(state);
   const doc = state.doc, out = [];
   // A caret parked after the final block (see afterBlock) does not reveal that block.
-  const parked = parkedAfterBlock(state), ranges = parked ? [] : state.selection.ranges;
+  const parked = parkedAfterBlock(state), held = heldRanges(state), ranges = held || (parked ? [] : state.selection.ranges);
   const act = ranges.map(r => ({ from: doc.lineAt(r.from).from, to: doc.lineAt(r.to).to }));
   const isActive = (from, to) => {
     const a = doc.lineAt(from).from, b = doc.lineAt(Math.max(from, to - 1)).to;
@@ -24162,6 +24184,43 @@ const afterBlock = StateField.define({
     return tr.docChanged || tr.selection ? false : v;
   },
 });
+/* ---------- reveal held while the mouse is down ----------
+   A click moves the caret on mousedown, which would hide the source of the line it leaves (a heading's ####, a link's
+   URL). That line can then get shorter and the text under the pointer jumps up; CodeMirror's mouse selection re-reads
+   the pointer on any tiny movement and on mouseup, so the caret landed a line below the click. Like Obsidian, the
+   revealed lines stay as they were (the selection at mousedown, mapped through edits) until the button is released.
+   The hold lives in the state (so the decorations can read it) but is only honoured while its id is in liveHolds: a
+   state cached with a hold (tab switch, split closed while the button was down) drops it on its next transaction. */
+const revealHoldEffect = CM.StateEffect.define();
+const liveHolds = new Set(), holdingViews = new WeakSet();
+let holdSeq = 0;
+const revealHold = StateField.define({
+  create: () => null,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(revealHoldEffect)) return e.value;
+    if (!v || !liveHolds.has(v.id)) return null;
+    return tr.docChanged && v.sel ? { id: v.id, sel: v.sel.map(tr.changes) } : v;
+  },
+});
+// The ranges whose source shows while the button is held, or null (no hold: use the selection).
+const heldRanges = state => { const v = state.field(revealHold, false); return v && liveHolds.has(v.id) ? (v.sel ? v.sel.ranges : []) : null; };
+function holdReveal(view) {
+  if (holdingViews.has(view)) return;
+  const id = ++holdSeq;
+  liveHolds.add(id); holdingViews.add(view);
+  // A caret parked after the final block reveals nothing; keep it that way.
+  view.dispatch({ effects: revealHoldEffect.of({ id, sel: parkedAfterBlock(view.state) ? null : view.state.selection }) });
+  const release = e => {
+    if (e?.type === 'mouseup' && e.button !== 0) return;
+    removeEventListener('mouseup', release); removeEventListener('dragend', release, true); removeEventListener('blur', release);
+    liveHolds.delete(id); holdingViews.delete(view);
+    // Runs after CodeMirror's own mouseup (on the document, which bubbles before window) has set the final selection.
+    if (view.destroyed || view.state.field(revealHold, false)?.id !== id) return;
+    view.dispatch({ effects: revealHoldEffect.of(null) });
+    if (SelMenu.view === view) SelMenu.selection();   // it was placed against the held layout
+  };
+  addEventListener('mouseup', release); addEventListener('dragend', release, true); addEventListener('blur', release);
+}
 const parkedAfterBlock = state => {
   const r = state.selection.main;
   return state.field(afterBlock, false) === true && state.selection.ranges.length === 1 && r.empty && r.head === state.doc.length;
@@ -24220,7 +24279,7 @@ const afterBlockInput = EditorView.domEventHandlers({
     return true;
   },
 });
-const afterBlockExt = [afterBlock, afterBlockFilter, afterBlockKeys, afterBlockInput];
+const afterBlockExt = [afterBlock, afterBlockFilter, afterBlockKeys, afterBlockInput, revealHold];
 
 // A failing rebuild must never freeze the editor: log it, keep the previous decorations mapped through the change.
 const safeLive = (state, prev, tr) => {
@@ -24242,7 +24301,7 @@ window.mxLiveDebug = () => {
 const liveField = StateField.define({
   create: state => safeLive(state),
   update(deco, tr) {
-    if (tr.docChanged || tr.selection || tr.reconfigured || CM.syntaxTree(tr.state) !== CM.syntaxTree(tr.startState)) {
+    if (tr.docChanged || tr.selection || tr.reconfigured || CM.syntaxTree(tr.state) !== CM.syntaxTree(tr.startState) || (tr.startState.field(revealHold, false) && !tr.state.field(revealHold, false))) {   // a hold ended
       return safeLive(tr.state, deco, tr);
     }
     if (tr.state.facet(liveFacet)) {
@@ -24264,7 +24323,10 @@ const liveHandlers = EditorView.domEventHandlers({
     const a = e.target.closest?.('.mx-live-link');
     if (!a) {
       const st = view.state, len = st.doc.length;
-      if (e.button || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !st.facet(liveFacet) || e.clientY <= view.documentTop + view.lineBlockAt(len).bottom || !finalBlockNewlines(st)) return false;
+      if (e.button || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !st.facet(liveFacet) || e.clientY <= view.documentTop + view.lineBlockAt(len).bottom || !finalBlockNewlines(st)) {
+        if (!e.button && st.facet(liveFacet)) holdReveal(view);
+        return false;
+      }
       e.preventDefault(); view.focus();
       view.dispatch({ selection: { anchor: len }, effects: afterBlockEffect.of(true), scrollIntoView: true });
       return true;
@@ -26263,7 +26325,11 @@ const App = {
     const o = State.data.outline || {};
     document.body.classList.toggle('mx-outline-colors', o.colors !== false);
     const step = Number.isFinite(+o.step) ? Math.max(0, Math.min(3, +o.step)) : 0.5;
+    const h1 = Number.isFinite(+o.h1) ? Math.max(0, Math.min(4, +o.h1)) : 1;
     document.body.style.setProperty('--mx-outline-step', step + 'px');
+    document.body.style.setProperty('--mx-outline-h1', h1 + 'px');
+    const bold = Array.isArray(o.bold) ? o.bold : [];
+    for (let n = 1; n <= 6; n++) document.body.classList.toggle('mx-outline-bold-' + n, bold.includes(n));
   },
 
   // Headings of the focused note; re-rendered only when they change. A heading with deeper headings under it gets a
@@ -28283,7 +28349,9 @@ Object.assign(App, {
       if (this.vault !== vault || this.docs.get(doc.path) !== doc || doc === this.cur || doc === Split.doc) { n.remove(); doc.stranded = null; }
     } });
   },
-  openSettings() {
+  // cat: category to show; group: a collapsible group in it to open and scroll to ('outline').
+  openSettings(cat, group) {
+    if (typeof cat === 'string') this.settingsCat = cat;
     const st = State.data.style;
     const filePrefs = State.data.files;
     const notePrefs = State.data.notes;
@@ -28478,6 +28546,20 @@ Object.assign(App, {
     const showStep = () => { outlineStepLabel.textContent = outlineStep.value + ' px'; };
     outlineStep.value = State.data.outline.step ?? 0.5; showStep();
     outlineStep.addEventListener('input', () => { State.data.outline.step = +outlineStep.value; showStep(); this.applyOutlineStyle(); State.save(); });
+    const outlineH1 = h('input', { type: 'range', class: 'slider', min: '0', max: '4', step: '0.5', 'aria-label': 'Outline H1 extra size' });
+    const outlineH1Label = h('span', { class: 'mx-range-value' });
+    const showH1 = () => { outlineH1Label.textContent = '+' + outlineH1.value + ' px'; };
+    outlineH1.value = State.data.outline.h1 ?? 1; showH1();
+    outlineH1.addEventListener('input', () => { State.data.outline.h1 = +outlineH1.value; showH1(); this.applyOutlineStyle(); State.save(); });
+    const outlineBold = h('div', { class: 'mx-outline-bold-row' }, [1, 2, 3, 4, 5, 6].map(n => {
+      const cb = h('input', { type: 'checkbox', checked: (State.data.outline.bold || []).includes(n), 'aria-label': 'Bold H' + n });
+      cb.addEventListener('change', () => {
+        const b = new Set(State.data.outline.bold || []);
+        if (cb.checked) b.add(n); else b.delete(n);
+        State.data.outline.bold = [...b].sort(); this.applyOutlineStyle(); State.save();
+      });
+      return h('label', null, cb, 'H' + n);
+    }));
     const panelRows = {
       Editor: [
       row('Default view for new tabs', 'Follow Obsidian uses .obsidian/app.json (Editing view unless set to Reading view). Notes opened in the same tab keep that tab\'s view.',
@@ -28497,6 +28579,7 @@ Object.assign(App, {
       row('Checked items opacity', 'Fade completed checklist items in Reading view and Editing view. 100% leaves them unchanged.', h('div', { class: 'mx-range' }, checkedOpacity, opacityLabel)),
       row('Checked items strikethrough', 'Draw a line through completed checklist items.', toggle(State.data.editor.checkedStrike !== false, v => { State.data.editor.checkedStrike = v; this.applyChecklistSetting(); State.save(); })),
       row('Find highlight color', 'Highlight color for on-page Ctrl+F matches and the focused match ring.', findColorControl),
+      row('Close find when typing', 'Typing in the note closes the Ctrl+F panel.', toggle(Find.autoClose(), v => { State.data.editor.findAutoClose = v; State.save(); })),
       row('Smooth scroll to find matches', 'Smoothly glide to each match when stepping through Ctrl+F results.', toggle(Find.smooth(), v => Find.setSmooth(v))),
       h('details', { class: 'mx-group' }, h('summary', null, 'Heading sizes'),
         ...[1, 2, 3, 4, 5, 6].map(n => row('H' + n + ' size (em)', n === 1 ? 'Blank uses the theme size. Applies to Reading view and Editing view.' : null, headingSize(n))))
@@ -28513,8 +28596,11 @@ Object.assign(App, {
         await this.setVaultIcon(iconPath.value.trim().replace(/\\/g, '/'));
       } }, 'Apply icon'))),
       row('Title bar color', 'Color of the window title bar when Maxidian is installed as an app (PWA), and of the browser bar on mobile browsers that support it. Auto matches the top tab bar.', h('div', { class: 'mx-input-row' }, themeColorInput, themeColorAuto)),
-      row('Outline heading colors', 'Show outline entries in the heading colors of the page.', toggle(State.data.outline.colors !== false, v => { State.data.outline.colors = v; this.applyOutlineStyle(); State.save(); })),
-      row('Outline size step', 'Each outline level is this much smaller than the one above it (H1 largest). 0 makes all levels the same size.', h('div', { class: 'mx-range' }, outlineStep, outlineStepLabel)),
+      h('details', { class: 'mx-group mx-outline-group', open: group === 'outline' }, h('summary', null, 'Outline'),
+        row('Outline heading colors', 'Show outline entries in the heading colors of the page.', toggle(State.data.outline.colors !== false, v => { State.data.outline.colors = v; this.applyOutlineStyle(); State.save(); })),
+        row('Outline size step', 'Each outline level is this much smaller than the one above it. 0 makes all levels the same size.', h('div', { class: 'mx-range' }, outlineStep, outlineStepLabel)),
+        row('Outline H1 extra size', 'Makes top-level headings this much larger than the size step alone would.', h('div', { class: 'mx-range' }, outlineH1, outlineH1Label)),
+        row('Outline bold headings', 'Heading levels shown in bold in the outline.', outlineBold)),
       h('details', { class: 'mx-group mx-callout-group' }, h('summary', null, 'Callouts'),
         row('Callout background', 'How strongly the callout color fills the box. Theme keeps the theme\'s own background.', h('div', { class: 'mx-range' }, calloutBg, calloutBgLabel)),
         ...Object.keys(CALLOUT_FAMILIES).map(calloutRow)),
@@ -28631,7 +28717,7 @@ Object.assign(App, {
         helpRow('Open', 'Opens the floating Find card; from Reading view it switches to Editing view first.', [this.keyLabel('find'), this.keyLabel('replace')].filter(Boolean)),
         helpRow('Next / previous match', '', ['Enter', 'Shift+Enter', 'F3', 'Shift+F3']),
         helpRow('Options', 'Aa matches case, ab whole words, .* regex (replace supports $1, $<name>, lookarounds and anchors), plus a Fuzzy mode. The highlight colour is in Settings.'),
-        helpRow('Close', '', ['Esc'])),
+        helpRow('Close', 'Typing in the note also closes it (Settings > Editor > Close find when typing).', ['Esc'])),
       helpGroup('Search window',
         helpRow('Open', 'Searches note names and text. Ctrl x2 searches names only.', Hotkeys.keys('search')),
         helpRow('Choose a result', '', ['Up', 'Down', 'Enter']),
@@ -28671,7 +28757,7 @@ Object.assign(App, {
         helpRow('Favorites', 'Private favorites, seeded from Obsidian bookmarks; Grab from Obsidian adds new bookmarks later. Right-click to group, rename or remove.'),
         helpRow('Backlinks', 'Optional panel in the right sidebar, enabled in Settings.'),
         helpRow('Sidebar panels', 'Drag Favorites, Outline, Tags or Backlinks by its heading to reorder it or move it to the other sidebar; right-click the heading for the same without dragging. Click the heading to fold it.'),
-        helpRow('Outline', 'Uses the page\'s heading colors and sizes (Settings > Appearance). Hover a heading to show its fold arrow; folds last until the note closes.'),
+        helpRow('Outline', 'Uses the page\'s heading colors; sizes, extra H1 size and bold levels are set in Settings > Appearance > Outline (or right-click the Outline heading). Hover a heading to show its fold arrow; folds last until the note closes.'),
         helpRow('Spellcheck', 'Underlines misspelled words while editing; right-click for suggestions. Toggle on the toolbar or in Settings > Editor.'),
         helpRow('Open in two tabs', 'A red dot in the status bar shows that the vault is also open in another browser tab; click it for details.'),
         helpRow('Look', 'Built-in palettes or the vault theme with its Style Settings (Theme options), pastel folder colours and optional note background patterns.'),
@@ -28726,6 +28812,7 @@ Object.assign(App, {
       content), 'mod-settings');
     select(this.settingsCat);
     (navItems.find(n => n.tabIndex === 0) || navItems[0]).focus();   // in the same task as Ctrl+,: typed keys never reach the note
+    if (group) content.querySelector('.mx-' + group + '-group')?.scrollIntoView({ block: 'start' });
   },
 });
 
@@ -29755,6 +29842,7 @@ Object.assign(App, {
       { title: 'Move to ' + other + ' sidebar', icon: other === 'left' ? 'arrow-left' : 'arrow-right', fn: () => this.movePane(id, other) },
       i > 0 && { title: 'Move up', icon: 'chevron-up', fn: () => this.movePane(id, side, list[i - 1]) },
       i < list.length - 1 && { title: 'Move down', icon: 'chevron-down', fn: () => this.movePane(id, side, list[i + 2] || null) },
+      id === 'outline' && { title: 'Outline settings…', icon: 'settings', fn: () => this.openSettings('Appearance', 'outline') },
     ].filter(Boolean));
   },
 
