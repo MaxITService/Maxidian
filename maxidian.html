@@ -62,6 +62,7 @@ SOFTWARE.
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#1e1e1e">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; form-action 'none'; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maxidian</title>
@@ -105,9 +106,9 @@ body {
   --code-size: var(--font-smaller); --code-radius: var(--radius-s);
   --callout-border-width: 0px; --callout-padding: var(--size-4-3) var(--size-4-3) var(--size-4-3) var(--size-4-6);
   --callout-radius: var(--radius-s); --callout-title-weight: var(--font-semibold); --callout-title-padding: 0; --callout-content-padding: 0; --callout-blend-mode: var(--highlight-mix-blend-mode);
-  --callout-bug: var(--color-red-rgb); --callout-default: var(--color-blue-rgb); --callout-error: var(--color-red-rgb); --callout-example: var(--color-purple-rgb);
-  --callout-fail: var(--color-red-rgb); --callout-important: var(--color-cyan-rgb); --callout-info: var(--color-blue-rgb); --callout-question: var(--color-orange-rgb);
-  --callout-success: var(--color-green-rgb); --callout-summary: var(--color-cyan-rgb); --callout-tip: var(--color-cyan-rgb); --callout-todo: var(--color-blue-rgb);
+  --callout-bug: var(--color-red-rgb); --callout-default: var(--color-purple-rgb); --callout-error: var(--color-red-rgb); --callout-example: var(--color-pink-rgb);
+  --callout-fail: var(--color-red-rgb); --callout-important: var(--color-cyan-rgb); --callout-info: var(--color-purple-rgb); --callout-question: var(--color-orange-rgb);
+  --callout-success: var(--color-yellow-rgb); --callout-summary: var(--color-cyan-rgb); --callout-tip: var(--color-cyan-rgb); --callout-todo: var(--color-purple-rgb);
   --callout-warning: var(--color-orange-rgb); --callout-quote: 158, 158, 158;
   --blockquote-border-thickness: 2px; --blockquote-border-color: var(--interactive-accent);
   --table-border-width: 1px; --table-border-color: var(--background-modifier-border); --table-header-background: transparent; --table-header-weight: var(--font-semibold);
@@ -766,8 +767,36 @@ input.task-list-item-checkbox:checked::after {
 .mx-side-pane { border-top: 1px solid var(--divider-color); padding: var(--size-4-1) var(--size-4-2) var(--size-4-2); }
 .mx-side-pane[hidden], .mx-side-pane.is-collapsed .mx-side-body { display: none; }
 .mx-side-heading { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: .05em; font-weight: var(--font-semibold); color: var(--text-faint); }
-.mx-side-body .tree-item-self { padding-inline-start: var(--size-4-2); }
-.mx-outline-item { font-size: var(--font-ui-small); }
+.mx-side-pane:not(#favorites-pane) .mx-side-body .tree-item-self { padding-inline-start: var(--size-4-2); }
+/* Sidebar panels (88-dock.js): the right dock is the whole sidebar, the left one sits under the file tree. */
+.mx-dock > .mx-side-pane:first-child { border-top: 0; }
+.mx-dock[data-side="left"] { flex: 0 1 auto; max-height: 50%; overflow-y: auto; border-top: var(--border-width) solid var(--divider-color); }
+.mx-dock[data-side="left"].is-empty { border-top: 0; }
+body.mx-pane-dragging .mx-dock.is-empty { min-height: 36px; outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
+#favorites-pane .mx-side-body > .nav-header { padding-inline: 0; }
+.mx-side-heading[draggable="true"] { cursor: pointer; }
+.mx-side-pane.is-dragging { opacity: .45; }
+.mx-side-pane.mx-drop-before { box-shadow: inset 0 2px 0 var(--interactive-accent); }
+.mx-side-pane.mx-drop-after { box-shadow: inset 0 -2px 0 var(--interactive-accent); }
+.mx-dock.mx-drop-end { box-shadow: inset 0 0 0 2px var(--interactive-accent); }
+/* Outline: page heading colors, a small size step per level (State.data.outline), fold chevrons on hover only.
+   Only a few px stay after the ellipsis so one or two more letters fit. */
+.mx-outline-item { font-size: calc(var(--font-ui-small) + (6 - var(--mx-ol-level, 6)) * var(--mx-outline-step, .5px)); padding-inline-end: 0; }
+#outline-pane { padding-inline-end: var(--size-4-1); }
+body.mx-outline-colors .mx-outline-item[data-level="1"] { color: var(--h1-color, inherit); }
+body.mx-outline-colors .mx-outline-item[data-level="2"] { color: var(--h2-color, inherit); }
+body.mx-outline-colors .mx-outline-item[data-level="3"] { color: var(--h3-color, inherit); }
+body.mx-outline-colors .mx-outline-item[data-level="4"] { color: var(--h4-color, inherit); }
+body.mx-outline-colors .mx-outline-item[data-level="5"] { color: var(--h5-color, inherit); }
+body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color, inherit); }
+.mx-outline-item { position: relative; }
+.mx-outline-fold { position: absolute; inset-inline-start: calc(var(--mx-ol-indent, 16px) - 16px); top: 50%; transform: translateY(-50%); display: flex; padding: 2px; border-radius: var(--radius-s); color: var(--icon-color); opacity: 0; transition: opacity .12s; }
+.mx-outline-fold .svg-icon { width: 12px; height: 12px; transform: rotate(90deg); transition: transform .12s; }
+.mx-outline-fold.is-collapsed .svg-icon { transform: none; }
+.mx-outline-item:hover .mx-outline-fold, .mx-outline-fold:focus-visible { opacity: 1; }
+.mx-outline-fold.is-collapsed { opacity: .55; }
+.mx-outline-fold:hover { background: var(--background-modifier-hover); }
+.tree-item.mx-outline-hidden { display: none; }
 .mx-side-body .tree-item-flair { margin-inline-start: auto; padding-inline-start: var(--size-4-2); color: var(--text-faint); font-size: var(--font-ui-smaller); }
 .mx-favorites.is-drop-target { outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
 .mx-favorites .tree-item-self.is-drop-target { outline: 2px dashed var(--interactive-accent); outline-offset: -2px; background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
@@ -786,6 +815,8 @@ input.task-list-item-checkbox:checked::after {
 /* Glyph-free items centred on one axis: text, the drawn save dot and theme icons line up. */
 .status-bar-item { display: inline-flex; align-items: center; line-height: 1.2; }
 .status-bar-item[hidden] { display: none; }
+#st-tabs { gap: 5px; }
+.mx-tabs-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-red, #e5484d); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-red, #e5484d) 25%, transparent); }
 /* Subtle divider centred in the gap before every visible item except the first. */
 .status-bar-item { position: relative; }
 .status-bar-item:not([hidden]) ~ .status-bar-item:not([hidden])::after {
@@ -1062,6 +1093,15 @@ kbd { font-family: var(--font-monospace); font-size: .85em; background: var(--ba
   .mod-settings .mx-extension-control { min-width: 0; width: 100%; }
   .mod-settings input, .mod-settings select { max-width: 100%; }
 }
+
+/* Settings > Appearance > Callouts */
+.mx-callout-setting { align-items: center; gap: var(--size-4-2); }
+.mx-callout-setting select { max-width: 11em; }
+.mx-callout-icon-preview { display: flex; }
+.mx-callout-icon-preview .svg-icon { width: 18px; height: 18px; }
+/* Outline colors: the theme colors .tree-item-inner of some panels, so the heading color is set on the text itself. */
+body.mx-outline-colors .mx-outline-item .tree-item-inner { color: inherit; }
+.mx-outline-item .tree-item-inner { min-width: 0; }
 </style>
 <style id="mx-theme">/*===============================================================
                            AnuPpuccin
@@ -14162,6 +14202,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
                   <button class="mx-filter-scope" id="tree-filter-scope" type="button" hidden title="Search all files as a flat list instead of filtering the folder tree" aria-pressed="false">Entire vault</button>
                 </div>
                 <div class="nav-files-container node-insert-event" id="tree"></div>
+                <div class="mx-dock" data-side="left"></div>
                 <div class="mx-recent">
                   <div class="mx-recent-resize" title="Drag to resize, double-click to reset"></div>
                   <div class="mx-recent-header tree-item-self mod-collapsible">
@@ -14247,13 +14288,13 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
         <div class="workspace-tabs mod-top mod-top-right-space">
           <div class="workspace-tab-header-container">
             <div tabindex="-1" class="workspace-tab-header-container-inner">
-              <div class="workspace-tab-header is-active mod-active"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title">Favorites</div></div></div>
+              <div class="workspace-tab-header is-active mod-active"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title" id="right-title">Favorites</div></div></div>
             </div>
           </div>
           <div class="workspace-tab-container">
             <div class="workspace-leaf mod-active">
               <div class="workspace-leaf-content" data-type="bookmarks">
-                <div class="view-content"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
+                <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div></div><div class="mx-side-body"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
               </div>
             </div>
           </div>
@@ -14267,9 +14308,10 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item" id="st-words" hidden></div>
     <div class="status-bar-item" id="st-eol" hidden></div>
     <div class="status-bar-item" id="st-save" hidden></div>
+    <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.6.9+5a8349b</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.0+7fa06f6</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -18994,8 +19036,9 @@ function slideToggle(body, apply, dim = 'height') {
 function toast(msg, ms = 3500, action = null) {
   let box = $('.notice-container');
   if (!box) { box = h('div', { class: 'notice-container' }); document.body.append(box); }
-  const n = h('div', { class: 'notice' }, msg, action ? h('button', { class: 'mx-notice-action', onclick: e => { e.stopPropagation(); if (!action.keep) n.remove(); action.fn(); } }, action.label) : null);
-  if (!action?.keep) n.addEventListener('click', () => n.remove());   // keep: stays until removed by code, button reusable
+  const actions = Array.isArray(action) ? action : action ? [action] : [], keep = actions.some(a => a.keep);
+  const n = h('div', { class: 'notice' }, msg, ...actions.map(a => h('button', { class: 'mx-notice-action', onclick: e => { e.stopPropagation(); if (!a.keep) n.remove(); a.fn(); } }, a.label)));
+  if (!keep) n.addEventListener('click', () => n.remove());   // keep: stays until removed by code, button reusable
   box.append(n);
   // Timeout removal fades out first (reduced motion: immediately); click/action removal stays instant.
   if (ms) setTimeout(() => {
@@ -19547,6 +19590,32 @@ function computeStyleSettings(sections, data, overrides, defaults = {}) {
   return { classes, vars, light, dark };
 }
 
+/* Callout families: the first name is the one Settings > Appearance > Callouts shows; aliases share its color and icon.
+   CALLOUT_DEFAULT_COLORS replaces the theme's blue and green callouts with palette colors (--color-X-rgb follows the
+   theme and light/dark mode); State.data.style.callouts[family] = { color: '#rrggbb', icon: name } overrides them. */
+const CALLOUT_FAMILIES = {
+  note: ['note'], abstract: ['abstract', 'summary', 'tldr'], info: ['info'], todo: ['todo'], tip: ['tip', 'hint'],
+  important: ['important'], success: ['success', 'check', 'done'], question: ['question', 'help', 'faq'],
+  warning: ['warning', 'caution', 'attention'], failure: ['failure', 'fail', 'missing'], danger: ['danger', 'error'],
+  bug: ['bug'], example: ['example'], quote: ['quote', 'cite'],
+};
+const CALLOUT_DEFAULT_COLORS = {
+  note: 'purple', abstract: 'cyan', info: 'purple', todo: 'purple', tip: 'cyan', important: 'cyan', success: 'yellow',
+  question: 'orange', warning: 'orange', failure: 'red', danger: 'red', bug: 'red', example: 'pink',
+};
+const calloutFamily = type => Object.keys(CALLOUT_FAMILIES).find(f => CALLOUT_FAMILIES[f].includes(type)) || null;
+const calloutIcon = type => {
+  const o = State.data?.style?.callouts?.[calloutFamily(type)];
+  return (o?.icon && ICONS[o.icon] ? o.icon : null) || CALLOUT_ICONS[type] || 'pencil';
+};
+const HEX6 = /^#[0-9a-f]{6}$/i;
+// '#rrggbb' of a computed CSS color, or '' when it is transparent.
+function cssColorHex(c) {
+  const m = String(c).match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/);
+  if (!m || (m[4] != null && parseFloat(m[4]) === 0)) return '';
+  return '#' + m.slice(1, 4).map(v => Math.round(+v).toString(16).padStart(2, '0')).join('');
+}
+
 const Theme = {
   bundledCss: '',
   sections: [],
@@ -19622,7 +19691,34 @@ const Theme = {
     $('#mx-style-vars').textContent =
       `body.css-settings-manager { ${fs} ${decl(r.vars)} }\n` +
       `body.css-settings-manager.theme-light { ${decl(r.light)} }\n` +
-      `body.css-settings-manager.theme-dark { ${decl(r.dark)} }`;
+      `body.css-settings-manager.theme-dark { ${decl(r.dark)} }\n` + this.calloutCss();
+    this.applyThemeColor();
+  },
+
+  // Callout colors (defaults without blue and green, then the user's) and background strength. Specificity 0,3,1 beats the
+  // theme's .anp-callout-color-toggle rules; the user's colors are also !important against vault themes and snippets.
+  calloutCss() {
+    const st = State.data.style, own = st.callouts || {};
+    const sel = f => CALLOUT_FAMILIES[f].map(t => `body.css-settings-manager .callout[data-callout="${t}"]`).join(', ');
+    let css = '';
+    for (const f of Object.keys(CALLOUT_FAMILIES)) {
+      const c = own[f]?.color;
+      if (c && HEX6.test(c)) css += `${sel(f)} { --callout-color: ${hexToRgb(c).join(', ')} !important; }\n`;
+      else if (CALLOUT_DEFAULT_COLORS[f]) css += `${sel(f)} { --callout-color: var(--color-${CALLOUT_DEFAULT_COLORS[f]}-rgb); }\n`;
+    }
+    const bg = +st.calloutBg;
+    if (bg > 0 && bg <= 1) css += `body.css-settings-manager .callout:not([data-callout="blank-container"], [data-callout="multi-column"]) { background-color: rgba(var(--callout-color), ${bg}) !important; }\n`;
+    return css;
+  },
+
+  // <meta name="theme-color"> colors an installed app's title bar: the chosen color, or (Auto) the top tab bar's background.
+  applyThemeColor() {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+    let c = HEX6.test(State.data.style.themeColor || '') ? State.data.style.themeColor : '';
+    for (let el = $('.mod-root .workspace-tab-header-container') || $('.workspace-tab-header-container'); !c && el; el = el.parentElement)
+      c = cssColorHex(getComputedStyle(el).backgroundColor);
+    meta.content = c || cssColorHex(getComputedStyle(document.body).backgroundColor) || '#1e1e1e';
   },
 };
 
@@ -19656,8 +19752,8 @@ const State = {
       left: { open: true, width: 270, autoHide: false, autoShow: true }, right: { open: true, width: 250, autoHide: false, autoShow: true },   // autoHide/autoShow: 88-sidebars.js
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
-      style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [] },
-      editor: { defaultView: '', live: true, spell: false, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false },
+      style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [], themeColor: '', callouts: {}, calloutBg: 0 },   // themeColor: '' = auto; callouts: family -> {color, icon} (20-theme.js); calloutBg 0 = default strength
+      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
@@ -19665,7 +19761,9 @@ const State = {
       history: { keep: 50, days: 60 },   // recovery snapshots per note / maximum age in days
       search: { mode: 'fuzzy', matchCase: false, wholeWord: false, regex: false, scope: null },   // search modal: engine, toggles, folder scope {root, folders, exclude} (null = whole vault)
       backlinks: false,
-      panes: { outline: true, tags: true, backlinks: true },   // right sidebar sections: expanded?
+      panes: { favorites: true, outline: true, tags: true, backlinks: true },   // sidebar panels: expanded?
+      dock: { left: [], right: ['favorites', 'outline', 'tags', 'backlinks'] },   // which sidebar holds each panel, in order (88-dock.js)
+      outline: { step: 0.5, colors: true },   // outline: px between heading levels, heading colors from the page
       wallpapers: {},
       trash: {},                  // .trash name -> { from, at, kind, size? }: where a deleted item came from (96-trash.js)
       confirmTrash: false,        // ask before Delete moves a note to .trash
@@ -19693,11 +19791,15 @@ const State = {
     if (d.tabs) d.tabs = d.tabs.filter(t => kind(t) === 'object');
     if (d.recent) d.recent = strings(d.recent);
     if (d.expanded) d.expanded = strings(d.expanded);
-    const data = { ...def, ...d, left: { ...def.left, ...d.left }, right: { ...def.right, ...d.right }, style: { ...def.style, ...d.style }, editor: { ...def.editor, ...d.editor }, notes: { ...def.notes, ...d.notes }, files: { ...def.files, ...d.files }, panes: { ...def.panes, ...d.panes }, history: { ...def.history, ...d.history }, search: { ...def.search, ...(d.search && typeof d.search === 'object' ? d.search : {}) } };
+    const data = { ...def, ...d, left: { ...def.left, ...d.left }, right: { ...def.right, ...d.right }, style: { ...def.style, ...d.style }, editor: { ...def.editor, ...d.editor }, notes: { ...def.notes, ...d.notes }, files: { ...def.files, ...d.files }, panes: { ...def.panes, ...d.panes }, outline: { ...def.outline, ...d.outline }, history: { ...def.history, ...d.history }, search: { ...def.search, ...(d.search && typeof d.search === 'object' ? d.search : {}) } };
     data.editor.minWidth = editorMinWidth(data.editor.minWidth);
     if (typeof data.editor.saveOnLeave !== 'boolean') data.editor.saveOnLeave = true;
     if (typeof data.editor.findSmooth !== 'boolean') data.editor.findSmooth = true;
     if (typeof data.editor.findFuzzy !== 'boolean') data.editor.findFuzzy = false;
+    { const s = data.style;
+      if (typeof s.themeColor !== 'string' || (s.themeColor && !/^#[0-9a-f]{6}$/i.test(s.themeColor))) s.themeColor = '';
+      if (!s.callouts || typeof s.callouts !== 'object' || Array.isArray(s.callouts)) s.callouts = {};
+      s.calloutBg = Math.max(0, Math.min(1, +s.calloutBg || 0)); }
     if (typeof data.editor.findColor !== 'string' || (data.editor.findColor && !/^#[0-9a-f]{6}$/i.test(data.editor.findColor))) data.editor.findColor = '';
     data.editor.findColor = data.editor.findColor.toLowerCase();
     if (data.editor.findColor === '#f5b800') data.editor.findColor = '';   // FIND_DEFAULT_COLOR is stored as ''
@@ -19885,7 +19987,7 @@ md.use({
       const title = m[3] || (type.charAt(0).toUpperCase() + type.slice(1));
       let rest = quote.slice(m[0].length);
       if (m[4].startsWith('<br>')) rest = '<p>' + rest;
-      const ic = CALLOUT_ICONS[type] || 'pencil';
+      const ic = calloutIcon(type);
       return `<div data-callout-metadata="" data-callout-fold="${fold}" data-callout="${escapeHtml(type)}" class="callout${fold ? ' is-collapsible' : ''}${fold === '-' ? ' is-collapsed' : ''}">` +
         `<div class="callout-title" dir="auto"><div class="callout-icon">${icon(ic)}</div><div class="callout-title-inner">${title}</div>` +
         (fold ? `<div class="callout-fold${fold === '-' ? ' is-collapsed' : ''}">${icon('chevron-right')}</div>` : '') +
@@ -22538,7 +22640,8 @@ const Editor = {
     return {
       ro: EditorState.readOnly.of(!!doc?.readOnly),
       live: liveFacet.of(ed.live !== false),
-      spell: EditorView.contentAttributes.of({ spellcheck: String(!!ed.spell), autocorrect: ed.spell ? 'on' : 'off' }),
+      // writingsuggestions: CodeMirror sets it to false, which also hides Edge's spelling items in the right-click menu.
+      spell: EditorView.contentAttributes.of({ spellcheck: String(!!ed.spell), autocorrect: ed.spell ? 'on' : 'off', writingsuggestions: String(!!ed.spell) }),
       indent: [CM.indentUnit.of(cfg.useTab === false ? ' '.repeat(size) : '\t'), EditorState.tabSize.of(size)],
     };
   },
@@ -24255,6 +24358,7 @@ const TableEdit = {
     cell.textContent = raw;
     cell.contentEditable = 'plaintext-only';
     cell.spellcheck = view.contentDOM.spellcheck;
+    cell.setAttribute('writingsuggestions', String(view.contentDOM.spellcheck));
     cell.classList.add('mx-cell-edit');
     cell.focus({ preventScroll: true });
     this.caret(cell, at);
@@ -25339,11 +25443,13 @@ const Split = {
     this.root.append(this.el);
     this.el.addEventListener('mousedown', () => { this.active = true; App.markActivePane(); App.updateStatus(); }, true);
     this.el.addEventListener('focusin', () => { this.active = true; App.markActivePane(); App.updateStatus(); });
-    this.leaf.addEventListener('contextmenu', e => { if (this.doc) { e.preventDefault(); App.fileMenu(e, this.doc.path); } });
+    // Note text keeps the browser's own menu (spelling suggestions, copy); the rest of the pane shows the file menu.
+    this.leaf.addEventListener('contextmenu', e => { if (this.doc && !e.target.closest?.('.cm-content, .markdown-rendered, input, textarea, [contenteditable]')) { e.preventDefault(); App.fileMenu(e, this.doc.path); } });
     this.el.querySelector('.mx-split-title').addEventListener('dblclick', e => { if (this.doc) App.inlineRename(e.currentTarget, this.doc.path); });
     this.autosave = debounce(() => { if (this.doc) App.save(this.doc); }, 1000);
     this.source.addEventListener('mousedown', e => { if (e.target === this.source) { e.preventDefault(); this.view?.focus(); } });
     this.preview.addEventListener('click', e => App.onPreviewClick(e, true));
+    this.preview.addEventListener('dblclick', e => App.editFromReading(e, true));
     this.preview.addEventListener('auxclick', e => { const a = e.target.closest('a.internal-link'); if (e.button === 1 && a) { e.preventDefault(); App.followLink(a.dataset.href, { newTab: true, fromPath: this.doc.path }); } });
     TabDrag.bind(header, this.bar, (from, i, at) => from === 'split' ? this.move(i, at) : this.openTab(i, at));
     TabDrag.bind($('#tabbar').parentElement, $('#tabbar'), (from, i, at) => from === 'split' ? this.toMain(i, at) : App.moveTab(i, at));
@@ -25803,6 +25909,8 @@ const App = {
     this.applyChecklistSetting();
     this.applyLineWidth();
     this.applyFindSetting();
+    this.applyDock();   // sidebar panel places (88-dock.js)
+    this.applyOutlineStyle();
     this.refreshKeyLabels();   // tooltips name the vault's own hotkeys (91-hotkeys.js)
     try { await this.applyFavicon(); } catch (e) { $('#app-favicon').href = this.defaultFavicon; toast('Could not load vault icon: ' + e.message); }
     // Obsidian config is read-only input. All settings UI changes belong to State (.maxidian).
@@ -26136,7 +26244,9 @@ const App = {
   renderBacklinks() {
     const pane = $('#backlinks-pane');
     if (!pane) return;
+    const wasHidden = pane.hidden;
     pane.hidden = !State.data.backlinks || !this.cur;
+    if (wasHidden !== pane.hidden) this.applyDock();
     pane.classList.toggle('is-collapsed', !State.data.panes.backlinks);
     $('#backlinks-count').textContent = '';
     if (pane.hidden || !State.data.panes.backlinks) return;
@@ -26148,8 +26258,17 @@ const App = {
       }, h('div', { class: 'tree-item-inner nav-file-title-content' }, noteTitle(p))))) : [h('div', { class: 'pane-empty' }, 'No backlinks')]));
   },
 
-  // Headings of the focused note; re-rendered only when they change.
-  renderOutline() {
+  // Outline look from State.data.outline: heading colors copied from the page and a small font-size step per level.
+  applyOutlineStyle() {
+    const o = State.data.outline || {};
+    document.body.classList.toggle('mx-outline-colors', o.colors !== false);
+    const step = Number.isFinite(+o.step) ? Math.max(0, Math.min(3, +o.step)) : 0.5;
+    document.body.style.setProperty('--mx-outline-step', step + 'px');
+  },
+
+  // Headings of the focused note; re-rendered only when they change. A heading with deeper headings under it gets a
+  // fold chevron (visible on hover); folded headings live in memory only (this.outlineFolds: path -> Set of keys).
+  renderOutline(force) {
     const pane = $('#outline-pane');
     if (!pane) return;
     pane.classList.toggle('is-collapsed', !State.data.panes.outline);
@@ -26157,13 +26276,33 @@ const App = {
     const doc = this.activeDoc(), note = typeof doc?.text === 'string' && !(doc === this.cur && this.el.leaf.dataset.mode === 'changes');
     const hs = note ? outlineHeadings(doc.text) : [];
     const key = (note ? doc.path : '') + '\n' + hs.map(x => x.level + ' ' + x.off + ' ' + x.text).join('\n');
-    if (key === this.outlineKey) return;
+    if (key === this.outlineKey && !force) return;
     this.outlineKey = key;
+    if (!hs.length) { $('#outline').replaceChildren(h('div', { class: 'pane-empty' }, note ? 'No headings' : 'No note open')); return; }
+    const folds = this.outlineFolds ||= new Map();
+    let set = folds.get(doc.path);
+    if (!set) folds.set(doc.path, set = new Set());
+    // Stable key per heading: level + text + how many identical ones came before (offsets move while typing).
+    const seen = {}, keys = hs.map(x => { const k = x.level + ' ' + x.text; seen[k] = (seen[k] || 0) + 1; return k + ' #' + seen[k]; });
+    for (const k of [...set]) if (!keys.includes(k)) set.delete(k);
     const min = Math.min(...hs.map(x => x.level));
-    $('#outline').replaceChildren(...(hs.length ? hs.map(x => h('div', { class: 'tree-item' },
-      h('div', { class: 'tree-item-self is-clickable mx-outline-item', 'data-level': x.level, title: x.text,
-        style: `padding-inline-start: calc(var(--size-4-2) + ${x.level - min} * var(--size-4-4))`, onclick: () => this.gotoOffset(x.off) },
-      h('div', { class: 'tree-item-inner' }, x.text)))) : [h('div', { class: 'pane-empty' }, note ? 'No headings' : 'No note open')]));
+    let hideBelow = Infinity;
+    const items = hs.map((x, i) => {
+      const hidden = x.level > hideBelow;
+      if (!hidden) hideBelow = Infinity;
+      const kids = hs[i + 1] && hs[i + 1].level > x.level, folded = kids && set.has(keys[i]);
+      if (!hidden && folded) hideBelow = x.level;
+      const indent = `calc(var(--size-4-4) + ${x.level - min} * var(--size-4-4))`;
+      const fold = kids && h('div', { class: 'mx-outline-fold' + (folded ? ' is-collapsed' : ''), role: 'button', tabindex: '0',
+        title: folded ? 'Expand' : 'Collapse', 'aria-label': folded ? 'Expand' : 'Collapse', html: icon('chevron-right'),
+        onclick: e => { e.stopPropagation(); set.has(keys[i]) ? set.delete(keys[i]) : set.add(keys[i]); this.renderOutline(true); },
+        onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } });
+      return h('div', { class: 'tree-item' + (hidden ? ' mx-outline-hidden' : '') },
+        h('div', { class: 'tree-item-self is-clickable mx-outline-item', 'data-level': x.level, title: x.text,
+          style: `--mx-ol-level: ${x.level}; --mx-ol-indent: ${indent}; padding-inline-start: ${indent}`, onclick: () => this.gotoOffset(x.off) },
+        fold || null, h('div', { class: 'tree-item-inner' }, x.text)));
+    });
+    $('#outline').replaceChildren(...items);
   },
 
   gotoOffset(off) {
@@ -26690,6 +26829,8 @@ const App = {
     State.data.editor[key] = val; State.save();
     Editor.reconfigure();
     Split.reconfigure();
+    // Chromium only checks text again after the editor loses and regains focus.
+    if (key === 'spell') for (const v of [Editor.view, Split.view]) if (v?.hasFocus) { v.contentDOM.blur(); v.focus(); }
     this.updateHeader(); this.updateStatus();
   },
 
@@ -26946,6 +27087,51 @@ const App = {
       return;
     }
     // Like Obsidian desktop, a plain click never leaves Reading view (Ctrl+E or the view buttons do).
+  },
+
+  // Double-click in Reading view opens the Editing view with the caret on the double-clicked word, kept at the same
+  // height on screen. Links, images, checkboxes, buttons, code tools, embeds and form fields keep their own behavior.
+  editFromReading(e, split = false) {
+    const doc = split ? Split.doc : this.cur, preview = split ? Split.preview : this.el.preview, reading = split ? Split.reading : this.el.reading;
+    if (!doc || e.button !== 0 || State.data.editor.dblEdit === false || this.modePane() === 'changes') return;
+    if (!split && this.tabs[this.active]?.kind === 'changes') return;
+    if (e.target.closest('a, img, video, audio, iframe, input, button, select, textarea, summary, .mx-code-tools, .copy-code-button, .mx-inline-copy, .mx-copyable, .internal-embed, .callout-title, .mx-props, [contenteditable="true"]')) return;
+    let blk = e.target.closest('[data-off]');
+    while (blk && blk.parentElement !== preview) blk = blk.parentElement?.closest('[data-off]') || null;
+    if (!blk) return;
+    const start = +blk.dataset.off, next = blk.nextElementSibling?.closest?.('[data-off]');
+    const end = next ? +next.dataset.off : doc.text.length;
+    const sel = getSelection(), word = sel.rangeCount ? sel.toString().trim() : '';
+    let off = start;
+    if (word && !/\s/.test(word) && sel.rangeCount) {
+      // The n-th copy of the word in the source block closest to where it sits in the rendered block.
+      const pre = document.createRange(); pre.selectNodeContents(blk); pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+      const ratio = pre.toString().length / Math.max(1, blk.textContent.length);
+      const src = doc.text.slice(start, end), want = ratio * src.length;
+      let best = -1;
+      for (let i = src.indexOf(word); i >= 0; i = src.indexOf(word, i + 1)) if (best < 0 || Math.abs(i - want) < Math.abs(best - want)) best = i;
+      if (best >= 0) off = start + best;
+    }
+    const y = Math.max(40, e.clientY - reading.getBoundingClientRect().top - 10);
+    // Wait a moment: a third click (triple-click selects the line) cancels the switch.
+    clearTimeout(this.dblEditTimer);
+    const cancel = ev => { if (ev.detail >= 3) clearTimeout(this.dblEditTimer); };
+    preview.addEventListener('mousedown', cancel, { once: true });
+    this.dblEditTimer = setTimeout(() => {
+      preview.removeEventListener('mousedown', cancel);
+      if ((split ? Split.doc : this.cur) === doc && preview.isConnected) this.editAt(doc, off, y, split);
+    }, 260);
+  },
+
+  editAt(doc, off, y, split) {
+    getSelection().removeAllRanges(); SelMenu.hide();
+    let view;
+    if (split) { Split.setMode('source'); view = Split.view; }
+    else { this.setMode('source', { offset: off }); view = Editor.view; }
+    if (!view) return;
+    off = Math.min(off, view.state.doc.length);
+    view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'start', yMargin: y }) });
+    view.focus();
   },
 
   // Toggle the n-th task of the block starting at source offset `off`.
@@ -28254,6 +28440,44 @@ Object.assign(App, {
     const modeRow = row('Appearance', modeHint, modeSel);
     const syncMode = () => { const fixed = Theme.fixedMode(); modeSel.disabled = fixed; modeRow.querySelector('.setting-item-description').textContent = fixed ? 'This theme has a fixed light/dark mode.' : modeHint; };
     syncMode();
+    // Title bar color of the installed app (<meta name="theme-color">): Auto follows the top tab bar.
+    const themeColorInput = h('input', { type: 'color', 'aria-label': 'Title bar color', value: st.themeColor || $('meta[name="theme-color"]')?.content || '#1e1e1e' });
+    const themeColorAuto = h('button', { onclick: () => { st.themeColor = ''; apply(); themeColorInput.value = $('meta[name="theme-color"]').content; } }, 'Auto');
+    themeColorInput.addEventListener('input', () => { st.themeColor = themeColorInput.value.toLowerCase(); apply(); });
+    // Callouts: background strength for all, then accent color and icon per family.
+    const calloutBg = h('input', { type: 'range', class: 'slider', min: '0', max: '0.5', step: '0.02', 'aria-label': 'Callout background strength' });
+    const calloutBgLabel = h('span', { class: 'mx-range-value' });
+    const showCalloutBg = () => { calloutBgLabel.textContent = +calloutBg.value ? Math.round(calloutBg.value * 100) + '%' : 'Theme'; };
+    calloutBg.value = st.calloutBg || 0; showCalloutBg();
+    calloutBg.addEventListener('input', () => { st.calloutBg = +calloutBg.value; showCalloutBg(); apply(); });
+    const iconNames = Object.keys(ICONS).sort();
+    // The color a callout of family f has right now (default or theme), as #rrggbb, read from a hidden sample.
+    const calloutProbe = h('div', { class: 'callout', style: 'position: absolute; visibility: hidden; pointer-events: none' });
+    const effective = f => {
+      calloutProbe.dataset.callout = f; document.body.append(calloutProbe);
+      const c = getComputedStyle(calloutProbe).getPropertyValue('--callout-color'); calloutProbe.replaceWith();
+      return cssColorHex('rgb(' + c + ')') || '#888888';
+    };
+    const calloutRow = f => {
+      const cur = () => st.callouts[f] || {};
+      const set = (k, v) => { const o = { ...cur(), [k]: v }; if (!v) delete o[k]; if (Object.keys(o).length) st.callouts[f] = o; else delete st.callouts[f]; };
+      const color = h('input', { type: 'color', 'aria-label': f + ' callout color' });
+      const preview = h('span', { class: 'mx-callout-icon-preview' });
+      const iconSel = h('select', { class: 'dropdown', 'aria-label': f + ' callout icon' }, h('option', { value: '' }, 'Default icon (' + (CALLOUT_ICONS[f] || 'pencil') + ')'), ...iconNames.map(n => h('option', { value: n }, n)));
+      const sync = () => { color.value = cur().color || effective(f); iconSel.value = cur().icon || ''; preview.innerHTML = icon(calloutIcon(f)); preview.style.color = color.value; };
+      const redraw = () => { for (const t of CALLOUT_FAMILIES[f]) for (const el of $$(`.callout[data-callout="${t}"] > .callout-title > .callout-icon`)) el.innerHTML = icon(calloutIcon(t)); };
+      color.addEventListener('input', () => { set('color', color.value.toLowerCase()); apply(); sync(); });
+      iconSel.addEventListener('change', () => { set('icon', iconSel.value); apply(); redraw(); sync(); });
+      const reset = h('button', { title: 'Back to the default color and icon', onclick: () => { delete st.callouts[f]; apply(); redraw(); sync(); } }, 'Reset');
+      sync();
+      return row(f.charAt(0).toUpperCase() + f.slice(1), CALLOUT_FAMILIES[f].length > 1 ? 'Also ' + CALLOUT_FAMILIES[f].slice(1).join(', ') : null,
+        h('div', { class: 'mx-input-row mx-callout-setting', 'data-family': f }, preview, color, iconSel, reset));
+    };
+    const outlineStep = h('input', { type: 'range', class: 'slider', min: '0', max: '2', step: '0.25', 'aria-label': 'Outline size step' });
+    const outlineStepLabel = h('span', { class: 'mx-range-value' });
+    const showStep = () => { outlineStepLabel.textContent = outlineStep.value + ' px'; };
+    outlineStep.value = State.data.outline.step ?? 0.5; showStep();
+    outlineStep.addEventListener('input', () => { State.data.outline.step = +outlineStep.value; showStep(); this.applyOutlineStyle(); State.save(); });
     const panelRows = {
       Editor: [
       row('Default view for new tabs', 'Follow Obsidian uses .obsidian/app.json (Editing view unless set to Reading view). Notes opened in the same tab keep that tab\'s view.',
@@ -28261,6 +28485,8 @@ Object.assign(App, {
       row('Editing view', 'Live Preview hides Markdown markup except where the cursor is; Source mode shows all of it. Applies to every open note at once; a note in Reading view stays there.'
         + (this.keyLabel('live') ? ' Hotkey: ' + this.keyLabel('live') + '.' : ''),
         sel(State.data.editor.live !== false ? 'live' : 'source', [['live', 'Live Preview'], ['source', 'Source mode']], v => this.setEditorOpt('live', v === 'live'))),
+      row('Double-click to edit', 'Double-clicking text in Reading view switches that note to Editing view with the cursor on the clicked word.', toggle(State.data.editor.dblEdit !== false, v => { State.data.editor.dblEdit = v; State.save(); })),
+      row('Spellcheck', 'Underline misspelled words while editing; right-click one for suggestions. Uses the browser’s spellchecker and languages. Also on the toolbar.', toggle(!!State.data.editor.spell, v => this.setEditorOpt('spell', v))),
       row('Date format', dateHint(), dateFormat),
       row('Autosave delay (ms)', 'Wait after typing before saving. 250–60000 ms.', saveDelay),
       row('Save when leaving a note', 'Save immediately when you switch notes or tabs or the window loses focus. When off, the autosave delay still applies.', toggle(State.data.editor.saveOnLeave !== false, v => { State.data.editor.saveOnLeave = v; State.save(); })),
@@ -28286,6 +28512,12 @@ Object.assign(App, {
       row('Vault icon', 'Vault-relative PNG, WebP, AVIF, SVG or ICO path (also inside .maxidian/), up to 2 MB. SVG stays sharp at any size. Blank uses the golden diamond.', h('div', { class: 'mx-input-row' }, iconPath, h('button', { onclick: async () => {
         await this.setVaultIcon(iconPath.value.trim().replace(/\\/g, '/'));
       } }, 'Apply icon'))),
+      row('Title bar color', 'Color of the window title bar when Maxidian is installed as an app (PWA), and of the browser bar on mobile browsers that support it. Auto matches the top tab bar.', h('div', { class: 'mx-input-row' }, themeColorInput, themeColorAuto)),
+      row('Outline heading colors', 'Show outline entries in the heading colors of the page.', toggle(State.data.outline.colors !== false, v => { State.data.outline.colors = v; this.applyOutlineStyle(); State.save(); })),
+      row('Outline size step', 'Each outline level is this much smaller than the one above it (H1 largest). 0 makes all levels the same size.', h('div', { class: 'mx-range' }, outlineStep, outlineStepLabel)),
+      h('details', { class: 'mx-group mx-callout-group' }, h('summary', null, 'Callouts'),
+        row('Callout background', 'How strongly the callout color fills the box. Theme keeps the theme\'s own background.', h('div', { class: 'mx-range' }, calloutBg, calloutBgLabel)),
+        ...Object.keys(CALLOUT_FAMILIES).map(calloutRow)),
       ],
       'Files & links': [
       row('New note location', 'Blank follows Obsidian; otherwise choose where new notes are created.',
@@ -28318,6 +28550,8 @@ Object.assign(App, {
       row('Vault', this.vault.name + ' · ' + this.vault.notes().length + ' notes', h('div', null,
         h('button', { onclick: () => { m.close(); this.openVaultLauncher(); } }, 'Vault launcher…'), ' ',
         h('button', { onclick: () => { m.close(); this.rescan(true); } }, 'Rescan'))),
+      row('Warn when open in another tab', 'Show a notice when this vault is also open in another browser tab (remembered per browser). Settings, favorites and recent files are saved by whichever tab writes last. A red dot in the status bar shows it either way.',
+        toggle(this.tabsWarn(), v => { this.tabsWarn(v); if (!v) this.tabsHide(); })),
       ],
     };
     // Theme options straight from the theme's Style Settings definition.
@@ -28427,7 +28661,7 @@ Object.assign(App, {
       helpGroup('Live Preview',
         helpRow('Drag list items', 'Drag a bullet or checkbox to reorder list items with their nested items; move sideways (one level per 32 px) to change the nesting level. One undo step; Esc cancels.', ['Esc']),
         helpRow('Checkboxes', 'Click a checkbox to toggle it, or use the shortcut.', [this.keyLabel('task')].filter(Boolean)),
-        helpRow('Reading vs Editing', 'A click in Reading view never starts editing; use the view buttons or the shortcut.', [this.keyLabel('mode'), this.keyLabel('live')].filter(Boolean))),
+        helpRow('Reading vs Editing', 'A single click in Reading view never starts editing; double-click a word to edit there (can be turned off in Settings > Editor), or use the view buttons or the shortcut.', [this.keyLabel('mode'), this.keyLabel('live')].filter(Boolean))),
       helpGroup('Vault & safety',
         helpRow('Autosave', 'Saves after a short pause (adjustable in Settings > Editor); every write is verified by reading it back. The status circle shows the save state.', Hotkeys.keys('save')),
         helpRow('Version history', 'Recovery snapshots per note with undoable restore and a Changes view; limits in Settings > History.'),
@@ -28436,6 +28670,10 @@ Object.assign(App, {
         helpRow('Daily notes', 'Uses Obsidian’s daily-note folder, date format and template.', Hotkeys.keys('daily')),
         helpRow('Favorites', 'Private favorites, seeded from Obsidian bookmarks; Grab from Obsidian adds new bookmarks later. Right-click to group, rename or remove.'),
         helpRow('Backlinks', 'Optional panel in the right sidebar, enabled in Settings.'),
+        helpRow('Sidebar panels', 'Drag Favorites, Outline, Tags or Backlinks by its heading to reorder it or move it to the other sidebar; right-click the heading for the same without dragging. Click the heading to fold it.'),
+        helpRow('Outline', 'Uses the page\'s heading colors and sizes (Settings > Appearance). Hover a heading to show its fold arrow; folds last until the note closes.'),
+        helpRow('Spellcheck', 'Underlines misspelled words while editing; right-click for suggestions. Toggle on the toolbar or in Settings > Editor.'),
+        helpRow('Open in two tabs', 'A red dot in the status bar shows that the vault is also open in another browser tab; click it for details.'),
         helpRow('Look', 'Built-in palettes or the vault theme with its Style Settings (Theme options), pastel folder colours and optional note background patterns.'),
         helpRow('Sidebar auto-hide', 'Right-click a sidebar toggle button to set the editor width below which the sidebars hide.'),
         helpRow('Several vaults', 'Click the vault name or Settings > Vault launcher. Each vault gets its own URL to bookmark, and can have its own icon.')),
@@ -28514,6 +28752,7 @@ Object.assign(App, {
     $('#vault-name').addEventListener('click', () => this.openVaultLauncher());
     $('#toggle-right').addEventListener('click', () => this.toggleSide('right'));
     this.bindSidebars();   // right-click menus and window resize (88-sidebars.js)
+    this.dockInit();   // drag sidebar panels between sidebars (88-dock.js)
     $('#btn-new').addEventListener('click', () => this.newNote());
     $('#btn-new-folder').addEventListener('click', () => this.newFolder());
     E.tree.addEventListener('contextmenu', e => {
@@ -28569,7 +28808,7 @@ Object.assign(App, {
     });
     for (const pane of $$('.mx-side-pane')) pane.querySelector('.mx-side-heading').addEventListener('click', () => {
       const k = pane.dataset.pane;
-      slideToggle(pane.querySelector('.mx-side-body'), () => { State.data.panes[k] = !State.data.panes[k]; this.renderOutline(); this.renderTags(); this.renderBacklinks(); });
+      slideToggle(pane.querySelector('.mx-side-body'), () => { State.data.panes[k] = State.data.panes[k] === false; pane.classList.toggle('is-collapsed', !State.data.panes[k]); this.renderOutline(); this.renderTags(); this.renderBacklinks(); });
       State.save();
     });
     Search.onChange = debounce(() => { this.renderTags(); if (State.data.recentEdited) this.renderRecent(); this.searchModal?.refresh(); }, 400);
@@ -28621,6 +28860,7 @@ Object.assign(App, {
     $('#st-changes').addEventListener('click', e => this.chooseChanges(e));
 
     E.preview.addEventListener('click', e => this.onPreviewClick(e));
+    E.preview.addEventListener('dblclick', e => this.editFromReading(e));
     // Right-click on any vault image (reading, Live Preview, split, viewer) opens the image menu, on a rendered link the link menu.
     document.addEventListener('contextmenu', e => {
       const img = e.target.closest?.('img[data-vault-path]');
@@ -29458,6 +29698,119 @@ Object.assign(App, {
   },
 });
 
+/* ===== src/js/88-dock.js ===== */
+/* ---------- sidebar panels: drag Favorites, Outline, Tags and Backlinks to either sidebar ----------
+   Each panel is a .mx-side-pane[data-pane] living in one of the two .mx-dock containers (#left below the file tree,
+   #right as the whole sidebar). Drag a panel by its heading onto a panel (above / below its middle) or onto any free
+   spot of a sidebar (appends). The heading's right-click menu does the same without a mouse drag. The order is saved
+   per vault in State.data.dock = { left: [ids], right: [ids] }; unknown ids are dropped, missing ones go back home. */
+
+const DOCK_PANES = ['favorites', 'outline', 'tags', 'backlinks'];
+const DOCK_NAMES = { favorites: 'Favorites', outline: 'Outline', tags: 'Tags', backlinks: 'Backlinks' };
+const DOCK_TYPE = 'application/x-maxidian-pane';
+
+Object.assign(App, {
+  dockClean(d) {
+    const seen = new Set(), out = { left: [], right: [] };
+    for (const side of ['left', 'right']) for (const id of Array.isArray(d?.[side]) ? d[side] : [])
+      if (DOCK_PANES.includes(id) && !seen.has(id)) { seen.add(id); out[side].push(id); }
+    for (const id of DOCK_PANES) if (!seen.has(id)) out.right.push(id);
+    return out;
+  },
+
+  dockEl(side) { return $(`.mx-dock[data-side="${side}"]`); },
+  paneEl(id) { return $(`.mx-side-pane[data-pane="${id}"]`); },
+
+  // Put every panel where State.data.dock says and name the right sidebar after its first visible panel.
+  applyDock() {
+    const d = State.data.dock = this.dockClean(State.data.dock);
+    for (const side of ['left', 'right']) {
+      const box = this.dockEl(side);
+      if (!box) continue;
+      for (const id of d[side]) { const p = this.paneEl(id); if (p && (p.parentElement !== box || box.lastElementChild !== p)) box.append(p); }
+      box.classList.toggle('is-empty', !d[side].some(id => !this.paneEl(id)?.hidden));
+    }
+    this.paneEl('favorites')?.classList.toggle('is-collapsed', State.data.panes.favorites === false);
+    const first = d.right.find(id => !this.paneEl(id)?.hidden);
+    const t = $('#right-title');
+    if (t) t.textContent = first ? DOCK_NAMES[first] : 'Sidebar';
+  },
+
+  // Move panel `id` to `side`, before panel `before` (null = at the end).
+  movePane(id, side, before = null) {
+    if (!DOCK_PANES.includes(id) || id === before) return;
+    const d = this.dockClean(State.data.dock);
+    for (const s of ['left', 'right']) d[s] = d[s].filter(x => x !== id);
+    const list = d[side], i = before ? list.indexOf(before) : -1;
+    list.splice(i < 0 ? list.length : i, 0, id);
+    State.data.dock = d;
+    this.applyDock();
+    State.save();
+  },
+
+  paneMenu(e, id) {
+    const d = this.dockClean(State.data.dock), side = d.left.includes(id) ? 'left' : 'right', list = d[side], i = list.indexOf(id);
+    const other = side === 'left' ? 'right' : 'left';
+    this.menu(e, [
+      { title: 'Move to ' + other + ' sidebar', icon: other === 'left' ? 'arrow-left' : 'arrow-right', fn: () => this.movePane(id, other) },
+      i > 0 && { title: 'Move up', icon: 'chevron-up', fn: () => this.movePane(id, side, list[i - 1]) },
+      i < list.length - 1 && { title: 'Move down', icon: 'chevron-down', fn: () => this.movePane(id, side, list[i + 2] || null) },
+    ].filter(Boolean));
+  },
+
+  dockInit() {
+    let drag = null, mark = null;
+    const clear = () => { mark?.el.classList.remove('mx-drop-before', 'mx-drop-after', 'mx-drop-end'); mark = null; };
+    // Where a drop at clientY over sidebar `side` would put the panel: { side, before, el, cls }.
+    const target = (side, e) => {
+      const box = this.dockEl(side);
+      if (!box) return null;
+      const over = e.target.closest?.('.mx-side-pane');
+      const panes = [...box.children].filter(p => p.matches('.mx-side-pane:not([hidden])'));
+      if (over && box.contains(over)) {
+        const r = over.getBoundingClientRect(), after = e.clientY > r.top + Math.min(r.height / 2, 40);
+        const next = after ? panes[panes.indexOf(over) + 1] : over;
+        return { side, before: next?.dataset.pane || null, el: over, cls: after ? 'mx-drop-after' : 'mx-drop-before' };
+      }
+      return { side, before: null, el: panes.at(-1) || box, cls: panes.length ? 'mx-drop-after' : 'mx-drop-end' };
+    };
+    for (const p of $$('.mx-side-pane[data-pane]')) {
+      const head = p.querySelector('.mx-side-heading');
+      head.draggable = true;
+      head.title = 'Click to fold, drag to move (also to the other sidebar)';
+      head.addEventListener('dragstart', e => {
+        drag = p.dataset.pane;
+        e.dataTransfer.setData(DOCK_TYPE, drag); e.dataTransfer.effectAllowed = 'move';
+        p.classList.add('is-dragging'); document.body.classList.add('mx-pane-dragging');
+      });
+      head.addEventListener('dragend', () => { drag = null; clear(); p.classList.remove('is-dragging'); document.body.classList.remove('mx-pane-dragging'); });
+      head.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); this.paneMenu(e, p.dataset.pane); });
+    }
+    // Capture phase: a panel drag never reaches the file tree or Favorites drop handlers.
+    for (const side of ['left', 'right']) {
+      const bar = $('#' + side);
+      if (!bar) continue;
+      bar.addEventListener('dragover', e => {
+        if (!drag && !e.dataTransfer?.types?.includes(DOCK_TYPE)) return;
+        e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
+        const t = target(side, e);
+        if (t && (t.el !== mark?.el || t.cls !== mark?.cls)) { clear(); t.el.classList.add(t.cls); mark = t; }
+      }, true);
+      bar.addEventListener('dragenter', e => { if (drag || e.dataTransfer?.types?.includes(DOCK_TYPE)) { e.preventDefault(); e.stopPropagation(); } }, true);
+      bar.addEventListener('drop', e => {
+        const id = drag || e.dataTransfer?.getData(DOCK_TYPE);
+        if (!id) return;
+        e.preventDefault(); e.stopPropagation();
+        const t = target(side, e);
+        clear();
+        if (t) this.movePane(id, t.side, t.before);
+      }, true);
+    }
+    document.addEventListener('dragleave', e => { if (!e.relatedTarget) clear(); });
+    this.applyDock();
+  },
+});
+
 /* ===== src/js/88-sidebars.js ===== */
 /* ---------- sidebar auto-hide on narrow windows ----------
    Per side (State.data.left/right): autoHide (default off) hides the sidebar when the editor area would get less than
@@ -29747,8 +30100,10 @@ Object.assign(App, {
    A BroadcastChannel works between file:// pages (probe: tests/probes/file-tabs-probe.mjs). Opening or switching a vault sends 'hello'
    with the folder handle; every tab on the same folder (isSameEntry; the vault id when it is the same bookmark) answers 'here' and both
    sides list the other as a peer. pagehide or a vault switch tells the others ('bye' / a new 'hello' that no longer matches).
-   One persistent notice while any peer exists; Dismiss hides it until a NEW peer shows up. Nothing is written anywhere, nothing is
-   blocked, and any missing or throwing API just means no notice. */
+   While any peer exists a red dot shows in the status bar (#st-tabs; click = the notice again). The notice shows when a NEW peer
+   shows up, unless "Don't show again" turned it off (localStorage mx-tabs-warn, not state.json: a write from a second tab is the very thing being warned about;
+   Settings > Vault turns it back on). Nothing is blocked, and any
+   missing or throwing API just means no notice. */
 
 Object.assign(App, {
   tabId: Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -29758,7 +30113,7 @@ Object.assign(App, {
   tabsInit(vaultId) {
     try {
       this.tabVid = vaultId || null;
-      this.tabPeers.clear(); this.tabSeen.clear(); this.tabSeq.clear(); this.tabsHide();
+      this.tabPeers.clear(); this.tabSeen.clear(); this.tabSeq.clear(); this.tabsHide(); this.tabsDot();
       if (!this.tabCh) { this.tabCh = new BroadcastChannel('maxidian-vault-tabs'); this.tabCh.onmessage = e => this.tabsOnMessage(e.data).catch(() => {}); }
       this.tabsSend('hello');
     } catch { /* no BroadcastChannel: no warning */ }
@@ -29787,19 +30142,39 @@ Object.assign(App, {
     if (this.vault?.root !== root || this.tabSeq.get(m.id) !== seq) return;   // we or the peer moved on meanwhile
     if (!same) return this.tabsDrop(m.id);   // a peer that switched to another vault
     if (m.t === 'hello') this.tabsSend('here', m.id);
-    this.tabPeers.add(m.id);
-    if (!this.tabSeen.has(m.id)) { this.tabSeen.add(m.id); this.tabsShow(); }
+    this.tabPeers.add(m.id); this.tabsDot();
+    if (!this.tabSeen.has(m.id)) { this.tabSeen.add(m.id); if (this.tabsWarn()) this.tabsShow(); }
   },
 
   tabsDrop(id) {
     this.tabPeers.delete(id); this.tabSeen.delete(id); this.tabSeq.delete(id);
     if (!this.tabPeers.size) this.tabsHide();
+    this.tabsDot();
+  },
+
+  // The "open in another tab" notice on/off; per browser, never written to state.json (see above).
+  tabsWarn(v) {
+    try {
+      if (v === undefined) return localStorage.getItem('mx-tabs-warn') !== 'off';
+      v ? localStorage.removeItem('mx-tabs-warn') : localStorage.setItem('mx-tabs-warn', 'off');
+    } catch { return true; }
+  },
+
+  tabsDot() {
+    const el = $('#st-tabs');
+    if (!el) return;
+    const n = this.tabPeers.size;
+    el.hidden = !n;
+    el.title = n ? 'This vault is also open in ' + (n === 1 ? 'another browser tab' : n + ' other browser tabs') +
+      '. Settings, favorites and recent files are saved by whichever tab writes last. Click for details.' : '';
+    if (!el.mxBound) { el.mxBound = true; el.addEventListener('click', () => this.tabsShow()); }
   },
 
   tabsShow() {
     if (this.tabNotice?.isConnected) return;
-    toast('This vault is also open in another tab. Settings, favorites and recent files are saved by whichever tab writes last, so changes here can overwrite the other tab’s.',
-      0, { label: 'Dismiss', fn: () => this.tabsHide(), keep: true });
+    toast('This vault is also open in another tab. Settings, favorites and recent files are saved by whichever tab writes last, so changes here can overwrite the other tab’s. The red dot in the status bar stays while the other tab is open.',
+      0, [{ label: 'Dismiss', fn: () => this.tabsHide(), keep: true },
+        { label: 'Don’t show again', fn: () => { this.tabsWarn(false); this.tabsHide(); toast('This notice is off in this browser. The red dot in the status bar still shows another open tab; Settings > Vault turns the notice back on.', 6000); }, keep: true }]);
     this.tabNotice = $('.notice-container').lastElementChild;
     this.tabNotice.classList.add('mx-tabs-notice');
   },
