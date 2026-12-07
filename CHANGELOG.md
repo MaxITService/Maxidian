@@ -3,6 +3,11 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
+## v1.8.1
+
+### New
+- **Filter and follow in the Outline.** The Outline heading has two small icons. The funnel opens a filter field: type part of a heading and only matching headings stay, with the headings above them shown dimmed for context and the matched text highlighted; Enter jumps to the first match and Esc clears and closes the field. The crosshair keeps the heading you are working under highlighted in the Outline (caret in the editor, click in Reading view) and scrolls it into view without moving your caret.
+
 ## v1.8.0
 
 ### New

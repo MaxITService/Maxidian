@@ -810,6 +810,22 @@ body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color,
 .mx-outline-bold-row label { display: inline-flex; align-items: center; gap: 4px; }
 .mx-outline-fold:hover { background: var(--background-modifier-hover); }
 .tree-item.mx-outline-hidden { display: none; }
+/* Outline heading actions (99-outlinefilter.js): filter funnel + follow cursor; the filter row slides open under the heading. */
+.mx-ol-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 2px; text-transform: none; }
+.mx-side-pane.is-collapsed .mx-ol-actions, .mx-side-pane.is-collapsed .mx-ol-filter-row { display: none; }
+.mx-ol-actions .clickable-icon { width: 22px; height: 22px; padding: 3px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-faint); }
+.mx-ol-actions .clickable-icon:hover { color: var(--text-normal); }
+.mx-ol-actions .clickable-icon.is-active { color: var(--interactive-accent); background: color-mix(in srgb, var(--interactive-accent) 16%, transparent); }
+.mx-ol-actions .svg-icon { width: 14px; height: 14px; }
+.mx-ol-filter-row.is-closed { display: none; }
+.mx-ol-filter-row { margin: 4px 8px; }
+#outline-filter::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+#outline-filter:not(:placeholder-shown) ~ .search-input-clear-button { display: flex; }
+.tree-item.is-context > .mx-outline-item { opacity: .55; }
+.mx-outline-match { color: var(--text-normal); background: var(--text-highlight-bg); border-radius: 2px; }
+.mx-outline-item { transition: background-color .16s; }
+.mx-outline-item.is-active { background: color-mix(in srgb, var(--interactive-accent) 18%, transparent); box-shadow: inset 2px 0 0 var(--interactive-accent); }
+@media (prefers-reduced-motion: reduce) { .mx-outline-item { transition: none; } }
 .mx-side-body .tree-item-flair { margin-inline-start: auto; padding-inline-start: var(--size-4-2); color: var(--text-faint); font-size: var(--font-ui-smaller); }
 .mx-favorites.is-drop-target { outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
 .mx-favorites .tree-item-self.is-drop-target { outline: 2px dashed var(--interactive-accent); outline-offset: -2px; background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
@@ -14343,7 +14359,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
           <div class="workspace-tab-container">
             <div class="workspace-leaf mod-active">
               <div class="workspace-leaf-content" data-type="bookmarks">
-                <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div></div><div class="mx-side-body"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
+                <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div></div><div class="mx-side-body"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div><div class="mx-ol-actions"><button type="button" class="clickable-icon" id="outline-filter-btn" aria-label="Filter headings" title="Filter headings" aria-pressed="false"></button><button type="button" class="clickable-icon" id="outline-follow-btn" aria-label="Highlight current heading" title="Highlight current heading" aria-pressed="false"></button></div></div><div class="mx-tree-filter-row mx-ol-filter-row is-closed" id="outline-filter-row"><div class="search-input-container"><input class="mx-tree-filter" id="outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" autocomplete="off"><div class="search-input-clear-button" id="outline-filter-clear" role="button" aria-label="Clear filter"></div></div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
               </div>
             </div>
           </div>
@@ -14360,7 +14376,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.0+fb48cb6</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.1+e1b8a5a</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19133,6 +19149,8 @@ const ICONS = {
   'refresh': '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   'star': '<path d="M11.5 2.3a.5.5 0 0 1 1 0l2.3 4.7a2 2 0 0 0 1.6 1.1l5.2.8a.5.5 0 0 1 .3.9l-3.8 3.6a2 2 0 0 0-.6 1.9l.9 5.2a.5.5 0 0 1-.8.6l-4.6-2.5a2 2 0 0 0-2 0L5.4 21a.5.5 0 0 1-.8-.6l.9-5.2a2 2 0 0 0-.6-1.9L1.2 9.8a.5.5 0 0 1 .3-.9l5.2-.8a2 2 0 0 0 1.6-1.1z"/>',
   'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  'filter': '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+  'locate': '<path d="M2 12h3M19 12h3M12 2v3M12 19v3"/><circle cx="12" cy="12" r="7"/>',
   'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   'pencil': '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
   'bold': '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',
@@ -19874,6 +19892,7 @@ const State = {
       backlinks: false,
       panes: { favorites: true, outline: true, tags: true, backlinks: true },   // sidebar panels: expanded?
       dock: { left: [], right: ['favorites', 'outline', 'tags', 'backlinks'] },   // which sidebar holds each panel, in order (88-dock.js)
+      outlineFollow: false,       // Outline "highlight current heading" toggle (99-outlinefilter.js)
       outline: { step: 0.5, colors: true, h1: 1, bold: [] },   // outline: px between heading levels, heading colors from the page, extra px for H1, bold levels
       wallpapers: {},
       trash: {},                  // .trash name -> { from, at, kind, size? }: where a deleted item came from (96-trash.js)
@@ -23300,6 +23319,7 @@ const Editor = {
     const doc = u.view === this.view ? (this.doc !== Split.doc ? this.doc : null) : Split.view === u.view ? Split.doc : null;
     if (!doc || u.state !== u.view.state) return;
     doc.state = u.state;
+    if (u.selectionSet || u.docChanged) App.outlineFollowSoon();
     if (u.docChanged) { doc.text = u.state.doc.toString(); App.markDirty(doc); }
     // Opens only while typing (like Obsidian); a caret moved into an existing link doesn't pop it up.
     if (u.view.hasFocus && (u.docChanged || u.selectionSet && Suggest.isOpen())) Suggest.check(u.view);
@@ -27274,7 +27294,7 @@ const App = {
     }
     if (vaultId) { const url = new URL(location.href); url.hash = new URLSearchParams({ vault: vaultId }).toString(); history.replaceState(null, '', url); }
     $('#start').hidden = true;
-    this.vault = nextVault; this.clearAccess(); this.tabsInit(vaultId);
+    this.vault = nextVault; this.clearAccess(); this.tabsInit(vaultId); this.outlineFilterToggle(false); this.outlineFolds = null;
     Split.reset(); Editor.clear();
     this.docs.clear(); this.tabs = []; this.active = -1; this.cur = null;
     for (const entry of this.blobUrls.values()) URL.revokeObjectURL(entry.url);
@@ -27661,10 +27681,12 @@ const App = {
     if (!State.data.panes.outline) { this.outlineKey = null; return; }
     const doc = this.activeDoc(), note = typeof doc?.text === 'string' && !(doc === this.cur && this.el.leaf.dataset.mode === 'changes');
     const hs = note ? outlineHeadings(doc.text) : [];
-    const key = (note ? doc.path : '') + '\n' + hs.map(x => x.level + ' ' + x.off + ' ' + x.text).join('\n');
+    const key = (note ? doc.path : '') + '\n' + this.outlineQuery.trim() + '\n' + hs.map(x => x.level + ' ' + x.off + ' ' + x.text).join('\n');
     if (key === this.outlineKey && !force) return;
     this.outlineKey = key;
     if (!hs.length) { $('#outline').replaceChildren(h('div', { class: 'pane-empty' }, note ? 'No headings' : 'No note open')); return; }
+    const flt = this.outlineFilterPlan(hs);   // 99-outlinefilter.js
+    if (flt && !flt.hit.size) { $('#outline').replaceChildren(h('div', { class: 'pane-empty' }, 'No matching headings')); return; }
     const folds = this.outlineFolds ||= new Map();
     let set = folds.get(doc.path);
     if (!set) folds.set(doc.path, set = new Set());
@@ -27674,21 +27696,22 @@ const App = {
     const min = Math.min(...hs.map(x => x.level));
     let hideBelow = Infinity;
     const items = hs.map((x, i) => {
-      const hidden = x.level > hideBelow;
+      const hidden = flt ? !flt.show.has(i) : x.level > hideBelow;
       if (!hidden) hideBelow = Infinity;
-      const kids = hs[i + 1] && hs[i + 1].level > x.level, folded = kids && set.has(keys[i]);
+      const kids = hs[i + 1] && hs[i + 1].level > x.level, folded = !flt && kids && set.has(keys[i]);
       if (!hidden && folded) hideBelow = x.level;
       const indent = `calc(var(--size-4-4) + ${x.level - min} * var(--size-4-4))`;
-      const fold = kids && h('div', { class: 'mx-outline-fold' + (folded ? ' is-collapsed' : ''), role: 'button', tabindex: '0',
+      const fold = kids && !flt && h('div', { class: 'mx-outline-fold' + (folded ? ' is-collapsed' : ''), role: 'button', tabindex: '0',
         title: folded ? 'Expand' : 'Collapse', 'aria-label': folded ? 'Expand' : 'Collapse', html: icon('chevron-right'),
         onclick: e => { e.stopPropagation(); set.has(keys[i]) ? set.delete(keys[i]) : set.add(keys[i]); this.renderOutline(true); },
         onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } });
-      return h('div', { class: 'tree-item' + (hidden ? ' mx-outline-hidden' : '') },
+      return h('div', { class: 'tree-item' + (hidden ? ' mx-outline-hidden' : '') + (flt?.ctx.has(i) ? ' is-context' : '') },
         h('div', { class: 'tree-item-self is-clickable mx-outline-item', 'data-level': x.level, title: x.text, oncontextmenu: e => this.outlineMenu(e, doc, i),
           style: `--mx-ol-level: ${x.level}; --mx-ol-indent: ${indent}; padding-inline-start: ${indent}`, onclick: () => this.gotoOffset(x.off) },
-        fold || null, h('div', { class: 'tree-item-inner' }, x.text)));
+        fold || null, h('div', { class: 'tree-item-inner' }, flt?.hit.has(i) ? this.outlineMark(x.text, flt.words) : x.text)));
     });
     $('#outline').replaceChildren(...items);
+    this.outlineFollowSoon();
   },
 
   gotoOffset(off) {
@@ -30266,6 +30289,7 @@ Object.assign(App, {
     $('#btn-fav-group').addEventListener('click', () => Favorites.newGroup());
     $('#btn-fav-import').addEventListener('click', () => Favorites.importObsidian());
     $('#btn-collapse').addEventListener('click', () => { State.data.expanded = []; State.save(); this.renderTree(); });
+    this.outlineFilterInit(); this.outlineFollowInit();
     $('#tree-filter').addEventListener('input', () => this.renderTree());
     const clear = $('#tree-filter-clear'); clear.innerHTML = icon('x');
     clear.addEventListener('mousedown', e => e.preventDefault());
@@ -31305,7 +31329,11 @@ Object.assign(App, {
       const head = p.querySelector('.mx-side-heading');
       head.draggable = true;
       head.title = 'Click to fold, drag to move (also to the other sidebar)';
+      // A drag that starts on a header button (Outline filter/follow) is not a pane move.
+      let onButton = false;
+      head.addEventListener('pointerdown', e => { onButton = !!e.target.closest?.('button'); });
       head.addEventListener('dragstart', e => {
+        if (onButton) { e.preventDefault(); return; }
         drag = p.dataset.pane;
         e.dataTransfer.setData(DOCK_TYPE, drag); e.dataTransfer.effectAllowed = 'move';
         p.classList.add('is-dragging'); document.body.classList.add('mx-pane-dragging');
@@ -33309,6 +33337,159 @@ Object.assign(App, {
     doc.text = next; this.markDirty(doc);
     if (src.reading) { if (doc === Split.doc) Split.renderPreview(); else this.renderPreview(); }
     reading.scrollTop = top;
+  },
+});
+
+/* ===== src/js/99-outlinefilter.js ===== */
+/* Outline filter (funnel icon in the Outline heading): a query row that slides open above the headings. In memory only (App.outlineQuery,
+   kept while switching notes). A heading matches when every word of the query occurs in it (case/accent-insensitive like the tree filter);
+   matches are shown with their ancestor headings (dimmed, `is-context`), folds are ignored while a query is active. renderOutline asks
+   `outlineFilterPlan` for the plan and `outlineMark` for the highlighted text; its cache key includes the query. */
+Object.assign(App, {
+  outlineQuery: '',
+
+  outlineFilterInit() {
+    const btn = $('#outline-filter-btn'), row = $('#outline-filter-row'), input = $('#outline-filter'), clear = $('#outline-filter-clear');
+    if (!btn || !row || !input) return;
+    btn.innerHTML = icon('filter'); clear.innerHTML = icon('x');
+    // The heading folds the pane and starts a pane drag: the button must do neither.
+    btn.addEventListener('click', e => { e.stopPropagation(); this.outlineFilterToggle(); });
+    btn.addEventListener('mousedown', e => e.stopPropagation());
+    btn.draggable = false;
+    clear.addEventListener('mousedown', e => e.preventDefault());
+    clear.addEventListener('click', () => { this.outlineFilterSet(''); input.focus(); });
+    input.addEventListener('input', () => this.outlineFilterSet(input.value));
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.stopPropagation(); this.outlineFilterToggle(false); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        const doc = this.activeDoc(), hs = doc && typeof doc.text === 'string' ? outlineHeadings(doc.text) : [], plan = this.outlineFilterPlan(hs);
+        if (plan?.hit.size) this.gotoOffset(hs[Math.min(...plan.hit)].off);
+      }
+    });
+  },
+
+  outlineFilterSet(q) {
+    this.outlineQuery = q;
+    const input = $('#outline-filter');
+    if (input && input.value !== q) input.value = q;
+    $('#outline-filter-btn')?.classList.toggle('is-active', !!q.trim());
+    this.renderOutline(true);
+  },
+
+  // open: true/false, or toggled when omitted. Closing clears the query.
+  outlineFilterToggle(open) {
+    const row = $('#outline-filter-row'), input = $('#outline-filter');
+    const was = !row.classList.contains('is-closed');
+    open = open ?? !was;
+    if (open === was) { if (open) input.focus(); return; }
+    if (!open) this.outlineFilterSet('');
+    slideToggle(row, () => row.classList.toggle('is-closed', !open));
+    $('#outline-filter-btn').setAttribute('aria-pressed', String(open));
+    if (open) input.focus();
+  },
+
+  // null without a query; else { show: Set of indexes to list, hit: matching ones, ctx: ancestors only, words }.
+  outlineFilterPlan(hs) {
+    const words = normalizeTerm(this.outlineQuery.trim()).split(/\s+/).filter(Boolean);
+    if (!words.length) return null;
+    const show = new Set(), hit = new Set(), ctx = new Set();
+    hs.forEach((x, i) => {
+      const t = normalizeTerm(x.text);
+      if (!words.every(w => t.includes(w))) return;
+      hit.add(i); show.add(i); ctx.delete(i);
+      for (let j = i - 1, lvl = x.level; j >= 0; j--) if (hs[j].level < lvl) { lvl = hs[j].level; show.add(j); if (!hit.has(j)) ctx.add(j); }
+    });
+    return { show, hit, ctx, words };
+  },
+
+  // Heading text with the matched words wrapped in <span class="mx-outline-match"> (offsets mapped back through per-character folding;
+  // plain text when the per-character fold differs from the folded whole, e.g. decomposed letters).
+  outlineMark(text, words) {
+    let norm = '';
+    const from = [], to = [];
+    let p = 0;
+    for (const c of text) {
+      const n = normalizeTerm(c);
+      if (!n && to.length) to[to.length - 1] = p + c.length;
+      for (let k = 0; k < n.length; k++) { from.push(p); to.push(p + c.length); }
+      norm += n; p += c.length;
+    }
+    if (norm !== normalizeTerm(text)) return [text];
+    const spans = [];
+    for (const w of words) for (let i = norm.indexOf(w); i >= 0; i = norm.indexOf(w, i + 1)) spans.push([from[i], to[i + w.length - 1]]);
+    spans.sort((a, b) => a[0] - b[0]);
+    const out = [];
+    let at = 0;
+    for (const [s, e] of spans) {
+      if (e <= at) continue;
+      const a = Math.max(s, at);
+      if (a > at) out.push(text.slice(at, a));
+      out.push(h('span', { class: 'mx-outline-match' }, text.slice(a, e)));
+      at = e;
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return out;
+  },
+
+  /* ---------- follow cursor (second heading icon): the heading the position is under gets .is-active ---------- */
+
+  outlineFollowInit() {
+    const btn = $('#outline-follow-btn');
+    if (!btn) return;
+    btn.innerHTML = icon('locate');
+    btn.classList.toggle('is-active', !!State.data.outlineFollow);
+    btn.setAttribute('aria-pressed', String(!!State.data.outlineFollow));
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      State.data.outlineFollow = !State.data.outlineFollow; State.save();
+      btn.classList.toggle('is-active', State.data.outlineFollow);
+      btn.setAttribute('aria-pressed', String(State.data.outlineFollow));
+      this.outlineFollowSoon();
+    });
+    btn.addEventListener('mousedown', e => e.stopPropagation());
+    // Reading view: a click remembers the top-level block it landed in (the caret is not moved).
+    document.addEventListener('click', e => {
+      const root = [this.el.preview, Split.preview].find(r => r && r.contains(e.target));
+      if (!root) return;
+      let b = e.target.closest?.('[data-off]');
+      while (b && b.parentElement !== root) b = b.parentElement?.closest('[data-off]');
+      if (!b) return;
+      this.followRead = { doc: root === Split.preview ? Split.doc : this.cur, off: +b.dataset.off };
+      this.outlineFollowSoon();
+    });
+  },
+
+  // One update per animation frame; never touches the editor selection or focus.
+  outlineFollowSoon() {
+    if (!State.data.outlineFollow) { if (this.followMarked) this.outlineFollowApply(); return; }
+    if (this.followRaf) return;
+    this.followRaf = requestAnimationFrame(() => { this.followRaf = 0; this.outlineFollowApply(); });
+  },
+
+  outlineFollowApply() {
+    const rows = $$('#outline > .tree-item');
+    if (this.followMarked) { this.followMarked.classList.remove('is-active'); this.followMarked = null; }
+    const doc = this.activeDoc();
+    if (!State.data.outlineFollow || !doc || typeof doc.text !== 'string' || !rows.length) return;
+    const split = doc === Split.doc, mode = split ? Split.tab?.mode : this.el.leaf.dataset.mode;
+    let off = null;
+    if (mode === 'source') off = (split ? Split.view : Editor.view)?.state.selection.main.head ?? null;
+    else if (mode === 'preview' && this.followRead?.doc === doc) off = this.followRead.off;
+    if (off == null) return;
+    const hs = (this.followHs?.text === doc.text ? this.followHs : this.followHs = { text: doc.text, hs: outlineHeadings(doc.text) }).hs;
+    if (hs.length !== rows.length) return;   // the outline is about to be rebuilt; it asks again
+    let i = -1;
+    for (let k = 0; k < hs.length && hs[k].off <= off; k++) i = k;
+    if (i < 0) return;
+    // Hidden by a fold: use the nearest visible ancestor heading. With a filter only the exact heading counts.
+    const shown = k => !rows[k].classList.contains('mx-outline-hidden');
+    if (!shown(i) && !this.outlineQuery.trim()) for (let k = i - 1, lvl = hs[i].level; k >= 0 && !shown(i); k--) if (hs[k].level < lvl) { lvl = hs[k].level; i = k; }
+    if (!shown(i)) return;
+    const el = rows[i].querySelector('.mx-outline-item');
+    el.classList.add('is-active');
+    this.followMarked = el;
+    el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   },
 });
 
