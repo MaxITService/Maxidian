@@ -3,6 +3,11 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
+## v1.7.4
+
+### Fixed
+- **Plain lines under a checkbox start at the left edge again.** Pressing Backspace on the empty checkbox (or bullet, or number) that Enter adds below a list item left an invisible indent instead of clearing the line, so the text typed there and every new line after it started in the middle of the page. Backspace on an empty list item now returns to the left edge instead of leaving a hidden indent that later Enters copied (one Ctrl+Z brings the item back); nested items keep their indentation.
+
 ## v1.7.3
 
 ### New

@@ -14327,7 +14327,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.3+28d0dae</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.4+2e98689</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -23145,7 +23145,7 @@ const Editor = {
       findExt,
       headingFolding,
       afterBlockExt, appKeys, wrapInput, refLinks, liveField, liveHandlers,
-      keymap.of([...blockEdgeKeys, ...CM.closeBracketsKeymap, { key: 'Backspace', run: CM.deleteMarkupBackward }, { key: 'Enter', run: enterCmd },
+      keymap.of([...blockEdgeKeys, ...CM.closeBracketsKeymap, { key: 'Backspace', run: v => v.state.readOnly || CM.deleteMarkupBackward(v) }, { key: 'Enter', run: enterCmd },
         ...enterRenderedKeys, ...CM.defaultKeymap, ...CM.historyKeymap, ...CM.foldKeymap,
         ...CM.searchKeymap.filter(b => b.key === 'Mod-d' || b.key === 'Mod-Alt-g')]),
       EditorView.updateListener.of(u => this.onUpdate(u)),
@@ -24873,17 +24873,67 @@ const blockDelete = view => {
   view.dispatch({ selection: { anchor: next.from }, userEvent: 'select', scrollIntoView: true });
   return true;
 };
-// Backspace right after the marker of an empty nested task ("\t- [ ] ") removes the whole marker and keeps the
-// indentation, like an empty nested bullet ("\t- "); CodeMirror's markup deletion took only the "]".
-const nestedTaskBackspace = view => {
+// The list item that starts on `line` as the parser sees it, never inside code; with `task` the parser must also see a
+// TaskMarker on the line ("- [a] " can be a reference link, "[q]" plain text). Null otherwise.
+const emptyItemAt = (st, line, task) => {
+  const tree = CM.syntaxTree(st);
+  let item = null, marker = !task;
+  for (let n = tree.resolveInner(line.to, -1); n; n = n.parent) {
+    if (/^(FencedCode|CodeBlock|HTMLBlock|CommentBlock)$/.test(n.name)) return null;
+    if (!item && n.name === 'ListItem') item = n;
+  }
+  if (!item || item.from < line.from) return null;
+  if (task) tree.iterate({ from: line.from, to: line.to, enter: n => { if (n.name === 'TaskMarker') marker = true; } });
+  return marker ? item : null;
+};
+// The empty list item that `head` (a caret at the end of its line) ends: a parser ListItem starting on this line and ending on
+// it (no body text below), never in code, brackets only as a real TaskMarker, only whitespace after them. Returns
+// { from: where Backspace clears to, task } or null. Nested items clear from their ListMark, so the indent and any quote
+// prefix before it stay byte-for-byte; top-level items clear to the end of the line's last QuoteMark (+ one space) or the line start.
+const emptyItem = (st, head) => {
+  const line = st.doc.lineAt(head), tm = head === line.to && /(?:[-*+]|\d{1,9}[.)])[ \t]+(\[.\][ \t]+)?$/.exec(line.text);
+  const item = tm ? emptyItemAt(st, line, !!tm[1]) : null, mark = item?.getChild('ListMark');
+  if (!mark || mark.from < line.from || item.to > line.to || !/^[ \t]+(?:\[.\][ \t]+)?$/.test(st.sliceDoc(mark.to, line.to))) return null;
+  // Text indented past the marker after blank lines reads as this item's body ("  - \n\n    body"), although CommonMark ends
+  // an empty item at the blank line: leave that to CodeMirror too. Only the item's own quote marks count as indent; a line
+  // with fewer of them is a separate block, one with nothing after them (">") is blank.
+  const pre = line.text.slice(0, mark.from - line.from), depth = pre.split('>').length - 1;
+  const col = t => { let c = 0, q = 0, i = 0;
+    for (; i < t.length; i++) { const ch = t[i]; if (ch === '>' && q < depth) { q++; c++; } else if (ch === ' ') c++; else if (ch === '\t') c += 4 - c % 4; else break; }
+    return { c, q, rest: t.slice(i) }; };
+  const own = col(pre).c + 1;
+  for (let n = line.number + 1; n <= st.doc.lines; n++) {
+    const t = col(st.doc.line(n).text);
+    if (t.q < depth) break;
+    if (!t.rest.trim()) continue;
+    if (t.c > own) return null;
+    break;
+  }
+  let top = true;
+  for (let n = item.parent; n; n = n.parent) if (n.name === 'ListItem') top = false;
+  if (!top) return { from: mark.from, task: !!tm[1] };
+  let from = line.from;
+  CM.syntaxTree(st).iterate({ from: line.from, to: mark.from, enter: n => { if (n.name === 'QuoteMark' && n.from >= line.from && n.to <= mark.from) from = n.to; } });
+  if (from > line.from && from < mark.from && /[ \t]/.test(st.sliceDoc(from, from + 1))) from++;
+  return { from, task: false, top };
+};
+// Backspace right after the marker of an empty list item ("- [ ] ", "- ", "1. "). A top-level item clears to the line start (or
+// the quote prefix), like Enter on an empty item: CodeMirror turned it into the previous item's continuation indent ("\t  "), so
+// text typed there looked like a plain line but every Enter after it kept the indent. A nested item loses only its marker and
+// the whitespace after it (CodeMirror left marker-width spaces, or took only the "]" of a task). The syntax tree decides
+// (`emptyItem`); an item with body text below keeps CodeMirror's Backspace. Its own undo step, except a nested task (as before).
+const emptyItemBackspace = view => {
   const st = view.state, s = st.selection.main;
-  if (!s.empty || st.selection.ranges.length > 1 || st.readOnly) return false;
-  const line = st.doc.lineAt(s.head), m = /^([ \t]*(?:>[ \t]?)*[ \t]+)(?:[-*+]|\d{1,9}[.)])[ \t]+\[.\][ \t]*$/.exec(line.text);
-  if (!m || s.head !== line.to) return false;
-  view.dispatch({ changes: { from: line.from + m[1].length, to: line.to }, selection: { anchor: line.from + m[1].length }, userEvent: 'delete.backward', scrollIntoView: true });
+  if (!s.empty || st.selection.ranges.length > 1) return false;
+  if (st.readOnly) return true;
+  const it = emptyItem(st, s.head);
+  if (!it) return false;
+  const to = st.doc.lineAt(s.head).to;
+  view.dispatch({ changes: { from: it.from, to }, selection: { anchor: it.from }, userEvent: 'delete.backward', scrollIntoView: true,
+    annotations: it.task ? [] : CM.isolateHistory.of('full') });
   return true;
 };
-const blockEdgeKeys = [{ key: 'Backspace', run: v => blockBackspace(v) || nestedTaskBackspace(v) }, { key: 'Delete', run: blockDelete }];
+const blockEdgeKeys = [{ key: 'Backspace', run: v => blockBackspace(v) || emptyItemBackspace(v) }, { key: 'Delete', run: blockDelete }];
 // Home on a list item or task stops after its rendered marker ("- ", "1. ", "- [ ] ") like Obsidian; the marker is a widget,
 // so line start put the caret before the bullet or between bullet and checkbox and typed text broke the item.
 const liveHome = extend => view => {
