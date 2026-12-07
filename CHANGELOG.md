@@ -3,10 +3,30 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
-## v1.7.4
+## v1.8.0
+
+### New
+- **Bullet list and numbered list in the selection menu.** Selecting lines in the editor now offers bullet-list and numbered-list icon buttons right after Bold / Italic / Code: toggle a list on or off, convert between bullet, numbered (`1., 2., 3.`) and checkbox items, keep indentation and blockquote prefixes, skip blank lines, and undo in one step. Both commands (`Toggle bullet list`, `Toggle numbered list`) are also in the command palette and can be given hotkeys in Settings > Hotkeys.
+- **Rename this heading…** Right-click a heading in Reading or Editing view, choose it in the Outline, or use the command palette. Maxidian checks vault notes for wiki links, aliases, embeds, nested heading paths, Markdown links, reference definitions and GitHub-style anchors. It preserves encoded path separators and skips links in code and hidden comments. The result reports updated links and names notes it could not update safely.
+- The heading and its same-note links are saved together before backlinks in other notes. If verification fails, Maxidian checks the file again. A confirmed write lets the backlink update continue. If the file is unreadable, one notice explains that the rename may already be on disk. A failed write restores untouched rename changes in the editor and identifies any edits that need review. Undo affects the heading and links in that note. Other updated notes have recovery snapshots.
+- **Click below the last line to start a new line.** In Live Preview, clicking in the empty space below the last line of a note no longer reveals that line's Markdown (bold, links, headings, list items...). The line stays rendered, nothing changes in the file until you type, and the first input starts on a new line.
+
+### Changed
+- **The current tab no longer changes when you click it.** Its title used to shrink to make room for the close button, so a long name suddenly got cut off. Now nothing moves or resizes: the end of the title fades under the close button, and the current tab is marked with an accent line along its bottom edge. Tab titles are also a little larger (13.5 px instead of 12 px).
 
 ### Fixed
 - **Plain lines under a checkbox start at the left edge again.** Pressing Backspace on the empty checkbox (or bullet, or number) that Enter adds below a list item left an invisible indent instead of clearing the line, so the text typed there and every new line after it started in the middle of the page. Backspace on an empty list item now returns to the left edge instead of leaving a hidden indent that later Enters copied (one Ctrl+Z brings the item back); nested items keep their indentation.
+- **GitHub-style heading anchors** such as `#my-heading` and `#my-heading-1` now resolve repeated heading text. Reading view counts headings in blockquotes in the rendered order. Editing view and section embeds can target top-level headings by slug. Anchor generation uses github-slugger 2.0.0's character table, and exact heading-text matches keep priority.
+- **Toolbar list buttons** now behave like the new list commands: Numbered list counts `1., 2., 3.` instead of writing `1.` on every line, and adding a list inside a quote keeps the `>`.
+- **Keys pressed below a final code block, table, frontmatter or callout no longer change its hidden text.** With the caret below such a block at the end of a note, typing, paste, Enter, Tab and the list, checkbox, quote, heading and callout commands start on a new line under it (Shift+Tab does nothing). Other editing keys, such as delete line, move or copy line, indent, comment or cut, used to change the block's hidden last lines (deleting a closing fence, for example); now they change nothing and the block shows its source instead.
+- **Dropping images and IME input below a final rendered block.** Dropping an image onto a note while the caret was below a final table, code block, callout or HTML block saved the file without inserting its link; it now inserts the link where dropped. Typing with an IME (or dictation / emoji picker) below such a block no longer duplicates or drops text.
+- **A code block without its closing fence** runs to the end of the note, so there is no position below it: a click there shows its source with the caret at the end, and what you type is part of the code. No closing fence is added for you.
+- **Table cells next to the typing position.** After clicking below a table at the end of a note, editing one of its cells dropped out of the cell after the first character.
+- **Enter after a numbered checkbox** (`1. [ ] task`) now starts `2. [ ] ` like a bulleted checkbox does, also inside quotes.
+- **Bracketed text in list items is no longer erased.** Toggle bullet or numbered list, Ctrl+L and Enter treated any `[a]` or `[q]` after a list marker as a checkbox and removed or replaced it. Only `[ ]`, `[x]` and `[X]` followed by a space or the end of the line are checkboxes now.
+- **Ctrl+L on a horizontal rule** (`* * *`, `- - -`) turned it into a broken checkbox item. Rules are now left alone.
+- **AnuPpuccin tab styles no longer change tab widths.** With the Safari, mini or depth tab style (or the card layout) chosen in Style Settings, note tabs could grow when clicked, slide around or change height. They now keep the same size and place in every style; the theme still sets their colors and corners. Its "Custom tab height" setting is ignored, so the tab bar keeps its height.
+- **Below a final rendered block:** an image or note dropped on the block itself now goes on a new line below it. A cancelled IME composition leaves the note unchanged. Typed brackets and backticks pair as on a normal line. Source mode inserts text at the caret. A read-only note can no longer be changed from there. Enter on an empty `1.<Tab>[ ] ` item ends the list. Text dragged out of the note and dropped on or just below such a block is copied onto a new line under it instead of being lost or attached to its closing line.
 
 ## v1.7.3
 

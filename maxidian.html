@@ -267,9 +267,11 @@ input[type=text]:focus, select.dropdown:focus { border-color: var(--interactive-
 .workspace-tab-header-inner { display: flex; align-items: center; gap: var(--size-2-2); min-width: 0; width: 100%; }
 .workspace-tab-header-inner-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .workspace-tab-header-inner-close-button { padding: 1px; opacity: 0; position: absolute; right: var(--size-2-2); top: 50%; transform: translateY(-50%); }
-/* The X floats over the tab's right edge: an idle tab shows the whole title, and the title only gets truncated while the X is visible. The tab width never depends on it. */
-.workspace-tab-header:hover .workspace-tab-header-inner-title, .workspace-tab-header.is-active .workspace-tab-header-inner-title, .workspace-tab-header:focus-within .workspace-tab-header-inner-title { max-width: calc(100% - 20px); }
-.workspace-tab-header:not(:hover):not(.is-active):not(:focus-within) .workspace-tab-header-inner-close-button { display: none; }
+/* The X floats over the tab's right edge. Nothing is resized when a tab is hovered or becomes active: the title keeps its width
+   and its end only fades out under the X (a mask, no layout change). */
+:is(#tabbar, .mx-split-tabbar) > :is(.workspace-tab-header:hover, .workspace-tab-header.is-active, .workspace-tab-header:focus-within) .workspace-tab-header-inner-title {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 12px)); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 12px));
+}.workspace-tab-header:not(:hover):not(.is-active):not(:focus-within) .workspace-tab-header-inner-close-button { display: none; }
 .workspace-tab-header-inner-close-button .svg-icon { width: 14px; height: 14px; }
 .workspace-tab-header:hover .workspace-tab-header-inner-close-button, .workspace-tab-header.is-active .workspace-tab-header-inner-close-button, .workspace-tab-header:focus-within .workspace-tab-header-inner-close-button { opacity: .7; }
 .workspace-tab-header-new-tab { display: flex; align-items: center; height: calc(100% - 6px); padding: 0 var(--size-2-2); font-size: 18px; }
@@ -987,9 +989,11 @@ body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color,
 .mx-menu-input input.slider { width: 100%; margin: 0; padding: 0; accent-color: var(--interactive-accent); user-select: none; }
 .mx-menu-input input[type=number] { width: 5em; margin: 0 var(--size-4-1); padding: 0 var(--size-4-1); font-size: var(--font-ui-small); }
 .menu-item-icon .svg-icon { width: var(--icon-s); height: var(--icon-s); color: var(--icon-color); }
-.mx-selmenu { display: flex; gap: 2px; min-width: 0; transition: opacity .12s; }
+.mx-selmenu { display: flex; flex-wrap: wrap; align-items: stretch; gap: 2px; min-width: 0; transition: opacity .12s; }
 .mx-selmenu button { white-space: nowrap; border: 0; background: transparent; color: var(--text-normal); padding: 5px 7px; cursor: pointer; }
 .mx-selmenu button:hover { background: var(--background-modifier-hover); }
+.mx-selmenu button.mx-selmenu-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0; aspect-ratio: 1; min-width: var(--input-height); flex: none; }
+.mx-selmenu button.mx-selmenu-icon .svg-icon { width: var(--icon-s); height: var(--icon-s); }
 .mx-notice-action { margin-inline-start: var(--size-4-3); }
 .notice-container { position: fixed; top: 16px; right: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .notice { background: var(--background-modifier-message, var(--background-secondary-alt)); color: var(--text-normal); padding: 10px 14px; border-radius: var(--radius-m); box-shadow: var(--shadow-s); font-size: var(--font-ui-small); max-width: 420px; cursor: pointer; }
@@ -14155,13 +14159,42 @@ body :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible 
 #root .view-header-nav-buttons::after { content: ''; width: 1px; height: 18px; background: var(--background-modifier-border); margin: 0 var(--size-2-3); }
 /* Nothing to separate or to show changes for while no note is open. */
 body.mx-no-note #root .view-header-nav-buttons::after, body.mx-no-note #st-changes { display: none; }
+/* Note tabs: a theme and its Style Settings may color and round them, but never change their size or place (the Safari, "Safari
+   animated", mini and depth tab styles and the card layout all try to). Everything is pinned to the app.css values, so
+   !important and the ID specificity are on purpose; 97-tabfit.js counts on the 2px gap. */
+/* The theme's "custom tab height" would also grow the sidebar headers and push the sidebar toggles out of the 40px bar. */
+body { --header-height: 40px !important; }
+body #root .workspace-tab-header-container { height: 40px !important; margin: 0 !important; padding: 0 var(--size-4-2) !important; align-items: flex-end !important; border-bottom-width: 1px !important; border-bottom-style: solid !important; }
+/* Card and border layouts frame the pane themselves (the border layout leaves the split pane's line to this border). */
+body.anp-card-layout #root .workspace-tab-header-container, body.anp-border-layout #root .mod-top > .workspace-tab-header-container { border-bottom-color: transparent !important; }
+body :is(#tabbar, .mx-split-tabbar) { flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: 100% !important; margin: 0 !important; padding: 0 !important; gap: 2px !important; align-items: flex-end !important; justify-content: flex-start !important; }
+body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header { flex: none !important; width: auto !important; min-width: 80px !important; max-width: 200px !important; height: calc(100% - 6px) !important; margin: 0 !important; padding: 0 var(--size-4-2) !important; border: 0 !important; font-weight: 400 !important; letter-spacing: normal !important; }
+body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header > .workspace-tab-header-inner { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; gap: var(--size-2-2) !important; font: inherit !important; letter-spacing: inherit !important; background: transparent !important; }
+body :is(#tabbar, .mx-split-tabbar) .workspace-tab-header-inner-title { margin: 0 !important; padding: 0 !important; font: inherit !important; letter-spacing: inherit !important; }
+body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header-new-tab { margin: 0 !important; height: calc(100% - 6px) !important; padding: 0 var(--size-2-2) !important; }
+/* Read a bit larger than the theme's 12px. */
+body :is(#tabbar, .mx-split-tabbar) > :is(.workspace-tab-header, .mx-tab-more) { font-size: 13.5px !important; }
+/* Hover is shown by the whole tab, in every tab style. */
+body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header:not(.is-active):hover { background-color: var(--background-modifier-hover) !important; }
+/* Only colors may fade. */
+body :is(#tabbar, .mx-split-tabbar), body :is(#tabbar, .mx-split-tabbar) * { transition: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  body :is(#tabbar, .mx-split-tabbar) * { transition: color .15s ease, background-color .15s ease, opacity .15s ease !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.anp-color-transition-toggle .workspace-tab-header-container { transition: none !important; }
+}
+/* The current tab is marked by color and an accent line only (box-shadow), never by size. */
+:is(#tabbar, .mx-split-tabbar) > .workspace-tab-header.is-active { box-shadow: inset 0 -2px 0 var(--mx-tab-mark, var(--interactive-accent)) !important; }
+/* Mini tabs have no background, and the colorful frame paints the main bar (and split bar in card layout) in the accent color. */
+body.anp-mini-tab-toggle.anp-colorful-frame .mod-top #tabbar,
+body.anp-mini-tab-toggle.anp-colorful-frame.anp-card-layout .mx-split-tabbar { --mx-tab-mark: var(--background-secondary-alt); }
 /* With a split open, only the focused pane's tab is highlighted. */
-#root.mx-has-split > .workspace-tabs:not(.mod-active) .workspace-tab-header.is-active { background: transparent; box-shadow: none; opacity: .6; }
-#root.mx-has-split > .workspace-tabs.mod-active .workspace-tab-header.is-active { box-shadow: inset 0 -2px 0 var(--interactive-accent); }
+#root.mx-has-split > .workspace-tabs:not(.mod-active) .workspace-tab-header.is-active { background: transparent; box-shadow: none !important; opacity: .6; }
+/* The drop mark of a dragged tab wins over both (the "Safari animated" style removes every tab shadow). */
+#root :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header.mx-drop-before { box-shadow: inset 2px 0 0 var(--mx-tab-mark, var(--interactive-accent)) !important; }
 /* AnuPpuccin hides the dividers between top tabs; without them inactive tabs blur together. */
 body:not(.anp-alternate-tab-toggle):not(.anp-safari-tab-toggle):not(.anp-mini-tab-toggle):not(.anp-depth-tab-toggle) .mod-top .workspace-tab-header-inner::after { display: block; }
-/* The left sidebar toggle sits in our tab bar (Obsidian puts it elsewhere); card layout's negative margin glued the first tab to it. */
-body.anp-card-layout .workspace-tab-header-container > .sidebar-toggle-button.mod-left + .workspace-tab-header-container-inner { padding-left: 10px; }
 
 /* AnuPpuccin's colorful frame draws the sidebar toggles as a hanging card (Obsidian's titlebar notch); in this
    header that is a stray bordered box, so they sit flat on the frame like the + button. */
@@ -14327,7 +14360,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.4+2e98689</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.0+fb48cb6</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -18922,6 +18955,16 @@ var CM=(()=>{var Tr=Object.defineProperty;var jd=Object.getOwnPropertyDescriptor
 `;)r--;this.fragmentEnd=r?r-1:0}let n=this.cursor;n||(n=this.cursor=this.fragment.tree.cursor(z.IncludeAnonymous|z.IgnoreMounts),n.firstChild());let s=e+this.fragment.offset;for(;n.to<=s;)if(!n.parent())return!1;for(;;){if(n.from>=s)return this.fragment.from<=t;if(!n.childAfter(s))return!1}}matches(e){let t=this.cursor.tree;for(;t&&t.type.isAnonymous&&t.children[0]instanceof $;)t=t.children[0];return t&&t.prop(E.contextHash)==e}takeNodes(e){let t=this.cursor,n=this.fragment.offset,s=this.fragmentEnd-(this.fragment.openEnd?1:0),r=e.absoluteLineStart,o=r,l=e.block.children.length,a=e.lineStart-e.block.from>>2,h=o,f=l;e:for(;;){if(t.to-n>Math.min(s,e.to)||t.type.isAnonymous&&t.tree&&(t.to-t.from>a||!j1(t.tree))){if(t.type.isAnonymous&&t.firstChild())continue;break}let c=md(t.from-n,e.ranges);if(t.to-n<=e.ranges[e.rangeI].to)e.addNode(t.tree,c);else{let u=new $(e.parser.nodeSet.types[v.Paragraph],[],[],0,e.block.hashProp);e.reusePlaceholders.set(u,t.tree),e.addNode(u,c)}for((t.type.isAnonymous||t.type.is("Block"))&&(t.type.isAnonymous||pd.indexOf(t.type.id)<0?(o=t.to-n,l=e.block.children.length):(o=h,l=f),h=t.to-n,f=e.block.children.length);;){if(t.nextSibling())continue e;if(!t.parent()||!t.type.isAnonymous)break e}}for(;e.block.children.length>l;)e.block.children.pop(),e.block.positions.pop();return o-r}};function j1(i){for(;i.type.isAnonymous;){let e=i.children[i.children.length-1];if(e instanceof $)i=e;else return!1}return i.type.is("Block")&&pd.indexOf(i.type.id)<0}function md(i,e){let t=i;for(let n=1;n<e.length;n++){let s=e[n-1].to,r=e[n].from;s<i&&(t-=r-s)}return t}var U1=qt({"Blockquote/...":k.quote,HorizontalRule:k.contentSeparator,"ATXHeading1/... SetextHeading1/...":k.heading1,"ATXHeading2/... SetextHeading2/...":k.heading2,"ATXHeading3/...":k.heading3,"ATXHeading4/...":k.heading4,"ATXHeading5/...":k.heading5,"ATXHeading6/...":k.heading6,"Comment CommentBlock":k.comment,Escape:k.escape,Entity:k.character,"Emphasis/...":k.emphasis,"StrongEmphasis/...":k.strong,"Link/... Image/...":k.link,"OrderedList/... BulletList/...":k.list,"BlockQuote/...":k.quote,"InlineCode CodeText":k.monospace,"URL Autolink":k.url,"HeaderMark HardBreak QuoteMark ListMark LinkMark EmphasisMark CodeMark":k.processingInstruction,"CodeInfo LinkLabel":k.labelName,LinkTitle:k.string,Paragraph:k.content}),gd=new En(new vi(fd).extend(U1),Object.keys(rr).map(i=>rr[i]),Object.keys(rr).map(i=>ad[i]),Object.keys(rr),q1,Zu,Object.keys(ta).map(i=>ta[i]),Object.keys(ta),[]);function _1(i,e,t){let n=[];for(let s=i.firstChild,r=e;;s=s.nextSibling){let o=s?s.from:t;if(o>r&&n.push({from:r,to:o}),!s)break;r=s.to}return n}function bd(i){let{codeParser:e,htmlParser:t}=i;return{wrap:kc((s,r)=>{let o=s.type.id;if(e&&(o==v.CodeBlock||o==v.FencedCode)){let l="";if(o==v.FencedCode){let h=s.node.getChild(v.CodeInfo);h&&(l=r.read(h.from,h.to))}let a=e(l);if(a)return{parser:a,overlay:h=>h.type.id==v.CodeText,bracketed:o==v.FencedCode}}else if(t&&(o==v.HTMLBlock||o==v.HTMLTag||o==v.CommentBlock))return{parser:t,overlay:_1(s.node,s.from,s.to)};return null})}}var G1={resolve:"Strikethrough",mark:"StrikethroughMark"},ya={defineNodes:[{name:"Strikethrough",style:{"Strikethrough/...":k.strikethrough}},{name:"StrikethroughMark",style:k.processingInstruction}],parseInline:[{name:"Strikethrough",parse(i,e,t){if(e!=126||i.char(t+1)!=126||i.char(t+2)==126)return-1;let n=i.slice(t-1,t),s=i.slice(t+2,t+3),r=/\s|^$/.test(n),o=/\s|^$/.test(s),l=In.test(n),a=In.test(s);return i.addDelimiter(G1,t,t+2,!o&&(!a||r||l),!r&&(!l||o||a))},after:"Emphasis"}]};function On(i,e,t=0,n,s=0){let r=0,o=!0,l=-1,a=-1,h=!1,f=()=>{n.push(i.elt("TableCell",s+l,s+a,i.parser.parseInline(e.slice(l,a),s+l)))};for(let c=t;c<e.length;c++){let u=e.charCodeAt(c);u==124&&!h?((!o||l>-1)&&r++,o=!1,n&&(l>-1&&f(),n.push(i.elt("TableDelimiter",c+s,c+s+1))),l=a=-1):(h||u!=32&&u!=9)&&(l<0&&(l=c),a=c+1),h=!h&&u==92}return l>-1&&(r++,n&&f()),r}function Uu(i,e){for(let t=e;t<i.length;t++){let n=i.charCodeAt(t);if(n==124)return!0;n==92&&t++}return!1}var yd=/^[>\s]*\|?(\s*:?-+:?\s*\|)+(\s*:?-+:?\s*)?$/,cr=class{constructor(){this.rows=null}nextLine(e,t,n){if(this.rows==null){this.rows=!1;let s;if((t.next==45||t.next==58||t.next==124)&&yd.test(s=t.text.slice(t.pos))){let r=[];On(e,n.content,0,r,n.start)==On(e,s,0)&&(this.rows=[e.elt("TableHeader",n.start,n.start+n.content.length,r),e.elt("TableDelimiter",e.lineStart+t.pos,e.lineStart+t.text.length)])}}else if(this.rows){let s=[];On(e,t.text,t.pos,s,e.lineStart),this.rows.push(e.elt("TableRow",e.lineStart+t.pos,e.lineStart+t.text.length,s))}return!1}finish(e,t){return this.rows?(e.addLeafElement(t,e.elt("Table",t.start,t.start+t.content.length,this.rows)),!0):!1}},ka={defineNodes:[{name:"Table",block:!0},{name:"TableHeader",style:{"TableHeader/...":k.heading}},"TableRow",{name:"TableCell",style:k.content},{name:"TableDelimiter",style:k.processingInstruction}],parseBlock:[{name:"Table",leaf(i,e){return Uu(e.content,0)?new cr:null},endLeaf(i,e,t){if(t.parsers.some(s=>s instanceof cr)||!Uu(e.text,e.basePos))return!1;let n=i.peekLine();return yd.test(n)&&On(i,e.text,e.basePos)==On(i,n,e.basePos)},before:"SetextHeading"}]},ua=class{nextLine(){return!1}finish(e,t){return e.addLeafElement(t,e.elt("Task",t.start,t.start+t.content.length,[e.elt("TaskMarker",t.start,t.start+3),...e.parser.parseInline(t.content.slice(3),t.start+3)])),!0}},xa={defineNodes:[{name:"Task",block:!0,style:k.list},{name:"TaskMarker",style:k.atom}],parseBlock:[{name:"TaskList",leaf(i,e){return/^\[[ xX]\][ \t]/.test(e.content)&&i.parentType().name=="ListItem"?new ua:null},after:"SetextHeading"}]},_u=/(www\.)|(https?:\/\/)|([\w.+-]{1,100}@)|(mailto:|xmpp:)/gy,Gu=/[\w-]+(\.[\w-]+)+(:\d+)?(\/[^\s<]*)?/gy,X1=/[\w-]+\.[\w-]+($|[/:])/,Xu=/[\w.+-]+@[\w-]+(\.[\w.-]+)+/gy,Yu=/\/[a-zA-Z\d@.]+/gy;function Ju(i,e,t,n){let s=0;for(let r=e;r<t;r++)i[r]==n&&s++;return s}function Y1(i,e){Gu.lastIndex=e;let t=Gu.exec(i);if(!t||X1.exec(t[0])[0].indexOf("_")>-1)return-1;let n=e+t[0].length;for(;;){let s=i[n-1],r;if(/[?!.,:*_~]/.test(s)||s==")"&&Ju(i,e,n,")")>Ju(i,e,n,"("))n--;else if(s==";"&&(r=/&(?:#\d+|#x[a-f\d]+|\w+);$/.exec(i.slice(e,n))))n=e+r.index;else break}return n}function Qu(i,e){Xu.lastIndex=e;let t=Xu.exec(i);if(!t)return-1;let n=t[0][t[0].length-1];return n=="_"||n=="-"?-1:e+t[0].length-(n=="."?1:0)}var wa={parseInline:[{name:"Autolink",parse(i,e,t){let n=t-i.offset;if(n&&/\w/.test(i.text[n-1]))return-1;_u.lastIndex=n;let s=_u.exec(i.text),r=-1;if(!s)return-1;if(s[1]||s[2]){if(r=Y1(i.text,n+s[0].length),r>-1&&i.hasOpenLink){let o=/([^\[\]]|\[[^\]]*\])*/.exec(i.text.slice(n,r));r=n+o[0].length}}else s[3]?r=Qu(i.text,n):(r=Qu(i.text,n+s[0].length),r>-1&&s[0]=="xmpp:"&&(Yu.lastIndex=r,s=Yu.exec(i.text),s&&(r=s.index+s[0].length)));return r<0?-1:(i.addElement(i.elt("URL",t,r+i.offset)),r+i.offset)}}]},ur=[ka,xa,ya,wa];function kd(i,e,t){return(n,s,r)=>{if(s!=i||n.char(r+1)==i)return-1;let o=[n.elt(t,r,r+1)];for(let l=r+1;l<n.end;l++){let a=n.char(l);if(a==i)return n.addElement(n.elt(e,r,l+1,o.concat(n.elt(t,l,l+1))));if(a==92&&o.push(n.elt("Escape",l,l+++2)),Ee(a))break}return-1}}var xd={defineNodes:[{name:"Superscript",style:k.special(k.content)},{name:"SuperscriptMark",style:k.processingInstruction}],parseInline:[{name:"Superscript",parse:kd(94,"Superscript","SuperscriptMark")}]},wd={defineNodes:[{name:"Subscript",style:k.special(k.content)},{name:"SubscriptMark",style:k.processingInstruction}],parseInline:[{name:"Subscript",parse:kd(126,"Subscript","SubscriptMark")}]},Sd={defineNodes:[{name:"Emoji",style:k.character}],parseInline:[{name:"Emoji",parse(i,e,t){let n;return e!=58||!(n=/^[a-zA-Z_0-9]+:/.exec(i.slice(t+1,i.end)))?-1:i.addElement(i.elt("Emoji",t,t+1+n[0].length))}}]};var vd=()=>({support:[],language:{parser:void 0}}),Cd=()=>null;var Ld=Oc({commentTokens:{block:{open:"<!--",close:"-->"}}}),Td=new E,Bd=gd.configure({props:[$s.add(i=>!i.is("Block")||i.is("Document")||Ca(i)!=null||J1(i)?void 0:(e,t)=>({from:t.doc.lineAt(e.from).to,to:e.to})),Td.add(Ca),Wl.add({Document:()=>null}),Kt.add({Document:Ld})]});function Ca(i){let e=/^(?:ATX|Setext)Heading(\d)$/.exec(i.name);return e?+e[1]:void 0}function J1(i){return i.name=="OrderedList"||i.name=="BulletList"}function Q1(i,e){let t=i;for(;;){let n=t.nextSibling,s;if(!n||(s=Ca(n.type))!=null&&s<=e)break;t=n}return t.to}var Z1=Sn.of((i,e,t)=>{for(let n=ee(i).resolveInner(t,-1);n&&!(n.from<e);n=n.parent){let s=n.type.prop(Td);if(s==null)continue;let r=Q1(n,s);if(r>t)return{from:t,to:r}}return null});function Aa(i){return new ce(Ld,i,[],"markdown")}var Ma=Aa(Bd),eb=Bd.configure([ur,wd,xd,Sd,{props:[$s.add({Table:(i,e)=>({from:e.doc.lineAt(i.from).to,to:i.to})})]}]),Ii=Aa(eb);function tb(i,e){return t=>{if(t&&i){let n=null;if(t=/\S*/.exec(t)[0],typeof i=="function"?n=i(t):n=jt.matchLanguageName(i,t,!0),n instanceof jt)return n.support?n.support.language.parser:kn.getSkippingParser(n.load());if(n)return n.parser}return e?e.parser:null}}var Rn=class{constructor(e,t,n,s,r,o,l){this.node=e,this.from=t,this.to=n,this.spaceBefore=s,this.spaceAfter=r,this.type=o,this.item=l}blank(e,t=!0){let n=this.spaceBefore+(this.node.name=="Blockquote"?">":"");if(e!=null){for(;n.length<e;)n+=" ";return n}else{for(let s=this.to-this.from-n.length-this.spaceAfter.length;s>0;s--)n+=" ";return n+(t?this.spaceAfter:"")}}marker(e,t){let n=this.node.name=="OrderedList"?String(+Od(this.item,e)[2]+t):"";return this.spaceBefore+n+this.type+this.spaceAfter}};function Dd(i,e){let t=[],n=[];for(let s=i;s;s=s.parent){if(s.name=="FencedCode")return n;(s.name=="ListItem"||s.name=="Blockquote")&&t.push(s)}for(let s=t.length-1;s>=0;s--){let r=t[s],o,l=e.lineAt(r.from),a=r.from-l.from;if(r.name=="Blockquote"&&(o=/^ *>( ?)/.exec(l.text.slice(a))))n.push(new Rn(r,a,a+o[0].length,"",o[1],">",null));else if(r.name=="ListItem"&&r.parent.name=="OrderedList"&&(o=/^( *)\d+([.)])( *)/.exec(l.text.slice(a)))){let h=o[3],f=o[0].length;h.length>=4&&(h=h.slice(0,h.length-4),f-=4),n.push(new Rn(r.parent,a,a+f,o[1],h,o[2],r))}else if(r.name=="ListItem"&&r.parent.name=="BulletList"&&(o=/^( *)([-+*])( {1,4}\[[ xX]\])?( +)/.exec(l.text.slice(a)))){let h=o[4],f=o[0].length;h.length>4&&(h=h.slice(0,h.length-4),f-=4);let c=o[2];o[3]&&(c+=o[3].replace(/[xX]/," ")),n.push(new Rn(r.parent,a,a+f,o[1],h,c,r))}}return n}function Od(i,e){return/^(\s*)(\d+)(?=[.)])/.exec(e.sliceString(i.from,i.from+10))}function Sa(i,e,t,n=0){for(let s=-1,r=i;;){if(r.name=="ListItem"){let l=Od(r,e),a=+l[2];if(s>=0){if(a!=s+1)return;t.push({from:r.from+l[1].length,to:r.from+l[0].length,insert:String(s+2+n)})}s=a}let o=r.nextSibling;if(!o)break;r=o}}function La(i,e){let t=/^[ \t]*/.exec(i)[0].length;if(!t||e.facet(dt)!="	")return i;let n=pe(i,4,t),s="";for(let r=n;r>0;)r>=4?(s+="	",r-=4):(s+=" ",r--);return s+i.slice(t)}var ib=(i={})=>({state:e,dispatch:t})=>{let n=ee(e),{doc:s}=e,r=null,o=e.changeByRange(l=>{if(!l.empty||!Ii.isActiveAt(e,l.from,-1)&&!Ii.isActiveAt(e,l.from,1))return r={range:l};let a=l.from,h=s.lineAt(a),f=Dd(n.resolveInner(a,-1),s);for(;f.length&&f[f.length-1].from>a-h.from;)f.pop();if(!f.length)return r={range:l};let c=f[f.length-1];if(c.to-c.spaceAfter.length>a-h.from)return r={range:l};let u=a>=c.to-c.spaceAfter.length&&!/\S/.test(h.text.slice(c.to));if(c.item&&u){if(c.item.from<h.from&&!/^[\s>]*$/.test(h.text.slice(0,c.to)))return r={range:l};let b=c.node.firstChild,S=c.node.getChild("ListItem","ListItem");if(b.to>=a||S&&S.to<a||h.from>0&&!/[^\s>]/.test(s.lineAt(h.from-1).text)||i.nonTightLists===!1){let x=f.length>1?f[f.length-2]:null,D,w="";x&&x.item?(D=h.from+x.from,w=x.marker(s,1)):D=h.from+(x?x.to:0);let C=[{from:D,to:a,insert:w}];return c.node.name=="OrderedList"&&Sa(c.item,s,C,-2),x&&x.node.name=="OrderedList"&&Sa(x.item,s,C),{range:y.cursor(D+w.length),changes:C}}else{let x=Md(f,e,h);return{range:y.cursor(a+x.length+1),changes:{from:h.from,insert:x+e.lineBreak}}}}if(c.node.name=="Blockquote"&&u&&h.from){let b=s.lineAt(h.from-1),S=/>\s*$/.exec(b.text);if(S&&S.index==c.from){let x=e.changes([{from:b.from+S.index,to:b.to},{from:h.from+c.from,to:h.to}]);return{range:l.map(x),changes:x}}}let d=[];c.node.name=="OrderedList"&&Sa(c.item,s,d);let p=c.item&&c.item.from<h.from,m="";if(!p||/^[\s\d.)\-+*>]*/.exec(h.text)[0].length>=c.to)for(let b=0,S=f.length-1;b<=S;b++)m+=b==S&&!p?f[b].marker(s,1):f[b].blank(b<S?pe(h.text,4,f[b+1].from)-m.length:null);let g=a;for(;g>h.from&&/\s/.test(h.text.charAt(g-h.from-1));)g--;return m=La(m,e),nb(c.node,e.doc)&&(m=Md(f,e,h)+e.lineBreak+m),d.push({from:g,to:a,insert:e.lineBreak+m}),{range:y.cursor(g+m.length+1),changes:d}});return r?!1:(t(e.update(o,{scrollIntoView:!0,userEvent:"input"})),!0)},Ta=ib();function Ad(i){return i.name=="QuoteMark"||i.name=="ListMark"}function nb(i,e){if(i.name!="OrderedList"&&i.name!="BulletList")return!1;let t=i.firstChild,n=i.getChild("ListItem","ListItem");if(!n)return!1;let s=e.lineAt(t.to),r=e.lineAt(n.from),o=/^[\s>]*$/.test(s.text);return s.number+(o?0:1)<r.number}function Md(i,e,t){let n="";for(let s=0,r=i.length-2;s<=r;s++)n+=i[s].blank(s<r?pe(t.text,4,i[s+1].from)-n.length:null,s<r);return La(n,e)}function sb(i,e){let t=i.resolveInner(e,-1),n=e;Ad(t)&&(n=t.from,t=t.parent);for(let s;s=t.childBefore(n);)if(Ad(s))n=s.from;else if(s.name=="OrderedList"||s.name=="BulletList")t=s.lastChild,n=t.to;else break;return t}var Ba=({state:i,dispatch:e})=>{let t=ee(i),n=null,s=i.changeByRange(r=>{let o=r.from,{doc:l}=i;if(r.empty&&Ii.isActiveAt(i,r.from)){let a=l.lineAt(o),h=Dd(sb(t,o),l);if(h.length){let f=h[h.length-1],c=f.to-f.spaceAfter.length+(f.spaceAfter?1:0);if(o-a.from>c&&!/\S/.test(a.text.slice(c,o-a.from)))return{range:y.cursor(a.from+c),changes:{from:a.from+c,to:o}};if(o-a.from==c&&(f.item&&a.from<=f.item.from||/^[\s>]*$/.test(a.text.slice(0,f.to)))){let u=a.from+f.from;if(f.item&&f.node.from<f.item.from&&/\S/.test(a.text.slice(f.from,f.to))){let d=f.blank(pe(a.text,4,f.to)-pe(a.text,4,f.from));return u==a.from&&(d=La(d,i)),{range:y.cursor(u+d.length),changes:{from:u,to:a.from+f.to,insert:d}}}if(u<o)return{range:y.cursor(u),changes:{from:u,to:o}}}}}return n={range:r}});return n?!1:(e(i.update(s,{scrollIntoView:!0,userEvent:"delete"})),!0)},Da=[{key:"Enter",run:Ta},{key:"Backspace",run:Ba}],Ed=vd({matchClosingTags:!1});function Id(i={}){let{codeLanguages:e,defaultCodeLanguage:t,addKeymap:n=!0,base:{parser:s}=Ma,completeHTMLTags:r=!0,pasteURLAsLink:o=!0,htmlTagLanguage:l=Ed}=i;if(!(s instanceof En))throw new RangeError("Base parser provided to `markdown` should be a Markdown parser");let a=i.extensions?[i.extensions]:[],h=[l.support,Z1],f;o&&h.push(ab),t instanceof $t?(h.push(t.support),f=t.language):t&&(f=t);let c=e||f?tb(e,f):void 0;a.push(bd({codeParser:c,htmlParser:l.language.parser})),n&&h.push(Fe.high(dn.of(Da)));let u=Aa(s.configure(a));return r&&h.push(u.data.of({autocomplete:rb})),new $t(u,h)}function rb(i){let{state:e,pos:t}=i,n=/<[:\-\.\w\u00b7-\uffff]*$/.exec(e.sliceDoc(t-25,t));if(!n)return null;let s=ee(e).resolveInner(t,-1);for(;s&&!s.type.isTop;){if(s.name=="CodeBlock"||s.name=="FencedCode"||s.name=="ProcessingInstructionBlock"||s.name=="CommentBlock"||s.name=="Link"||s.name=="Image")return null;s=s.parent}return{from:t-n[0].length,to:t,options:ob(),validFor:/^<[:\-\.\w\u00b7-\uffff]*$/}}var va=null;function ob(){if(va)return va;let i=Cd(new nr(_.create({extensions:Ed}),0,!0));return va=i?i.options:[]}var lb=/code|horizontalrule|html|link|comment|processing|escape|entity|image|mark|url/i,ab=B.domEventHandlers({paste:(i,e)=>{var t;let{main:n}=e.state.selection;if(n.empty)return!1;let s=(t=i.clipboardData)===null||t===void 0?void 0:t.getData("text/plain");if(!s||!/^(https?:\/\/|mailto:|xmpp:|www\.)/.test(s)||(/^www\./.test(s)&&(s="https://"+s),!Ii.isActiveAt(e.state,n.from,1)))return!1;let r=ee(e.state),o=!1;return r.iterate({from:n.from,to:n.to,enter:l=>{(l.from>n.from||lb.test(l.name))&&(o=!0)},leave:l=>{l.to<n.to&&(o=!0)}}),o?!1:(e.dispatch({changes:[{from:n.from,insert:"["},{from:n.to,insert:`](${s})`}],userEvent:"input.paste",scrollIntoView:!0}),!0)}});var Rd=typeof String.prototype.normalize=="function"?i=>i.normalize("NFKD"):i=>i,Tt=class{constructor(e,t,n=0,s=e.length,r,o){this.test=o,this.value={from:0,to:0,precise:!1},this.done=!1,this.matches=[],this.buffer="",this.bufferPos=0,this.iter=e.iterRange(n,s),this.bufferStart=n,this.normalize=r?l=>r(Rd(l)):Rd,this.query=this.normalize(t)}peek(){if(this.bufferPos==this.buffer.length){if(this.bufferStart+=this.buffer.length,this.iter.next(),this.iter.done)return-1;this.bufferPos=0,this.buffer=this.iter.value}return He(this.buffer,this.bufferPos)}next(){for(;this.matches.length;)this.matches.pop();return this.nextOverlapping()}nextOverlapping(){for(;;){let e=this.peek();if(e<0)return this.done=!0,this;let t=zi(e),n=this.bufferStart+this.bufferPos;this.bufferPos+=lt(e);let s=this.normalize(t);if(s.length)for(let r=0,o=n,l=!0;;r++){let a=s.charCodeAt(r),h=this.match(a,o,l,this.bufferPos+this.bufferStart,r==s.length-1);if(h)return this.value=h,this;if(r==s.length-1)break;l&&r<t.length&&t.charCodeAt(r)==a?o++:l=!1}}}match(e,t,n,s,r){let o=null;for(let l=0;l<this.matches.length;){let a=this.matches[l],h=!1;this.query.charCodeAt(a.index)==e&&(a.index==this.query.length-1?o={from:a.from,to:s,precise:r&&a.precise}:(a.index++,h=!0)),h?l++:this.matches.splice(l,1)}return this.query.charCodeAt(0)==e&&(this.query.length==1?o={from:t,to:s,precise:n&&r}:this.matches.push({from:t,index:1,precise:n})),o&&this.test&&!this.test(o.from,o.to,this.buffer,this.bufferStart)&&(o=null),o}};typeof Symbol<"u"&&(Tt.prototype[Symbol.iterator]=function(){return this});var Hd={from:-1,to:-1,match:/.*/.exec(""),precise:!0},Ha="gm"+(/x/.unicode==null?"":"u"),mr=class{constructor(e,t,n,s=0,r=e.length){if(this.text=e,this.to=r,this.curLine="",this.done=!1,this.value=Hd,/\\[sWDnr]|\n|\r|\[\^/.test(t))return new br(e,t,n,s,r);this.re=new RegExp(t,Ha+(n?.ignoreCase?"i":"")),this.test=n?.test,this.iter=e.iter();let o=e.lineAt(s);this.curLineStart=o.from,this.matchPos=yr(e,s),this.getLine(this.curLineStart)}getLine(e){this.iter.next(e),this.iter.lineBreak?this.curLine="":(this.curLine=this.iter.value,this.curLineStart+this.curLine.length>this.to&&(this.curLine=this.curLine.slice(0,this.to-this.curLineStart)),this.iter.next())}nextLine(){this.curLineStart=this.curLineStart+this.curLine.length+1,this.curLineStart>this.to?this.curLine="":this.getLine(0)}next(){for(let e=this.matchPos-this.curLineStart;;){this.re.lastIndex=e;let t=this.matchPos<=this.to&&this.re.exec(this.curLine);if(t){let n=this.curLineStart+t.index,s=n+t[0].length;if(this.matchPos=yr(this.text,s+(n==s?1:0)),n==this.curLineStart+this.curLine.length&&this.nextLine(),(n<s||n>this.value.to)&&(!this.test||this.test(n,s,t)))return this.value={from:n,to:s,precise:!0,match:t},this;e=this.matchPos-this.curLineStart}else if(this.curLineStart+this.curLine.length<this.to)this.nextLine(),e=0;else return this.done=!0,this}}},Oa=new WeakMap,gr=class i{constructor(e,t){this.from=e,this.text=t}get to(){return this.from+this.text.length}static get(e,t,n){let s=Oa.get(e);if(!s||s.from>=n||s.to<=t){let l=new i(t,e.sliceString(t,n));return Oa.set(e,l),l}if(s.from==t&&s.to==n)return s;let{text:r,from:o}=s;return o>t&&(r=e.sliceString(t,o)+r,o=t),s.to<n&&(r+=e.sliceString(s.to,n)),Oa.set(e,new i(o,r)),new i(t,r.slice(t-o,n-o))}},br=class{constructor(e,t,n,s,r){this.text=e,this.to=r,this.done=!1,this.value=Hd,this.matchPos=yr(e,s),this.re=new RegExp(t,Ha+(n?.ignoreCase?"i":"")),this.test=n?.test,this.flat=gr.get(e,s,this.chunkEnd(s+5e3))}chunkEnd(e){return e>=this.to?this.to:this.text.lineAt(e).to}next(){for(;;){let e=this.re.lastIndex=this.matchPos-this.flat.from,t=this.re.exec(this.flat.text);if(t&&!t[0]&&t.index==e&&(this.re.lastIndex=e+1,t=this.re.exec(this.flat.text)),t){let n=this.flat.from+t.index,s=n+t[0].length;if((this.flat.to>=this.to||t.index+t[0].length<=this.flat.text.length-10)&&(!this.test||this.test(n,s,t)))return this.value={from:n,to:s,precise:!0,match:t},this.matchPos=yr(this.text,s+(n==s?1:0)),this}if(this.flat.to==this.to)return this.done=!0,this;this.flat=gr.get(this.text,this.flat.from,this.chunkEnd(this.flat.from+this.flat.text.length*2))}}};typeof Symbol<"u"&&(mr.prototype[Symbol.iterator]=br.prototype[Symbol.iterator]=function(){return this});function hb(i){try{return new RegExp(i,Ha),!0}catch{return!1}}function yr(i,e){if(e>=i.length)return e;let t=i.lineAt(e),n;for(;e<t.to&&(n=t.text.charCodeAt(e-t.from))>=56320&&n<57344;)e++;return e}var fb=i=>{let e=cl(i,"cm-goto-line");if(e){let o=e.dom.querySelector("input[type=text]");return o&&o.select(),!0}let{state:t}=i,n=String(t.doc.lineAt(i.state.selection.main.head).number),{close:s,result:r}=fl(i,{class:"cm-goto-line",label:t.phrase("Go to line"),input:{type:"text",name:"line",value:n},focus:!0,submitLabel:t.phrase("go")});return r.then(o=>{let l=o&&/^([+-])?(\d+)?(:\d+)?(%)?$/.exec(o.elements.line.value);if(!l){i.dispatch({effects:s});return}let a=t.doc.lineAt(t.selection.main.head),[,h,f,c,u]=l,d=c?+c.slice(1):0,p=f?+f:a.number;if(f&&u){let b=p/100;h&&(b=b*(h=="-"?-1:1)+a.number/t.doc.lines),p=Math.round(t.doc.lines*b)}else f&&h&&(p=p*(h=="-"?-1:1)+a.number);let m=t.doc.line(Math.max(1,Math.min(t.doc.lines,p))),g=y.cursor(m.from+Math.max(0,Math.min(d,m.length)));i.dispatch({effects:[s,B.scrollIntoView(g.from,{y:"center"})],selection:g})}),!0},cb={highlightWordAroundCursor:!1,minSelectionLength:1,maxMatches:100,wholeWords:!1},Fd=T.define({combine(i){return De(i,cb,{highlightWordAroundCursor:(e,t)=>e||t,minSelectionLength:Math.min,maxMatches:Math.min})}});function Wd(i){let e=[gb,mb];return i&&e.push(Fd.of(i)),e}var ub=O.mark({class:"cm-selectionMatch"}),db=O.mark({class:"cm-selectionMatch cm-selectionMatch-main"});function Pd(i,e,t,n){return(t==0||i(e.sliceDoc(t-1,t))!=U.Word)&&(n==e.doc.length||i(e.sliceDoc(n,n+1))!=U.Word)}function pb(i,e,t,n){return i(e.sliceDoc(t,t+1))==U.Word&&i(e.sliceDoc(n-1,n))==U.Word}var mb=Z.fromClass(class{constructor(i){this.decorations=this.getDeco(i)}update(i){(i.selectionSet||i.docChanged||i.viewportChanged)&&(this.decorations=this.getDeco(i.view))}getDeco(i){let e=i.state.facet(Fd),{state:t}=i,n=t.selection;if(n.ranges.length>1)return O.none;let s=n.main,r,o=null;if(s.empty){if(!e.highlightWordAroundCursor)return O.none;let a=t.wordAt(s.head);if(!a)return O.none;o=t.charCategorizer(s.head),r=t.sliceDoc(a.from,a.to)}else{let a=s.to-s.from;if(a<e.minSelectionLength||a>200)return O.none;if(e.wholeWords){if(r=t.sliceDoc(s.from,s.to),o=t.charCategorizer(s.head),!(Pd(o,t,s.from,s.to)&&pb(o,t,s.from,s.to)))return O.none}else if(r=t.sliceDoc(s.from,s.to),!r)return O.none}let l=[];for(let a of i.visibleRanges){let h=new Tt(t.doc,r,a.from,a.to);for(;!h.next().done;){let{from:f,to:c}=h.value;if((!o||Pd(o,t,f,c))&&(s.empty&&f<=s.from&&c>=s.to?l.push(db.range(f,c)):(f>=s.to||c<=s.from)&&l.push(ub.range(f,c)),l.length>e.maxMatches))return O.none}}return O.set(l)}},{decorations:i=>i.decorations}),gb=B.baseTheme({".cm-selectionMatch":{backgroundColor:"#99ff7780"},".cm-searchMatch .cm-selectionMatch":{backgroundColor:"transparent"}}),bb=({state:i,dispatch:e})=>{let{selection:t}=i,n=y.create(t.ranges.map(s=>i.wordAt(s.head)||y.cursor(s.head)),t.mainIndex);return n.eq(t)?!1:(e(i.update({selection:n})),!0)};function yb(i,e){let{main:t,ranges:n}=i.selection,s=i.wordAt(t.head),r=s&&s.from==t.from&&s.to==t.to;for(let o=!1,l=new Tt(i.doc,e,n[n.length-1].to);;)if(l.next(),l.done){if(o)return null;l=new Tt(i.doc,e,0,Math.max(0,n[n.length-1].from-1)),o=!0}else{if(o&&n.some(a=>a.from==l.value.from))continue;if(r){let a=i.wordAt(l.value.from);if(!a||a.from!=l.value.from||a.to!=l.value.to)continue}return l.value}}var kb=({state:i,dispatch:e})=>{let{ranges:t}=i.selection;if(t.some(r=>r.from===r.to))return bb({state:i,dispatch:e});let n=i.sliceDoc(t[0].from,t[0].to);if(i.selection.ranges.some(r=>i.sliceDoc(r.from,r.to)!=n))return!1;let s=yb(i,n);return s?(e(i.update({selection:i.selection.addRange(y.range(s.from,s.to),!1),effects:B.scrollIntoView(s.to)})),!0):!1},Zt=T.define({combine(i){return De(i,{top:!1,caseSensitive:!1,literal:!1,regexp:!1,wholeWord:!1,createPanel:e=>new Pa(e),scrollToMatch:e=>B.scrollIntoView(e)})}});function Vd(i){return i?[Zt.of(i),Na]:Na}var kr=class{constructor(e){this.search=e.search,this.caseSensitive=!!e.caseSensitive,this.literal=!!e.literal,this.regexp=!!e.regexp,this.replace=e.replace||"",this.valid=!!this.search&&(!this.regexp||hb(this.search)),this.unquoted=this.unquote(this.search),this.wholeWord=!!e.wholeWord,this.test=e.test}unquote(e){return this.literal?e:e.replace(/\\([nrt\\])/g,(t,n)=>n=="n"?`
 `:n=="r"?"\r":n=="t"?"	":"\\")}eq(e){return this.search==e.search&&this.replace==e.replace&&this.caseSensitive==e.caseSensitive&&this.regexp==e.regexp&&this.wholeWord==e.wholeWord&&this.test==e.test}create(){return this.regexp?new Ia(this):new Ea(this)}getCursor(e,t=0,n){let s=e.doc?e:_.create({doc:e});return n==null&&(n=s.doc.length),this.regexp?Pi(this,s,t,n):Ri(this,s,t,n)}},xr=class{constructor(e){this.spec=e}};function xb(i,e,t){return(n,s,r,o)=>{if(t&&!t(n,s,r,o))return!1;let l=n>=o&&s<=o+r.length?r.slice(n-o,s-o):e.doc.sliceString(n,s);return i(l,e,n,s)}}function Ri(i,e,t,n){let s;return i.wholeWord&&(s=wb(e.doc,e.charCategorizer(e.selection.main.head))),i.test&&(s=xb(i.test,e,s)),new Tt(e.doc,i.unquoted,t,n,i.caseSensitive?void 0:r=>r.toLowerCase(),s)}function wb(i,e){return(t,n,s,r)=>((r>t||r+s.length<n)&&(r=Math.max(0,t-2),s=i.sliceString(r,Math.min(i.length,n+2))),(e(wr(s,t-r))!=U.Word||e(Sr(s,t-r))!=U.Word)&&(e(Sr(s,n-r))!=U.Word||e(wr(s,n-r))!=U.Word))}var Ea=class extends xr{constructor(e){super(e)}nextMatch(e,t,n){let s=Ri(this.spec,e,n,e.doc.length).nextOverlapping();if(s.done){let r=Math.min(e.doc.length,t+this.spec.unquoted.length);s=Ri(this.spec,e,0,r).nextOverlapping()}return s.done||s.value.from==t&&s.value.to==n?null:s.value}prevMatchInRange(e,t,n){for(let s=n;;){let r=Math.max(t,s-1e4-this.spec.unquoted.length),o=Ri(this.spec,e,r,s),l=null;for(;!o.nextOverlapping().done;)l=o.value;if(l)return l;if(r==t)return null;s-=1e4}}prevMatch(e,t,n){let s=this.prevMatchInRange(e,0,t);return s||(s=this.prevMatchInRange(e,Math.max(0,n-this.spec.unquoted.length),e.doc.length)),s&&(s.from!=t||s.to!=n)?s:null}getReplacement(e){return this.spec.unquote(this.spec.replace)}matchAll(e,t){let n=Ri(this.spec,e,0,e.doc.length),s=[];for(;!n.next().done;){if(s.length>=t)return null;s.push(n.value)}return s}highlight(e,t,n,s){let r=Ri(this.spec,e,Math.max(0,t-this.spec.unquoted.length),Math.min(n+this.spec.unquoted.length,e.doc.length));for(;!r.next().done;)s(r.value.from,r.value.to)}};function Sb(i,e,t){return(n,s,r)=>(!t||t(n,s,r))&&i(r[0],e,n,s)}function Pi(i,e,t,n){let s;return i.wholeWord&&(s=vb(e.charCategorizer(e.selection.main.head))),i.test&&(s=Sb(i.test,e,s)),new mr(e.doc,i.search,{ignoreCase:!i.caseSensitive,test:s},t,n)}function wr(i,e){return i.slice(te(i,e,!1),e)}function Sr(i,e){return i.slice(e,te(i,e))}function vb(i){return(e,t,n)=>!n[0].length||(i(wr(n.input,n.index))!=U.Word||i(Sr(n.input,n.index))!=U.Word)&&(i(Sr(n.input,n.index+n[0].length))!=U.Word||i(wr(n.input,n.index+n[0].length))!=U.Word)}var Ia=class extends xr{nextMatch(e,t,n){let s=Pi(this.spec,e,n,e.doc.length).next();return s.done&&(s=Pi(this.spec,e,0,t).next()),s.done?null:s.value}prevMatchInRange(e,t,n){for(let s=1;;s++){let r=Math.max(t,n-s*1e4),o=Pi(this.spec,e,r,n),l=null;for(;!o.next().done;)l=o.value;if(l&&(r==t||l.from>r+10))return l;if(r==t)return null}}prevMatch(e,t,n){return this.prevMatchInRange(e,0,t)||this.prevMatchInRange(e,n,e.doc.length)}getReplacement(e){return this.spec.unquote(this.spec.replace).replace(/\$([$&]|\d+)/g,(t,n)=>{if(n=="&")return e.match[0];if(n=="$")return"$";for(let s=n.length;s>0;s--){let r=+n.slice(0,s);if(r>0&&r<e.match.length)return e.match[r]+n.slice(s)}return t})}matchAll(e,t){let n=Pi(this.spec,e,0,e.doc.length),s=[];for(;!n.next().done;){if(s.length>=t)return null;s.push(n.value)}return s}highlight(e,t,n,s){let r=Pi(this.spec,e,Math.max(0,t-250),Math.min(n+250,e.doc.length));for(;!r.next().done;)s(r.value.from,r.value.to)}},Nn=P.define(),Fa=P.define(),pt=se.define({create(i){return new Pn(Ra(i).create(),null)},update(i,e){for(let t of e.effects)t.is(Nn)?i=new Pn(t.value.create(),i.panel):t.is(Fa)&&(i=new Pn(i.query,t.value?Wa:null));return i},provide:i=>Si.from(i,e=>e.panel)});function zd(i){var e;return((e=i.field(pt,!1))===null||e===void 0?void 0:e.panel)!=null}var Pn=class{constructor(e,t){this.query=e,this.panel=t}},Cb=O.mark({class:"cm-searchMatch"}),Ab=O.mark({class:"cm-searchMatch cm-searchMatch-selected"}),Mb=Z.fromClass(class{constructor(i){this.view=i,this.decorations=this.highlight(i.state.field(pt))}update(i){let e=i.state.field(pt);(e!=i.startState.field(pt)||i.docChanged||i.selectionSet||i.viewportChanged)&&(this.decorations=this.highlight(e))}highlight({query:i,panel:e}){if(!e||!i.spec.valid)return O.none;let{view:t}=this,n=new Ne;for(let s=0,r=t.visibleRanges,o=r.length;s<o;s++){let{from:l,to:a}=r[s];for(;s<o-1&&a>r[s+1].from-500;)a=r[++s].to;i.highlight(t.state,l,a,(h,f)=>{let c=t.state.selection.ranges.some(u=>u.from==h&&u.to==f);n.add(h,f,c?Ab:Cb)})}return n.finish()}},{decorations:i=>i.decorations});function Hn(i){return e=>{let t=e.state.field(pt,!1);return t&&t.query.spec.valid?i(e,t):Ar(e)}}var vr=Hn((i,{query:e})=>{let{to:t}=i.state.selection.main,n=e.nextMatch(i.state,t,t);if(!n)return!1;let s=y.single(n.from,n.to),r=i.state.facet(Zt);return i.dispatch({selection:s,effects:[Va(i,n),r.scrollToMatch(s.main,i)],userEvent:"select.search"}),Kd(i),!0}),Cr=Hn((i,{query:e})=>{let{state:t}=i,{from:n}=t.selection.main,s=e.prevMatch(t,n,n);if(!s)return!1;let r=y.single(s.from,s.to),o=i.state.facet(Zt);return i.dispatch({selection:r,effects:[Va(i,s),o.scrollToMatch(r.main,i)],userEvent:"select.search"}),Kd(i),!0}),Lb=Hn((i,{query:e})=>{let t=e.matchAll(i.state,1e3);return!t||!t.length?!1:(i.dispatch({selection:y.create(t.map(n=>y.range(n.from,n.to))),userEvent:"select.search.matches"}),!0)}),Tb=({state:i,dispatch:e})=>{let t=i.selection;if(t.ranges.length>1||t.main.empty)return!1;let{from:n,to:s}=t.main,r=[],o=0;for(let l=new Tt(i.doc,i.sliceDoc(n,s));!l.next().done;){if(r.length>1e3)return!1;l.value.from==n&&(o=r.length),r.push(y.range(l.value.from,l.value.to))}return e(i.update({selection:y.create(r,o),userEvent:"select.search.matches"})),!0},Nd=Hn((i,{query:e})=>{let{state:t}=i,{from:n,to:s}=t.selection.main;if(t.readOnly)return!1;let r=e.nextMatch(t,n,n);if(!r)return!1;let o=r,l=[],a,h,f=[];o.precise?o.from==n&&o.to==s&&(h=t.toText(e.getReplacement(o)),l.push({from:o.from,to:o.to,insert:h}),o=e.nextMatch(t,o.from,o.to),f.push(B.announce.of(t.phrase("replaced match on line $",t.doc.lineAt(n).number)+"."))):o=e.nextMatch(t,o.from,o.to);let c=i.state.changes(l);return o&&(a=y.single(o.from,o.to).map(c),f.push(Va(i,o)),f.push(t.facet(Zt).scrollToMatch(a.main,i))),i.dispatch({changes:c,selection:a,effects:f,userEvent:"input.replace"}),!0}),Bb=Hn((i,{query:e})=>{if(i.state.readOnly)return!1;let t=[];for(let s of e.matchAll(i.state,1e9)){let{from:r,to:o,precise:l}=s;l&&t.push({from:r,to:o,insert:e.getReplacement(s)})}if(!t.length)return!1;let n=i.state.phrase("replaced $ matches",t.length)+".";return i.dispatch({changes:t,effects:B.announce.of(n),userEvent:"input.replace.all"}),!0});function Wa(i){return i.state.facet(Zt).createPanel(i)}function Ra(i,e){var t,n,s,r,o;let l=i.selection.main,a=l.empty||l.to>l.from+100?"":i.sliceDoc(l.from,l.to);if(e&&!a)return e;let h=i.facet(Zt);return new kr({search:((t=e?.literal)!==null&&t!==void 0?t:h.literal)?a:a.replace(/\n/g,"\\n"),caseSensitive:(n=e?.caseSensitive)!==null&&n!==void 0?n:h.caseSensitive,literal:(s=e?.literal)!==null&&s!==void 0?s:h.literal,regexp:(r=e?.regexp)!==null&&r!==void 0?r:h.regexp,wholeWord:(o=e?.wholeWord)!==null&&o!==void 0?o:h.wholeWord})}function qd(i){let e=pn(i,Wa);return e&&e.dom.querySelector("[main-field]")}function Kd(i){let e=qd(i);e&&e==i.root.activeElement&&e.select()}var Ar=i=>{let e=i.state.field(pt,!1);if(e&&e.panel){let t=qd(i);if(t&&t!=i.root.activeElement){let n=Ra(i.state,e.query.spec);n.valid&&i.dispatch({effects:Nn.of(n)}),t.focus(),t.select()}}else i.dispatch({effects:[Fa.of(!0),e?Nn.of(Ra(i.state,e.query.spec)):P.appendConfig.of(Na)]});return!0},Mr=i=>{let e=i.state.field(pt,!1);if(!e||!e.panel)return!1;let t=pn(i,Wa);return t&&t.dom.contains(i.root.activeElement)&&i.focus(),i.dispatch({effects:Fa.of(!1)}),!0},$d=[{key:"Mod-f",run:Ar,scope:"editor search-panel"},{key:"F3",run:vr,shift:Cr,scope:"editor search-panel",preventDefault:!0},{key:"Mod-g",run:vr,shift:Cr,scope:"editor search-panel",preventDefault:!0},{key:"Escape",run:Mr,scope:"editor search-panel"},{key:"Mod-Shift-l",run:Tb},{key:"Mod-Alt-g",run:fb},{key:"Mod-d",run:kb,preventDefault:!0}],Pa=class{constructor(e){this.view=e;let t=this.query=e.state.field(pt).query.spec;this.commit=this.commit.bind(this),this.searchField=ie("input",{value:t.search,placeholder:Ie(e,"Find"),"aria-label":Ie(e,"Find"),class:"cm-textfield",name:"search",form:"","main-field":"true",onchange:this.commit,onkeyup:this.commit}),this.replaceField=ie("input",{value:t.replace,placeholder:Ie(e,"Replace"),"aria-label":Ie(e,"Replace"),class:"cm-textfield",name:"replace",form:"",onchange:this.commit,onkeyup:this.commit}),this.caseField=ie("input",{type:"checkbox",name:"case",form:"",checked:t.caseSensitive,onchange:this.commit}),this.reField=ie("input",{type:"checkbox",name:"re",form:"",checked:t.regexp,onchange:this.commit}),this.wordField=ie("input",{type:"checkbox",name:"word",form:"",checked:t.wholeWord,onchange:this.commit});function n(s,r,o){return ie("button",{class:"cm-button",name:s,onclick:r,type:"button"},o)}this.dom=ie("div",{onkeydown:s=>this.keydown(s),class:"cm-search"},[this.searchField,n("next",()=>vr(e),[Ie(e,"next")]),n("prev",()=>Cr(e),[Ie(e,"previous")]),n("select",()=>Lb(e),[Ie(e,"all")]),ie("label",null,[this.caseField,Ie(e,"match case")]),ie("label",null,[this.reField,Ie(e,"regexp")]),ie("label",null,[this.wordField,Ie(e,"by word")]),...e.state.readOnly?[]:[ie("br"),this.replaceField,n("replace",()=>Nd(e),[Ie(e,"replace")]),n("replaceAll",()=>Bb(e),[Ie(e,"replace all")])],ie("button",{name:"close",onclick:()=>Mr(e),"aria-label":Ie(e,"close"),type:"button"},["\xD7"])])}commit(){let e=new kr({search:this.searchField.value,caseSensitive:this.caseField.checked,regexp:this.reField.checked,wholeWord:this.wordField.checked,replace:this.replaceField.value});e.eq(this.query)||(this.query=e,this.view.dispatch({effects:Nn.of(e)}))}keydown(e){ll(this.view,e,"search-panel")?e.preventDefault():e.keyCode==13&&e.target==this.searchField?(e.preventDefault(),(e.shiftKey?Cr:vr)(this.view)):e.keyCode==13&&e.target==this.replaceField&&(e.preventDefault(),Nd(this.view))}update(e){for(let t of e.transactions)for(let n of t.effects)n.is(Nn)&&!n.value.eq(this.query)&&this.setQuery(n.value)}setQuery(e){this.query=e,this.searchField.value=e.search,this.replaceField.value=e.replace,this.caseField.checked=e.caseSensitive,this.reField.checked=e.regexp,this.wordField.checked=e.wholeWord}mount(){this.searchField.select()}get pos(){return 80}get top(){return this.view.state.facet(Zt).top}};function Ie(i,e){return i.state.phrase(e)}var dr=30,pr=/[\s\.,:;?!]/;function Va(i,{from:e,to:t}){let n=i.state.doc.lineAt(e),s=i.state.doc.lineAt(t).to,r=Math.max(n.from,e-dr),o=Math.min(s,t+dr),l=i.state.sliceDoc(r,o);if(r!=n.from){for(let a=0;a<dr;a++)if(!pr.test(l[a+1])&&pr.test(l[a])){l=l.slice(a);break}}if(o!=s){for(let a=l.length-1;a>l.length-dr;a--)if(!pr.test(l[a-1])&&pr.test(l[a])){l=l.slice(0,a);break}}return B.announce.of(`${i.state.phrase("current match")}. ${l} ${i.state.phrase("on line")} ${n.number}.`)}var Db=B.baseTheme({".cm-panel.cm-search":{padding:"2px 6px 4px",position:"relative","& [name=close]":{position:"absolute",top:"0",right:"4px",backgroundColor:"inherit",border:"none",font:"inherit",padding:0,margin:0},"& input, & button, & label":{margin:".2em .6em .2em 0"},"& input[type=checkbox]":{marginRight:".2em"},"& label":{fontSize:"80%",whiteSpace:"pre"}},"&light .cm-searchMatch":{backgroundColor:"#ffff0054"},"&dark .cm-searchMatch":{backgroundColor:"#00ffff8a"},"&light .cm-searchMatch-selected":{backgroundColor:"#ff6a0054"},"&dark .cm-searchMatch-selected":{backgroundColor:"#ff00ff8a"}}),Na=[pt,Fe.low(Mb),Db];return Yd(Ob);})();
 </script>
+<script>/*! github-slugger 2.0.0 regex.js (generated by tools/vendor/bundle.mjs; do not edit), ISC License:
+
+Copyright (c) 2015, Dan Flettre <fletd01@yahoo.com>
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
+const GFM_SLUG_RE = /[\0-\x1F!-,\.\/:-@\[-\^`\{-\xA9\xAB-\xB4\xB6-\xB9\xBB-\xBF\xD7\xF7\u02C2-\u02C5\u02D2-\u02DF\u02E5-\u02EB\u02ED\u02EF-\u02FF\u0375\u0378\u0379\u037E\u0380-\u0385\u0387\u038B\u038D\u03A2\u03F6\u0482\u0530\u0557\u0558\u055A-\u055F\u0589-\u0590\u05BE\u05C0\u05C3\u05C6\u05C8-\u05CF\u05EB-\u05EE\u05F3-\u060F\u061B-\u061F\u066A-\u066D\u06D4\u06DD\u06DE\u06E9\u06FD\u06FE\u0700-\u070F\u074B\u074C\u07B2-\u07BF\u07F6-\u07F9\u07FB\u07FC\u07FE\u07FF\u082E-\u083F\u085C-\u085F\u086B-\u089F\u08B5\u08C8-\u08D2\u08E2\u0964\u0965\u0970\u0984\u098D\u098E\u0991\u0992\u09A9\u09B1\u09B3-\u09B5\u09BA\u09BB\u09C5\u09C6\u09C9\u09CA\u09CF-\u09D6\u09D8-\u09DB\u09DE\u09E4\u09E5\u09F2-\u09FB\u09FD\u09FF\u0A00\u0A04\u0A0B-\u0A0E\u0A11\u0A12\u0A29\u0A31\u0A34\u0A37\u0A3A\u0A3B\u0A3D\u0A43-\u0A46\u0A49\u0A4A\u0A4E-\u0A50\u0A52-\u0A58\u0A5D\u0A5F-\u0A65\u0A76-\u0A80\u0A84\u0A8E\u0A92\u0AA9\u0AB1\u0AB4\u0ABA\u0ABB\u0AC6\u0ACA\u0ACE\u0ACF\u0AD1-\u0ADF\u0AE4\u0AE5\u0AF0-\u0AF8\u0B00\u0B04\u0B0D\u0B0E\u0B11\u0B12\u0B29\u0B31\u0B34\u0B3A\u0B3B\u0B45\u0B46\u0B49\u0B4A\u0B4E-\u0B54\u0B58-\u0B5B\u0B5E\u0B64\u0B65\u0B70\u0B72-\u0B81\u0B84\u0B8B-\u0B8D\u0B91\u0B96-\u0B98\u0B9B\u0B9D\u0BA0-\u0BA2\u0BA5-\u0BA7\u0BAB-\u0BAD\u0BBA-\u0BBD\u0BC3-\u0BC5\u0BC9\u0BCE\u0BCF\u0BD1-\u0BD6\u0BD8-\u0BE5\u0BF0-\u0BFF\u0C0D\u0C11\u0C29\u0C3A-\u0C3C\u0C45\u0C49\u0C4E-\u0C54\u0C57\u0C5B-\u0C5F\u0C64\u0C65\u0C70-\u0C7F\u0C84\u0C8D\u0C91\u0CA9\u0CB4\u0CBA\u0CBB\u0CC5\u0CC9\u0CCE-\u0CD4\u0CD7-\u0CDD\u0CDF\u0CE4\u0CE5\u0CF0\u0CF3-\u0CFF\u0D0D\u0D11\u0D45\u0D49\u0D4F-\u0D53\u0D58-\u0D5E\u0D64\u0D65\u0D70-\u0D79\u0D80\u0D84\u0D97-\u0D99\u0DB2\u0DBC\u0DBE\u0DBF\u0DC7-\u0DC9\u0DCB-\u0DCE\u0DD5\u0DD7\u0DE0-\u0DE5\u0DF0\u0DF1\u0DF4-\u0E00\u0E3B-\u0E3F\u0E4F\u0E5A-\u0E80\u0E83\u0E85\u0E8B\u0EA4\u0EA6\u0EBE\u0EBF\u0EC5\u0EC7\u0ECE\u0ECF\u0EDA\u0EDB\u0EE0-\u0EFF\u0F01-\u0F17\u0F1A-\u0F1F\u0F2A-\u0F34\u0F36\u0F38\u0F3A-\u0F3D\u0F48\u0F6D-\u0F70\u0F85\u0F98\u0FBD-\u0FC5\u0FC7-\u0FFF\u104A-\u104F\u109E\u109F\u10C6\u10C8-\u10CC\u10CE\u10CF\u10FB\u1249\u124E\u124F\u1257\u1259\u125E\u125F\u1289\u128E\u128F\u12B1\u12B6\u12B7\u12BF\u12C1\u12C6\u12C7\u12D7\u1311\u1316\u1317\u135B\u135C\u1360-\u137F\u1390-\u139F\u13F6\u13F7\u13FE-\u1400\u166D\u166E\u1680\u169B-\u169F\u16EB-\u16ED\u16F9-\u16FF\u170D\u1715-\u171F\u1735-\u173F\u1754-\u175F\u176D\u1771\u1774-\u177F\u17D4-\u17D6\u17D8-\u17DB\u17DE\u17DF\u17EA-\u180A\u180E\u180F\u181A-\u181F\u1879-\u187F\u18AB-\u18AF\u18F6-\u18FF\u191F\u192C-\u192F\u193C-\u1945\u196E\u196F\u1975-\u197F\u19AC-\u19AF\u19CA-\u19CF\u19DA-\u19FF\u1A1C-\u1A1F\u1A5F\u1A7D\u1A7E\u1A8A-\u1A8F\u1A9A-\u1AA6\u1AA8-\u1AAF\u1AC1-\u1AFF\u1B4C-\u1B4F\u1B5A-\u1B6A\u1B74-\u1B7F\u1BF4-\u1BFF\u1C38-\u1C3F\u1C4A-\u1C4C\u1C7E\u1C7F\u1C89-\u1C8F\u1CBB\u1CBC\u1CC0-\u1CCF\u1CD3\u1CFB-\u1CFF\u1DFA\u1F16\u1F17\u1F1E\u1F1F\u1F46\u1F47\u1F4E\u1F4F\u1F58\u1F5A\u1F5C\u1F5E\u1F7E\u1F7F\u1FB5\u1FBD\u1FBF-\u1FC1\u1FC5\u1FCD-\u1FCF\u1FD4\u1FD5\u1FDC-\u1FDF\u1FED-\u1FF1\u1FF5\u1FFD-\u203E\u2041-\u2053\u2055-\u2070\u2072-\u207E\u2080-\u208F\u209D-\u20CF\u20F1-\u2101\u2103-\u2106\u2108\u2109\u2114\u2116-\u2118\u211E-\u2123\u2125\u2127\u2129\u212E\u213A\u213B\u2140-\u2144\u214A-\u214D\u214F-\u215F\u2189-\u24B5\u24EA-\u2BFF\u2C2F\u2C5F\u2CE5-\u2CEA\u2CF4-\u2CFF\u2D26\u2D28-\u2D2C\u2D2E\u2D2F\u2D68-\u2D6E\u2D70-\u2D7E\u2D97-\u2D9F\u2DA7\u2DAF\u2DB7\u2DBF\u2DC7\u2DCF\u2DD7\u2DDF\u2E00-\u2E2E\u2E30-\u3004\u3008-\u3020\u3030\u3036\u3037\u303D-\u3040\u3097\u3098\u309B\u309C\u30A0\u30FB\u3100-\u3104\u3130\u318F-\u319F\u31C0-\u31EF\u3200-\u33FF\u4DC0-\u4DFF\u9FFD-\u9FFF\uA48D-\uA4CF\uA4FE\uA4FF\uA60D-\uA60F\uA62C-\uA63F\uA673\uA67E\uA6F2-\uA716\uA720\uA721\uA789\uA78A\uA7C0\uA7C1\uA7CB-\uA7F4\uA828-\uA82B\uA82D-\uA83F\uA874-\uA87F\uA8C6-\uA8CF\uA8DA-\uA8DF\uA8F8-\uA8FA\uA8FC\uA92E\uA92F\uA954-\uA95F\uA97D-\uA97F\uA9C1-\uA9CE\uA9DA-\uA9DF\uA9FF\uAA37-\uAA3F\uAA4E\uAA4F\uAA5A-\uAA5F\uAA77-\uAA79\uAAC3-\uAADA\uAADE\uAADF\uAAF0\uAAF1\uAAF7-\uAB00\uAB07\uAB08\uAB0F\uAB10\uAB17-\uAB1F\uAB27\uAB2F\uAB5B\uAB6A-\uAB6F\uABEB\uABEE\uABEF\uABFA-\uABFF\uD7A4-\uD7AF\uD7C7-\uD7CA\uD7FC-\uD7FF\uE000-\uF8FF\uFA6E\uFA6F\uFADA-\uFAFF\uFB07-\uFB12\uFB18-\uFB1C\uFB29\uFB37\uFB3D\uFB3F\uFB42\uFB45\uFBB2-\uFBD2\uFD3E-\uFD4F\uFD90\uFD91\uFDC8-\uFDEF\uFDFC-\uFDFF\uFE10-\uFE1F\uFE30-\uFE32\uFE35-\uFE4C\uFE50-\uFE6F\uFE75\uFEFD-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF3E\uFF40\uFF5B-\uFF65\uFFBF-\uFFC1\uFFC8\uFFC9\uFFD0\uFFD1\uFFD8\uFFD9\uFFDD-\uFFFF]|\uD800[\uDC0C\uDC27\uDC3B\uDC3E\uDC4E\uDC4F\uDC5E-\uDC7F\uDCFB-\uDD3F\uDD75-\uDDFC\uDDFE-\uDE7F\uDE9D-\uDE9F\uDED1-\uDEDF\uDEE1-\uDEFF\uDF20-\uDF2C\uDF4B-\uDF4F\uDF7B-\uDF7F\uDF9E\uDF9F\uDFC4-\uDFC7\uDFD0\uDFD6-\uDFFF]|\uD801[\uDC9E\uDC9F\uDCAA-\uDCAF\uDCD4-\uDCD7\uDCFC-\uDCFF\uDD28-\uDD2F\uDD64-\uDDFF\uDF37-\uDF3F\uDF56-\uDF5F\uDF68-\uDFFF]|\uD802[\uDC06\uDC07\uDC09\uDC36\uDC39-\uDC3B\uDC3D\uDC3E\uDC56-\uDC5F\uDC77-\uDC7F\uDC9F-\uDCDF\uDCF3\uDCF6-\uDCFF\uDD16-\uDD1F\uDD3A-\uDD7F\uDDB8-\uDDBD\uDDC0-\uDDFF\uDE04\uDE07-\uDE0B\uDE14\uDE18\uDE36\uDE37\uDE3B-\uDE3E\uDE40-\uDE5F\uDE7D-\uDE7F\uDE9D-\uDEBF\uDEC8\uDEE7-\uDEFF\uDF36-\uDF3F\uDF56-\uDF5F\uDF73-\uDF7F\uDF92-\uDFFF]|\uD803[\uDC49-\uDC7F\uDCB3-\uDCBF\uDCF3-\uDCFF\uDD28-\uDD2F\uDD3A-\uDE7F\uDEAA\uDEAD-\uDEAF\uDEB2-\uDEFF\uDF1D-\uDF26\uDF28-\uDF2F\uDF51-\uDFAF\uDFC5-\uDFDF\uDFF7-\uDFFF]|\uD804[\uDC47-\uDC65\uDC70-\uDC7E\uDCBB-\uDCCF\uDCE9-\uDCEF\uDCFA-\uDCFF\uDD35\uDD40-\uDD43\uDD48-\uDD4F\uDD74\uDD75\uDD77-\uDD7F\uDDC5-\uDDC8\uDDCD\uDDDB\uDDDD-\uDDFF\uDE12\uDE38-\uDE3D\uDE3F-\uDE7F\uDE87\uDE89\uDE8E\uDE9E\uDEA9-\uDEAF\uDEEB-\uDEEF\uDEFA-\uDEFF\uDF04\uDF0D\uDF0E\uDF11\uDF12\uDF29\uDF31\uDF34\uDF3A\uDF45\uDF46\uDF49\uDF4A\uDF4E\uDF4F\uDF51-\uDF56\uDF58-\uDF5C\uDF64\uDF65\uDF6D-\uDF6F\uDF75-\uDFFF]|\uD805[\uDC4B-\uDC4F\uDC5A-\uDC5D\uDC62-\uDC7F\uDCC6\uDCC8-\uDCCF\uDCDA-\uDD7F\uDDB6\uDDB7\uDDC1-\uDDD7\uDDDE-\uDDFF\uDE41-\uDE43\uDE45-\uDE4F\uDE5A-\uDE7F\uDEB9-\uDEBF\uDECA-\uDEFF\uDF1B\uDF1C\uDF2C-\uDF2F\uDF3A-\uDFFF]|\uD806[\uDC3B-\uDC9F\uDCEA-\uDCFE\uDD07\uDD08\uDD0A\uDD0B\uDD14\uDD17\uDD36\uDD39\uDD3A\uDD44-\uDD4F\uDD5A-\uDD9F\uDDA8\uDDA9\uDDD8\uDDD9\uDDE2\uDDE5-\uDDFF\uDE3F-\uDE46\uDE48-\uDE4F\uDE9A-\uDE9C\uDE9E-\uDEBF\uDEF9-\uDFFF]|\uD807[\uDC09\uDC37\uDC41-\uDC4F\uDC5A-\uDC71\uDC90\uDC91\uDCA8\uDCB7-\uDCFF\uDD07\uDD0A\uDD37-\uDD39\uDD3B\uDD3E\uDD48-\uDD4F\uDD5A-\uDD5F\uDD66\uDD69\uDD8F\uDD92\uDD99-\uDD9F\uDDAA-\uDEDF\uDEF7-\uDFAF\uDFB1-\uDFFF]|\uD808[\uDF9A-\uDFFF]|\uD809[\uDC6F-\uDC7F\uDD44-\uDFFF]|[\uD80A\uD80B\uD80E-\uD810\uD812-\uD819\uD824-\uD82B\uD82D\uD82E\uD830-\uD833\uD837\uD839\uD83D\uD83F\uD87B-\uD87D\uD87F\uD885-\uDB3F\uDB41-\uDBFF][\uDC00-\uDFFF]|\uD80D[\uDC2F-\uDFFF]|\uD811[\uDE47-\uDFFF]|\uD81A[\uDE39-\uDE3F\uDE5F\uDE6A-\uDECF\uDEEE\uDEEF\uDEF5-\uDEFF\uDF37-\uDF3F\uDF44-\uDF4F\uDF5A-\uDF62\uDF78-\uDF7C\uDF90-\uDFFF]|\uD81B[\uDC00-\uDE3F\uDE80-\uDEFF\uDF4B-\uDF4E\uDF88-\uDF8E\uDFA0-\uDFDF\uDFE2\uDFE5-\uDFEF\uDFF2-\uDFFF]|\uD821[\uDFF8-\uDFFF]|\uD823[\uDCD6-\uDCFF\uDD09-\uDFFF]|\uD82C[\uDD1F-\uDD4F\uDD53-\uDD63\uDD68-\uDD6F\uDEFC-\uDFFF]|\uD82F[\uDC6B-\uDC6F\uDC7D-\uDC7F\uDC89-\uDC8F\uDC9A-\uDC9C\uDC9F-\uDFFF]|\uD834[\uDC00-\uDD64\uDD6A-\uDD6C\uDD73-\uDD7A\uDD83\uDD84\uDD8C-\uDDA9\uDDAE-\uDE41\uDE45-\uDFFF]|\uD835[\uDC55\uDC9D\uDCA0\uDCA1\uDCA3\uDCA4\uDCA7\uDCA8\uDCAD\uDCBA\uDCBC\uDCC4\uDD06\uDD0B\uDD0C\uDD15\uDD1D\uDD3A\uDD3F\uDD45\uDD47-\uDD49\uDD51\uDEA6\uDEA7\uDEC1\uDEDB\uDEFB\uDF15\uDF35\uDF4F\uDF6F\uDF89\uDFA9\uDFC3\uDFCC\uDFCD]|\uD836[\uDC00-\uDDFF\uDE37-\uDE3A\uDE6D-\uDE74\uDE76-\uDE83\uDE85-\uDE9A\uDEA0\uDEB0-\uDFFF]|\uD838[\uDC07\uDC19\uDC1A\uDC22\uDC25\uDC2B-\uDCFF\uDD2D-\uDD2F\uDD3E\uDD3F\uDD4A-\uDD4D\uDD4F-\uDEBF\uDEFA-\uDFFF]|\uD83A[\uDCC5-\uDCCF\uDCD7-\uDCFF\uDD4C-\uDD4F\uDD5A-\uDFFF]|\uD83B[\uDC00-\uDDFF\uDE04\uDE20\uDE23\uDE25\uDE26\uDE28\uDE33\uDE38\uDE3A\uDE3C-\uDE41\uDE43-\uDE46\uDE48\uDE4A\uDE4C\uDE50\uDE53\uDE55\uDE56\uDE58\uDE5A\uDE5C\uDE5E\uDE60\uDE63\uDE65\uDE66\uDE6B\uDE73\uDE78\uDE7D\uDE7F\uDE8A\uDE9C-\uDEA0\uDEA4\uDEAA\uDEBC-\uDFFF]|\uD83C[\uDC00-\uDD2F\uDD4A-\uDD4F\uDD6A-\uDD6F\uDD8A-\uDFFF]|\uD83E[\uDC00-\uDFEF\uDFFA-\uDFFF]|\uD869[\uDEDE-\uDEFF]|\uD86D[\uDF35-\uDF3F]|\uD86E[\uDC1E\uDC1F]|\uD873[\uDEA2-\uDEAF]|\uD87A[\uDFE1-\uDFFF]|\uD87E[\uDE1E-\uDFFF]|\uD884[\uDF4B-\uDFFF]|\uDB40[\uDC00-\uDCFF\uDDF0-\uDFFF]/g;
+</script>
 <script>/* ===== src/js/00-util.js ===== */
 'use strict';
 /* ---------- small helpers shared by every module ---------- */
@@ -20553,38 +20596,89 @@ function renderedHeadingText(el) {
 }
 // A heading as Obsidian links to it: characters a link cannot hold (# | ^ : %% [[ ]]) become spaces, so
 // "## Step 1: Setup" is [[Note#Step 1 Setup]].
-const headingLinkText = s => s.replace(/[#|^:]|%%|\[\[|\]\]/g, ' ').replace(/\s+/g, ' ').trim();
+const headingLinkText = s => s.replace(/[#|^:[\]]|%%/g, ' ').replace(/\s+/g, ' ').trim();   // Obsidian: these become spaces in heading links
 const headingKey = s => headingLinkText(s).toLowerCase();
-function findRenderedHeading(root, sub, partial = false) {
+// The rendered heading for fragment `sub`. With the note's source `text` the target is chosen among the source headings
+// (headingTarget, the same match as Editing view and embeds) and found through its block's data-off; the rendered headings
+// are the fallback (a nested heading, e.g. in a quote, that a GitHub anchor names, embedded headings, `partial`).
+function findRenderedHeading(root, sub, partial = false, text = null) {
+  if (text != null) {
+    const heads = outlineHeadings(text), hit = headingTarget(text, sub, heads, []), el = hit && renderedHeadingAt(root, heads[hit.at].off);
+    if (el) return el;
+  }
   const want = sub.trim().toLowerCase(), headings = $$('[data-heading]', root);
-  const names = headings.map(h => { const n = [renderedHeadingText(h), headingInline(h.dataset.heading).text.toLowerCase(), h.dataset.heading.trim().toLowerCase()]; return [...n, ...n.map(headingKey)]; });
+  const names = headings.map(h => { const n = [renderedHeadingText(h), h.dataset.heading.trim().toLowerCase()]; return [...n, ...n.map(headingKey)]; });
   const same = (i, w) => names[i].includes(w) || names[i].includes(headingKey(w));
-  // A path (A#B) wins over a heading that only matches once "#" counts as a space ("A: B" is [[Note#A B]]).
-  const path = headingPathIndex(headings.map(h => Number(h.tagName.slice(1)) || 7), same, want);
-  if (path >= 0) return headings[path];
-  const at = names.findIndex((_, i) => same(i, want));
-  if (at >= 0) return headings[at];
+  // GitHub anchors count the note's own rendered headings (nested ones too, like the source's), not embedded notes' ones.
+  const own = headings.map((h, i) => h.closest('.markdown-embed') ? -1 : i).filter(i => i >= 0);
+  const levels = headings.map(h => Number(h.tagName.slice(1)) || 7);
+  const ownHit = headingMatch(own.map(i => levels[i]), (i, w) => same(own[i], w), want, () => gfmSlugs(own.map(i => headings[i].dataset.heading)));
+  if (ownHit) return headings[own[ownHit.at]];
+  const hit = own.length !== headings.length && headingMatch(levels, same, want);
+  if (hit) return headings[hit.at];
   return partial ? headings[names.findIndex(n => n.some(s => s.includes(want)))] || null : null;
 }
+// The heading element of the top-level Reading block that starts at source offset `off` (not inside an embed), or null.
+function renderedHeadingAt(root, off) {
+  const blk = $$('[data-off]', root).find(b => +b.dataset.off === off && !b.parentElement.closest('[data-off]') && !b.closest('.markdown-embed'));
+  return blk?.querySelector(':scope > [data-heading]') || null;
+}
+// GitHub-style heading anchors ([x](Note.md#my-heading)), exactly github-slugger 2.0.0: lowercase, the characters of its
+// generated regex dropped (roughly all but letters, marks, decimal digits, connectors, space and hyphen), each space a "-";
+// a repeated slug gets -1, -2 … in document order.
+function gfmSlugs(texts) {
+  const seen = new Map();
+  return texts.map(t => {
+    const base = t.toLowerCase().replace(GFM_SLUG_RE, '').replace(/ /g, '-');   // github-slugger's slug() (src/vendor/github-slugger.js)
+    let slug = base;
+    while (seen.has(slug)) { const n = seen.get(base) + 1; seen.set(base, n); slug = base + '-' + n; }
+    seen.set(slug, 0);
+    return slug;
+  });
+}
 // [[Note#A#B]] (Obsidian's heading path): the first heading matching B that has headings matching A (and any earlier
-// parts, in order) among the headings it sits under. Levels in between may be skipped. -1 if none.
-function headingPathIndex(levels, same, want) {
+// parts, in order) among the headings it sits under. Levels in between may be skipped. The heading index of every
+// path part (the last one is the target), or null.
+function headingPath(levels, same, want) {
   const path = want.includes('#') ? want.split('#').map(p => p.trim()).filter(Boolean) : [];
-  if (path.length < 2) return -1;
+  if (path.length < 2) return null;
   for (let i = 0; i < levels.length; i++) {
     if (!same(i, path[path.length - 1])) continue;
+    const at = [i];
     let level = levels[i], k = path.length - 2;
-    for (let j = i - 1; j >= 0 && k >= 0; j--) if (levels[j] < level) { if (same(j, path[k])) k--; level = levels[j]; }
-    if (k < 0) return i;
+    for (let j = i - 1; j >= 0 && k >= 0; j--) if (levels[j] < level) { if (same(j, path[k])) { k--; at.unshift(j); } level = levels[j]; }
+    if (k < 0) return at;
   }
-  return -1;
+  return null;
+}
+function headingPathIndex(levels, same, want) { return headingPath(levels, same, want)?.at(-1) ?? -1; }
+// The heading a link fragment names, by priority: a path (A#B) wins over a heading that only matches once "#" counts
+// as a space ("A: B" is [[Note#A B]]); then the heading text (Obsidian); then a GitHub slug (`slugs()`, built lazily).
+// { at, path (heading index per path part) | null, slug }, or null.
+function headingMatch(levels, same, want, slugs) {
+  const path = headingPath(levels, same, want);
+  if (path) return { at: path[path.length - 1], path, slug: false };
+  const at = levels.findIndex((_, i) => same(i, want));
+  if (at >= 0) return { at, path: null, slug: false };
+  // Markdown destinations are already decoded. Wiki links can also spell a path separator as %23.
+  if (want.includes('%23')) {
+    const encoded = headingPath(levels, same, want.replace(/%23/g, '#'));
+    if (encoded) return { at: encoded.at(-1), path: encoded, encoded: true, slug: false };
+  }
+  const anchor = want.replace(/[#\s]+$/, '');
+  const s = slugs && anchor && !anchor.includes('#') ? slugs().indexOf(anchor) : -1;
+  return s >= 0 ? { at: s, path: null, slug: true } : null;
+}
+// The match (headingMatch) of fragment `sub` among the source headings `heads` (outlineHeadings of text).
+function headingTarget(text, sub, heads = outlineHeadings(text), slugs) {
+  const want = sub.trim().toLowerCase();
+  const same = (i, w) => headingKey(heads[i].text) === headingKey(w) ||
+    headingKey(HeadLinks.range(text, heads[i]).raw) === headingKey(w);
+  return headingMatch(heads.map(h => h.level), same, want, () => slugs || HeadLinks.slugs(text, heads).top);
 }
 function findHeading(text, sub) {
-  const want = sub.trim().toLowerCase(), heads = outlineHeadings(text);
-  const same = (i, w) => [heads[i].text, text.slice(heads[i].off).split('\n', 1)[0].replace(/^ {0,3}#{1,6}[ \t]+/, '').replace(/[ \t]+#+[ \t]*$/, '')]
-    .some(h => h.trim().toLowerCase() === w || headingKey(h) === headingKey(w));
-  const path = headingPathIndex(heads.map(h => h.level), same, want);   // a path wins, as in findRenderedHeading
-  return heads[path >= 0 ? path : heads.findIndex((_, i) => same(i, want))];
+  const heads = outlineHeadings(text), hit = headingTarget(text, sub, heads);
+  return hit ? heads[hit.at] : undefined;
 }
 
 // An inline #tag after a space or "(", also as the first thing inside **bold**, *italic*, ==mark== or ~~strike~~
@@ -22479,8 +22573,10 @@ function selectedLines(view) {
 }
 
 function editLines(view, fn) {
+  if (startAfterBlock(view, fn(''))) return;
   const { s, e, lines } = selectedLines(view);
   const out = lines.map(fn).join('\n');
+  if (out === view.state.sliceDoc(s, e)) return;   // nothing to change: no edit, no undo step
   const caret = view.state.selection.main.head, delta = out.length - (e - s);
   if (lines.length === 1) edReplace(view, s, e, out, Math.max(s, Math.min(s + out.length, caret + delta)));
   else edReplace(view, s, e, out, s, s + out.length);
@@ -22489,7 +22585,8 @@ function editLines(view, fn) {
 function wordAround(view) {
   const doc = view.state.doc, r = view.state.selection.main, word = /[\p{L}\p{N}_]/u;
   let s = r.from, e = r.to;
-  if (s === e) {
+  // A caret parked after a final block is on its hidden last line: take no word from there, insert below the block.
+  if (s === e && !parkedAfterBlock(view.state)) {
     while (s > 0 && word.test(doc.sliceString(s - 1, s))) s--;
     while (e < doc.length && word.test(doc.sliceString(e, e + 1))) e++;
   }
@@ -22577,35 +22674,15 @@ function insertWikilink(view) {
   edReplace(view, r.from, r.to, '[[' + t + ']]', r.from + 2, r.from + 2 + t.length);
 }
 
-const LIST_RE = /^(\s*)((?:>\s*)*)([-*+]|\d+[.)])(\s+)(\[(.)\]\s)?/;
+// Only "[ ]" / "[x]" is a checkbox: "[a]", "[q]" or "[ab]" is the user's text (a link, a label) and is never removed.
+const LIST_RE = /^(\s*)((?:>\s*)*)([-*+]|\d+[.)])(\s+)(\[([ xX])\](?:\s|$))?/;
 
-// Ctrl+L: plain line -> "- [ ] ", list item -> task, task -> toggled.
-function toggleCheckbox(view) {
-  editLines(view, line => {
-    const m = line.match(LIST_RE);
-    if (m && m[5]) {
-      const at = m[1].length + m[2].length + m[3].length + m[4].length + 1;
-      return line.slice(0, at) + (m[6] === ' ' ? 'x' : ' ') + line.slice(at + 1);
-    }
-    if (m) { const at = m[0].length; return line.slice(0, at) + '[ ] ' + line.slice(at); }
-    const pre = line.match(/^\s*(?:>\s*)*/)[0];   // inside a quote the checkbox goes after its ">", like Obsidian
-    return pre + (pre.endsWith('>') ? ' ' : '') + '- [ ] ' + line.slice(pre.length);
-  });
-}
-
-function toggleLinePrefix(view, prefix) {
-  const { lines } = selectedLines(view);
-  // What counts as "already has it": any bullet, any number ("2. b"), any ">" (an empty quote line is just ">").
-  const has = prefix === '> ' ? /^>[ \t]?/ : prefix === '1. ' ? /^\d+[.)][ \t]/ : /^[-*+][ \t]/;
-  // List markers skip blank lines like Obsidian (a quote keeps its blank lines inside, so they get ">").
-  const skip = prefix !== '> ' && lines.some(l => l.trim()) ? l => !l.trim() : () => false;
-  const all = lines.every(l => skip(l) || has.test(l.trimStart()));
+// Quoting keeps the lines' own list markers and headings, and quotes blank lines too so it stays one quote.
+function toggleQuote(view) {
+  const has = /^>[ \t]?/, all = selectedLines(view).lines.every(l => has.test(l.trimStart()));
   editLines(view, l => {
-    if (skip(l)) return l;
     const ind = l.match(/^\s*/)[0], rest = l.slice(ind.length);
-    if (all) return ind + rest.replace(has, '');
-    if (prefix === '> ') return ind + prefix + rest;   // quoting keeps the lines' own list markers and headings
-    return ind + prefix + rest.replace(/^(#{1,6}\s|[-*+]\s(\[.\]\s)?|\d+[.)]\s|>\s?)/, '');
+    return ind + (all && l ? rest.replace(has, '') : '> ' + rest);   // l is '' only when adding (or after a final block)
   });
 }
 
@@ -22623,7 +22700,8 @@ const CALLOUT_TYPES = [['note', 'Note', 'pencil'], ['tip', 'Tip', 'flame'], ['wa
 // Quote every selected line without stripping list markers, indentation or nested quotes.
 function insertCallout(view, type) {
   if (view.state.readOnly || !CALLOUT_TYPES.some(([id]) => id === type)) return;
-  const doc = view.state.doc, r = view.state.selection.main, { s, e, lines } = selectedLines(view);
+  const doc = view.state.doc, r = view.state.selection.main, parked = parkedGap(view.state) > 0;
+  const { s, e, lines } = parked ? { s: doc.length, e: doc.length, lines: [''] } : selectedLines(view);
   const existing = lines[0].match(/^([ \t]*>[ \t]*\[!)([a-z][a-z0-9-]*)(\][+-]?(?:[ \t].*)?)$/i);
   if (existing) {
     if (existing[2] === type) return;
@@ -22631,7 +22709,7 @@ function insertCallout(view, type) {
       userEvent: 'input.callout', annotations: CM.isolateHistory.of('full'), scrollIntoView: true });
     return;
   }
-  const before = s > 0 && doc.lineAt(s - 1).text.trim() ? '\n' : '';
+  const before = parked ? '\n\n' : s > 0 && doc.lineAt(s - 1).text.trim() ? '\n' : '';
   const after = e < doc.length && doc.lineAt(e + 1).text.trim() ? '\n' : '';
   const header = `> [!${type}]\n`, body = lines.map(line => '> ' + line).join('\n');
   const start = s + before.length + header.length + 2, end = s + before.length + header.length + body.length;
@@ -22749,6 +22827,10 @@ function formatTableAtCursor(view) {
 
 // Tab: next table cell, indent list items / multi-line selections, otherwise insert the indent unit.
 function tabCmd(view, shift) {
+  if (parkedGap(view.state)) {   // parked after a block: indent a new line below it, never its hidden last line
+    if (!shift) startAfterBlock(view, view.state.facet(CM.indentUnit));
+    return true;
+  }
   if (tableCmd(view, shift ? 'prev' : 'next')) return true;
   const st = view.state, r = st.selection.main, doc = st.doc;
   if (quotedListIndent(view, shift)) return true;
@@ -22792,7 +22874,7 @@ function enterCmd(view) {
   const st = view.state, r = st.selection.main;
   if (r.empty && st.selection.ranges.length === 1) {
     const line = st.doc.lineAt(r.head), qp = QUOTE_PRE.exec(line.text)?.[0] || '';   // in a quote: "> - " ends the list, "> " stays
-    const m = /^(\s*)(?:[-*+]|\d+[.)]) (?:\[.\] ?)?\s*$/.exec(line.text.slice(qp.length));
+    const m = /^(\s*)(?:[-*+]|\d+[.)])[ \t](?:\[[ xX]\][ \t]?)?\s*$/.exec(line.text.slice(qp.length));
     if (m && r.head === line.to && listItemAt(st, r.head)) {
       if (m[1]) return qp ? quotedListIndent(view, true) : CM.indentLess(view);
       view.dispatch({ changes: { from: line.from + qp.length, to: line.to }, userEvent: 'delete', scrollIntoView: true });
@@ -22816,7 +22898,16 @@ function enterCmd(view) {
       return true;
     }
   }
-  return CM.insertNewlineContinueMarkup(view);
+  // CodeMirror continues "- [ ] a" with a checkbox but "1. [ ] a" with the number only: add it in the same transaction.
+  const lm = LIST_RE.exec(st.doc.lineAt(r.head).text);
+  if (!lm?.[5] || !/^\d/.test(lm[3])) return CM.insertNewlineContinueMarkup(view);
+  return CM.insertNewlineContinueMarkup({ state: st, dispatch: tr => {
+    const pos = tr.newSelection.main.head, head = tr.newDoc.sliceString(tr.newDoc.lineAt(pos).from, pos);
+    const sp = /\d[.)]([ \t]*)$/.exec(head);   // "1.\t[ ] a" comes back as "2." without the tab: add the source's separator
+    if (!sp) return view.dispatch(tr);
+    const add = (sp[1] ? '' : lm[4]) + '[ ] ';
+    view.dispatch({ changes: tr.changes.compose(tr.state.changes({ from: pos, insert: add })), selection: { anchor: pos + add.length }, userEvent: 'input', scrollIntoView: true });
+  } });
 }
 
 /* ---------- [[ link and #tag autocomplete ---------- */
@@ -23023,7 +23114,7 @@ const appKeys = Prec.highest(EditorView.domEventHandlers({
     if (images.length && !view.state.readOnly && !md && !(Date.now() < Paste.plainUntil && text?.trim())) { e.preventDefault(); App.addImages(images, view, view.state.selection.main.from, view.state.selection.main.to, false); return true; }
     if (!text || view.state.readOnly) return false;
     const st = view.state, r = st.selection.main, sel = st.sliceDoc(r.from, r.to), url = text.trim();
-    const plainOnly = Date.now() < Paste.plainUntil, literal = plainOnly || literalPasteAt(st, r.from, r.to);
+    const plainOnly = Date.now() < Paste.plainUntil, literal = plainOnly || !parkedAfterBlock(st) && literalPasteAt(st, r.from, r.to);
     Paste.plainUntil = 0;
     if (!literal && st.selection.ranges.length === 1 && sel && !sel.includes('\n') && URL_RE.test(url) && !URL_RE.test(sel.trim())) {
       e.preventDefault();
@@ -23035,24 +23126,45 @@ const appKeys = Prec.highest(EditorView.domEventHandlers({
       e.preventDefault();
       view.dispatch({ ...st.replaceSelection(converted), userEvent: 'input.paste', scrollIntoView: true });
       // "Plain text" / "Escape Markdown" insert the clipboard text: CRLF from Windows would leave stray '\r' characters.
-      if (st.selection.ranges.length === 1) SelMenu.pasted(view, r.from, r.from + converted.length, text.replace(/\r\n?/g, '\n'));
+      const end = view.state.selection.main.head;   // after a parked caret the text starts below added newlines
+      if (st.selection.ranges.length === 1) SelMenu.pasted(view, end - converted.length, end, text.replace(/\r\n?/g, '\n'));
       return true;
     }
-    if (!plainOnly && !text.includes('\r') && !/\s/.test(text.trim()) && cd.getData('text/plain')) return false;
+    if (!plainOnly && !parkedAfterBlock(st) && !text.includes('\r') && !/\s/.test(text.trim()) && cd.getData('text/plain')) return false;
     e.preventDefault();   // the doc uses '\n' only (lone '\r' in a file stays a character), so normalise pasted CRLF
     view.dispatch({ ...st.replaceSelection(text.replace(/\r\n?/g, '\n')), userEvent: 'input.paste', scrollIntoView: true });
-    if (!plainOnly && st.selection.ranges.length === 1) SelMenu.pasted(view, r.from, r.from + text.replace(/\r\n?/g, '\n').length, text.replace(/\r\n?/g, '\n'));
+    const plain = text.replace(/\r\n?/g, '\n'), end = view.state.selection.main.head;
+    if (!plainOnly && st.selection.ranges.length === 1) SelMenu.pasted(view, end - plain.length, end, plain);
     return true;
   },
   drop(e, view) {
     if (e.dataTransfer?.types.includes(NOTE_DRAG)) return dropNoteLink(e, view);
-    const images = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
-    if (!images.length || view.state.readOnly) return false;
-    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
-    if (pos == null) return false;
-    e.preventDefault(); App.addImages(images, view, pos, pos, true); return true;
+    return dropImages(e, view);
   },
 }));
+function dropImages(e, view) {
+  const images = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!images.length || view.state.readOnly) return false;
+  const spot = dropSpot(view, e);
+  if (!spot) return false;
+  e.preventDefault(); App.addImages(images, view, spot.pos, spot.pos, true, spot.before); return true;
+}
+// Where a drop at the pointer inserts. A rendered block (fence, table, callout, HTML) has no caret position inside, and
+// its edges are hidden syntax lines: a drop on it (or below the final one) goes on a new line below the block.
+function dropSpot(view, e) {
+  const st = view.state, live = st.facet(liveFacet), pos = view.posAtCoords({ x: e.clientX, y: e.clientY }, false);
+  let el = live && e.target?.closest?.('.mx-live-block');
+  const over = !!el;
+  if (!el && live && pos === st.doc.length) el = [...view.contentDOM.querySelectorAll('.mx-live-block')].pop();   // below the final block
+  if (el && view.contentDOM.contains(el)) {
+    const blk = view.lineBlockAt(view.posAtDOM(el)), last = blk.to === st.doc.length;
+    if (over || last) {
+      const gap = last ? finalBlockNewlines(st) : /^[ \t]*(?:`{3,}|~{3,}|---[ \t]*$)/m.test(st.doc.lineAt(blk.from).text) ? 1 : 2;
+      return { pos: blk.to, before: '\n'.repeat(gap || 1), top: blk.bottom };
+    }
+  }
+  return pos == null ? null : { pos, before: '' };
+}
 
 // Typing * _ = ~ with text selected wraps the selection (like Obsidian).
 const wrapInput = EditorView.inputHandler.of((view, from, to, text) => {
@@ -23079,15 +23191,26 @@ const NOTE_DRAG = 'application/x-maxidian-note';
 function dropNoteLink(e, view) {
   e.preventDefault(); hideDropCaret();
   const path = e.dataTransfer.getData(NOTE_DRAG), file = App.vault?.files.get(path);
-  const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }, false);
-  if (!file || pos == null || view.state.readOnly) return true;
+  const spot = dropSpot(view, e);
+  if (!file || !spot || view.state.readOnly) return true;
+  const pos = spot.pos;
   const from = App.pathForView(view) || '', title = noteTitle(file.path);
   let link = App.vault.linkMarkup(file, from);
   // Named link: a wiki link whose target is a path (duplicate names, absolute/relative format) shows the note's name.
   if (!App.vault.linkCfg?.markdown && App.vault.linkText(file, from) !== title) link = link.slice(0, -2) + '|' + title.replace(/[|\]]/g, '') + ']]';
+  link = spot.before + link;
   view.dispatch({ changes: { from: pos, insert: link }, selection: { anchor: pos + link.length }, userEvent: 'input.drop', scrollIntoView: true });
   view.focus();
   return true;
+}
+// Text dragged out of an editor onto a rendered block (CodeMirror never sees it): copied on a new line below the block.
+function dropText(e, view) {
+  e.preventDefault(); hideDropCaret();
+  const text = e.dataTransfer.getData('text/plain').replace(/\r\n?/g, '\n'), spot = dropSpot(view, e);
+  if (!text || !spot || view.state.readOnly) return;
+  const ins = spot.before + text;
+  view.dispatch({ changes: { from: spot.pos, insert: ins }, selection: { anchor: spot.pos + ins.length }, userEvent: 'input.drop', scrollIntoView: true });
+  view.focus();
 }
 let dropCaret = null;
 const hideDropCaret = () => { dropCaret?.remove(); dropCaret = null; };
@@ -23099,16 +23222,32 @@ function copyOnlyDrag(view) {
     e.dataTransfer.effectAllowed = 'copy';
     try { e.dataTransfer.setData(EDITOR_DRAG, '1'); } catch {}
   });
+  // A rendered block ignores events (CodeMirror never sees them), so a drop on it is accepted and handled here.
+  const onBlock = e => !!e.target.closest?.('.mx-live-block') && view.contentDOM.contains(e.target);
   view.dom.addEventListener('dragover', e => {
-    if (view.state.readOnly || !e.dataTransfer?.types.some(t => t === EDITOR_DRAG || t === NOTE_DRAG)) return;
+    const types = e.dataTransfer?.types || [];
+    if (view.state.readOnly || !types.some(t => t === EDITOR_DRAG || t === NOTE_DRAG || (t === 'Files' && onBlock(e)))) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
     // The browser draws no drop caret for a drop it was told to accept, so show one (a plain element: no CodeMirror measure cycle).
-    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY }, false), c = view.coordsAtPos(pos);
+    const spot = dropSpot(view, e), c = spot && (spot.top != null
+      ? { left: view.contentDOM.getBoundingClientRect().left + 4, top: view.documentTop + spot.top, bottom: view.documentTop + spot.top + view.defaultLineHeight }
+      : view.coordsAtPos(spot.pos));
     if (!c) return hideDropCaret();
     if (!dropCaret) { dropCaret = document.createElement('div'); dropCaret.className = 'mx-drop-caret'; document.body.append(dropCaret); }
     Object.assign(dropCaret.style, { left: c.left - 1 + 'px', top: c.top + 'px', height: c.bottom - c.top + 'px' });
   });
   view.dom.addEventListener('dragleave', e => { if (!view.dom.contains(e.relatedTarget)) hideDropCaret(); });
+  view.dom.addEventListener('drop', e => {
+    if (e.defaultPrevented || !onBlock(e)) return;
+    const types = e.dataTransfer?.types || [];
+    if (types.includes(NOTE_DRAG)) dropNoteLink(e, view);
+    else if (!dropImages(e, view)) e.preventDefault();
+  });
+  // Editor text dropped on or below a rendered block: before CodeMirror (capture), which would put it on the hidden syntax line.
+  view.dom.addEventListener('drop', e => {
+    if (!e.dataTransfer?.types.includes(EDITOR_DRAG) || dropSpot(view, e)?.top == null) return;
+    e.stopPropagation(); dropText(e, view);
+  }, true);
   return view;
 }
 
@@ -23207,13 +23346,146 @@ const Editor = {
     let a = 0, b = 0;
     while (a < max && old.charCodeAt(a) === text.charCodeAt(a)) a++;
     while (b < max - a && old.charCodeAt(old.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
-    const spec = { changes: { from: a, to: old.length - b, insert: text.slice(a, text.length - b) }, userEvent: 'input.command' };
-    if (!history) spec.annotations = Transaction.addToHistory.of(false);
+    const spec = { changes: { from: a, to: old.length - b, insert: text.slice(a, text.length - b) }, userEvent: 'input.command', annotations: [notAtCaret.of(true)] };
+    if (!history) spec.annotations.push(Transaction.addToHistory.of(false));
     if (Split.doc === doc && Split.view) Split.view.dispatch(spec);
     else if (doc === this.doc) this.view.dispatch(spec);
     else doc.state = doc.state.update(spec).state;
   },
 };
+
+/* ===== src/js/61-lists.js ===== */
+// Checkbox (Ctrl+L) and bullet / numbered list toggles. The helpers they use (editLines, LIST_RE, QUOTE_PRE) are in
+// 60-editor.js, startAfterBlock in 65-live.js.
+
+// Ctrl+L: plain line -> "- [ ] ", list item -> task, task -> toggled.
+function toggleCheckbox(view) {
+  editLines(view, line => {
+    const pre = line.match(/^\s*(?:>\s*)*/)[0];
+    if (HR_LINE.test(line.slice(pre.length))) return line;   // "* * *" is a rule, not an item
+    const m = line.match(LIST_RE);
+    if (m && m[5]) {
+      const at = m[1].length + m[2].length + m[3].length + m[4].length + 1;
+      return line.slice(0, at) + (m[6] === ' ' ? 'x' : ' ') + line.slice(at + 1);
+    }
+    if (m) { const at = m[0].length; return line.slice(0, at) + '[ ] ' + line.slice(at); }
+    // inside a quote the checkbox goes after its ">", like Obsidian
+    return pre + (pre.endsWith('>') ? ' ' : '') + '- [ ] ' + line.slice(pre.length);
+  });
+}
+
+const BULLET_MK = /^[-*+][ \t]+/, NUMBER_MK = /^\d+[.)][ \t]+/, HR_LINE = /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const TASK_MK = /^(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\](?:[ \t]|$)/, ANY_LIST_MK = /^(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\](?:[ \t]+|$))?/;
+
+// Obsidian-like list toggle: removes markers if every active line already has this type, else adds/converts
+// (numbered lists count 1..n in order; checkboxes become plain list items; blockquote prefixes and indentation stay).
+function toggleList(view, ordered) {
+  if (!view || view.state.readOnly || startAfterBlock(view, ordered ? '1. ' : '- ')) return;
+  const st = view.state, doc = st.doc, r = st.selection.main;
+  const first = doc.lineAt(r.from).number, endPos = r.to > r.from && doc.sliceString(r.to - 1, r.to) === '\n' ? r.to - 1 : r.to;
+  const last = doc.lineAt(endPos).number, items = [];
+  for (let n = first; n <= last; n++) {
+    const line = doc.line(n), q = QUOTE_PRE.exec(line.text)?.[0] || '', afterQ = line.text.slice(q.length);
+    const ind = /^[ \t]*/.exec(afterQ)[0], rest = afterQ.slice(ind.length);
+    items.push({ q, ind, rest, blank: !rest.trim(), at: line.from + q.length + ind.length });
+  }
+  const skipBlank = items.length > 1 || items.some(x => !x.blank), active = items.filter(x => !(skipBlank && x.blank) && !HR_LINE.test(x.rest));   // "* * *" is a rule, not an item
+  if (!active.length) return;
+  const ownRe = ordered ? NUMBER_MK : BULLET_MK, remove = active.every(x => !TASK_MK.test(x.rest) && ownRe.test(x.rest)), changes = [];
+  let num = 0;
+  for (const x of active) {
+    if (remove) { const m = ownRe.exec(x.rest); if (m) changes.push({ from: x.at, to: x.at + m[0].length }); }
+    else {
+      const cur = ANY_LIST_MK.exec(x.rest)?.[0] || '', pad = x.q && !/[ \t]$/.test(x.q) && !x.ind ? ' ' : '';
+      const ins = pad + (ordered ? ++num + '. ' : '- ');
+      if (ins !== cur) changes.push({ from: x.at, to: x.at + cur.length, insert: ins });
+    }
+  }
+  if (!changes.length) return;
+  const set = st.changes(changes), a = set.mapPos(r.from, 1), b = r.empty ? a : Math.max(a, set.mapPos(r.to, -1));
+  const selection = r.empty ? { anchor: a } : r.anchor > r.head ? { anchor: b, head: a } : { anchor: a, head: b };
+  view.dispatch({ changes: set, selection, userEvent: 'input.command', annotations: CM.isolateHistory.of('full'), scrollIntoView: true });
+}
+function toggleBulletList(view) { toggleList(view, false); }
+function toggleNumberedList(view) { toggleList(view, true); }
+
+// The list item that starts on `line` as the parser sees it, never inside code; with `task` the parser must also see a
+// TaskMarker on the line ("- [a] " can be a reference link, "[q]" plain text). Null otherwise.
+function emptyItemAt(tree, line, task) {
+  let item = null, marker = !task;
+  for (let n = tree.resolveInner(line.to, -1); n; n = n.parent) {
+    if (/^(FencedCode|CodeBlock|HTMLBlock|CommentBlock)$/.test(n.name)) return null;
+    if (!item && n.name === 'ListItem') item = n;
+  }
+  if (!item || item.from < line.from) return null;
+  if (task) tree.iterate({ from: line.from, to: line.to, enter: n => { if (n.name === 'TaskMarker') marker = true; } });
+  return marker ? item : null;
+}
+// The empty list item that `head` (a caret at the end of its line) ends: a parser ListItem starting on this line and ending on
+// it (no body text below), never in code, brackets only as a real TaskMarker, only whitespace after them. Returns
+// { from: where Backspace clears to, task }, null, or 'wait' while the parser has not reached the end of the look below
+// (Backspace then stays CodeMirror's; a huge note may not finish in 250 ms). Nested items clear from their ListMark, so the
+// indent and any quote prefix before it stay byte-for-byte; top-level items clear to the end of the line's last QuoteMark
+// (+ one space) or the line start.
+function emptyItem(st, head) {
+  const line = st.doc.lineAt(head), tm = head === line.to && /(?:[-*+]|\d{1,9}[.)])[ \t]+(\[.\][ \t]+)?$/.exec(line.text);
+  if (!tm) return null;
+  // The tree must reach past the look below: the first line with fewer '>' or with text (a textual upper bound of the loop).
+  let end = line.number;
+  const need = line.text.slice(0, tm.index).split('>').length - 1;
+  while (end < st.doc.lines) { const t = st.doc.line(++end).text, p = /^[ \t>]*/.exec(t)[0]; if (p.split('>').length - 1 < need || p.length < t.length) break; }
+  const tree = CM.ensureSyntaxTree(st, st.doc.line(end).to, emptyItemBackspace.parseMs);
+  if (!tree) return 'wait';
+  const item = emptyItemAt(tree, line, !!tm[1]), mark = item?.getChild('ListMark');
+  if (!mark || mark.from < line.from || item.to > line.to || !/^[ \t]+(?:\[.\][ \t]+)?$/.test(st.sliceDoc(mark.to, line.to))) return null;
+  // Text indented past the marker after blank lines reads as this item's body ("  - \n\n    body"), although CommonMark ends
+  // an empty item at the blank line: leave that to CodeMirror too. Only the item's own quote marks count; a line with fewer
+  // of them is a separate block, one with nothing after them (">") is blank. Columns are measured from after the last quote
+  // mark and its optional space/tab, so "> > " and ">>" prefixes compare alike; body text sits at the marker's full width + 1.
+  const pre = line.text.slice(0, mark.from - line.from), depth = pre.split('>').length - 1;
+  const col = t => { let c = 0, base = 0, q = 0, i = 0;
+    for (; i < t.length; i++) {
+      const ch = t[i];
+      if (ch === '>' && q < depth) { q++; c++; if (t[i + 1] === ' ' || t[i + 1] === '\t') c += t[++i] === ' ' ? 1 : 4 - c % 4; base = c; }
+      else if (ch === ' ') c++; else if (ch === '\t') c += 4 - c % 4; else break;
+    }
+    return { c: c - base, q, rest: t.slice(i) }; };
+  // The parser's enclosing Blockquote bounds the look: a quote of the same depth after it is a separate block ("  > - \n>   x").
+  const own = col(pre).c + (mark.to - mark.from), len = tree.length;
+  let bq = item.parent;
+  while (bq && bq.name !== 'Blockquote') bq = bq.parent;
+  for (let n = line.number + 1; n <= st.doc.lines; n++) {
+    const t = col(st.doc.line(n).text);
+    if (t.q < depth || (bq && bq.to < len && st.doc.line(n).from > bq.to)) break;
+    if (!/[^ \t]/.test(t.rest)) continue;
+    if (t.c > own) return null;
+    break;
+  }
+  let top = true;
+  for (let n = item.parent; n; n = n.parent) if (n.name === 'ListItem') top = false;
+  if (!top) return { from: mark.from, task: !!tm[1] };
+  let from = line.from;
+  tree.iterate({ from: line.from, to: mark.from, enter: n => { if (n.name === 'QuoteMark' && n.from >= line.from && n.to <= mark.from) from = n.to; } });
+  if (from > line.from && from < mark.from && /[ \t]/.test(st.sliceDoc(from, from + 1))) from++;
+  return { from, task: false, top };
+}
+// Backspace right after the marker of an empty list item ("- [ ] ", "- ", "1. "). A top-level item clears to the line start (or
+// the quote prefix), like Enter on an empty item: CodeMirror turned it into the previous item's continuation indent ("\t  "), so
+// text typed there looked like a plain line but every Enter after it kept the indent. A nested item loses only its marker and
+// the whitespace after it (CodeMirror left marker-width spaces, or took only the "]" of a task). The syntax tree decides
+// (`emptyItem`); an item with body text below keeps CodeMirror's Backspace. Its own undo step, except a nested task (as before).
+function emptyItemBackspace(view) {
+  const st = view.state, s = st.selection.main;
+  if (!s.empty || st.selection.ranges.length > 1) return false;
+  if (st.readOnly) return true;
+  const it = emptyItem(st, s.head);
+  if (!it || it === 'wait') return false;
+  const to = st.doc.lineAt(s.head).to;
+  view.dispatch({ changes: { from: it.from, to }, selection: { anchor: it.from }, userEvent: 'delete.backward', scrollIntoView: true,
+    annotations: it.task ? [] : CM.isolateHistory.of('full') });
+  return true;
+}
+emptyItemBackspace.parseMs = 250;
 
 /* ===== src/js/62-listdrag.js ===== */
 // Drag a list item by its Live Preview checkbox or bullet. Vertical movement picks the place, horizontal movement the
@@ -23409,7 +23681,7 @@ const ListDrag = {
     };
     const sel = view.state.selection.main;
     view.dispatch({ changes: { from, to: before.length - tail, insert: after.slice(from, after.length - tail) },
-      selection: { anchor: follow(sel.anchor), head: follow(sel.head) }, userEvent: 'input.move', annotations: CM.isolateHistory.of('full') });
+      selection: { anchor: follow(sel.anchor), head: follow(sel.head) }, userEvent: 'input.move', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] });
   },
 
   // Drop line: a fixed overlay (no layout change) that starts at the level the block would get.
@@ -23465,7 +23737,7 @@ const ListDrag = {
       if (dragging) { if (drop) this.move(view, source, drop); return; }
       if (checkbox && view.state.sliceDoc(marker, marker + 1) === '[') {
         const value = view.state.sliceDoc(marker + 1, marker + 2);
-        view.dispatch({ changes: { from: marker + 1, to: marker + 2, insert: value === ' ' ? 'x' : ' ' }, userEvent: 'input.toggle' });
+        view.dispatch({ changes: { from: marker + 1, to: marker + 2, insert: value === ' ' ? 'x' : ' ' }, userEvent: 'input.toggle', annotations: notAtCaret.of(true) });
       }
     };
     addEventListener('mousemove', move, true);
@@ -23811,6 +24083,7 @@ const Find = {
       changes: { from: m.from, to: m.to, insert },
       effects: findEffect.of({ anchor: m.from + insert.length, step: fs.step + 1, recompute: true }),
       userEvent: 'input.replace',
+      annotations: notAtCaret.of(true),
     });
     const next = findActiveMatch(view.state);
     if (next) { unfoldMatch(view, next); this.scrollTo(view, next, { onlyIfOffscreen: true }); }
@@ -23837,7 +24110,7 @@ const Find = {
       changes = all.map(m => ({ from: m.from, to: m.to, insert: fs.replace }));
     }
     if (!changes.length) return false;
-    view.dispatch({ changes, effects: findEffect.of({ anchor: 0, recompute: true }), userEvent: 'input.replace.all' });
+    view.dispatch({ changes, effects: findEffect.of({ anchor: 0, recompute: true }), userEvent: 'input.replace.all', annotations: notAtCaret.of(true) });
     return true;
   },
 
@@ -24664,7 +24937,8 @@ function buildLive(state) {
           if (!isActive(n.from, n.to)) hide(n.from, doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to);
           return;
         case 'CodeBlock': case 'FencedCode': case 'Table': case 'Frontmatter':
-          if (name !== 'CodeBlock' && !isActive(n.from, n.to) && !findInBlock(n.from, n.to) && !hasAncestor(node, ['Blockquote', 'ListItem'])) { block(n.from, n.to, name === 'Table' ? TableW : RenderW); return false; }
+          // an unclosed fence owns the blank lines after its last text: the caret there shows the source
+          if (name !== 'CodeBlock' && !isActive(n.from, openFence(node) ? doc.length + 1 : n.to) && !findInBlock(n.from, n.to) && !hasAncestor(node, ['Blockquote', 'ListItem'])) { block(n.from, n.to, name === 'Table' ? TableW : RenderW); return false; }
           if (name === 'FencedCode' || name === 'CodeBlock') {
             for (let l = doc.lineAt(n.from); ; l = doc.line(l.number + 1)) {
               lineCls(l.from, 'HyperMD-codeblock');
@@ -24700,13 +24974,20 @@ function buildLive(state) {
    under the content would put the caret on the block's last line and reveal its source. Instead that click parks the
    caret at doc.length with `afterBlock` set: the block stays rendered, and the first typed text or Enter adds the
    newline(s) the block needs (in the same transaction, so one undo removes both). Any other selection or doc change
-   clears the flag; keyboard navigation to the end still reveals the block.
+   clears the flag; keyboard navigation to the end still reveals the block. A last line without a block (bold, link,
+   heading, list item...) parks the same way, so a click below it keeps its Markdown hidden.
    The browser cannot put a DOM caret after a block widget (it lands at the top of the note), so the caret is a drawn
-   widget and typing is taken over in beforeinput instead of being read back from the DOM. */
+   widget and typing is taken over in beforeinput instead of being read back from the DOM.
+   Guard (`afterBlockFilter`): offset doc.length is the end of the block's hidden last line, so while parked the only
+   change a command at the caret may make is to insert there (it lands on a new line below the block). Every other
+   change is dropped and the block shows its source instead, whatever key or command asked for it. */
 const afterBlockEffect = CM.StateEffect.define();
+// Marks a change that is not made at the caret (table cell, checkbox click, Replace, reload from disk): the guard lets it pass.
+const notAtCaret = CM.Annotation.define();
 const afterBlock = StateField.define({
   create: () => false,
   update(v, tr) {
+    if (!tr.state.facet(liveFacet)) return false;   // Source mode shows every line: nothing to park after
     for (const e of tr.effects) if (e.is(afterBlockEffect)) return e.value;
     return tr.docChanged || tr.selection ? false : v;
   },
@@ -24748,35 +25029,67 @@ function holdReveal(view) {
   };
   addEventListener('mouseup', release); addEventListener('dragend', release, true); addEventListener('blur', release);
 }
-const parkedAfterBlock = state => {
+// The newlines the parked caret still owes its block; 0 = not parked. Where finalBlockNewlines is 0 (an unclosed fence,
+// say) nothing parks, whoever set the flag: the source shows, so no command can edit a line the user does not see.
+function parkedGap(state) {
   const r = state.selection.main;
-  return state.field(afterBlock, false) === true && state.selection.ranges.length === 1 && r.empty && r.head === state.doc.length;
-};
-// Newlines needed after a block that ends the doc: 1 ends a fence line; tables, callouts and HTML blocks need a blank
-// line or the next line would join them. 0 = the doc does not end with such a (top-level, rendered) block.
+  return state.field(afterBlock, false) === true && state.facet(liveFacet) && state.selection.ranges.length === 1 && r.empty && r.head === state.doc.length
+    ? finalBlockNewlines(state) : 0;
+}
+const parkedAfterBlock = state => parkedGap(state) > 0;
 // Same tree as buildLive: syntaxTree(state) can stop short of the end (a new state parses ~3000 chars, an edit 20 ms)
 // while buildLive already finished the parse and renders the final block.
+const lastNode = state => (CM.ensureSyntaxTree(state, state.doc.length, 25) || CM.syntaxTree(state)).topNode.lastChild;
+// A fence without its closing line runs to the end of the note: there is no "after" it.
+const openFence = n => n?.name === 'FencedCode' && n.getChildren('CodeMark').length < 2;
+// Newlines needed after a block that ends the doc: 1 ends a fence line; tables, callouts and HTML blocks need a blank
+// line or the next line would join them. 0 = the doc does not end with such a (top-level, rendered) block.
 function finalBlockNewlines(state) {
-  const doc = state.doc, n = (CM.ensureSyntaxTree(state, doc.length, 25) || CM.syntaxTree(state)).topNode.lastChild;
-  if (!n || n.to === 0 || doc.lineAt(n.to - 1).to !== doc.length) return 0;
+  const doc = state.doc, n = lastNode(state);
+  if (!n || n.to === 0 || doc.lineAt(n.to - 1).to !== doc.length || openFence(n)) return 0;
   const head = doc.sliceString(n.from, Math.min(n.to, n.from + 200));
   if (n.name === 'FencedCode' || n.name === 'Frontmatter') return 1;
+  // An unclosed fence nested in a list, quote or callout owns the end of the note: nothing parks (a closed one is just a line).
+  for (let c = n.resolveInner(doc.length, -1); c; c = c.parent) if (openFence(c)) return 0;
   if (n.name === 'Table' || (n.name === 'HTMLBlock' && !head.startsWith('<!--')) || (n.name === 'Blockquote' && CALLOUT_RE.test(head))) return 2;
-  return 0;
+  // Any other non-blank last line (inline markup, heading, list item, quote) parks too, so it stays rendered; one newline
+  // starts a plain line (no marker continuation).
+  return /\S/.test(doc.line(doc.lines).text) ? 1 : 0;
 }
+// A parked caret is not on the block's last line, so line commands (60-editor.js) must start a new line below the block.
+function startAfterBlock(view, marker) {
+  const gap = parkedGap(view.state), len = view.state.doc.length;
+  if (gap) edReplace(view, len, len, '\n'.repeat(gap) + marker);
+  return gap > 0;
+}
+// The user events of an insertion at the parked caret. Exact names: "input.copyline" or "input.indent" are not text for a new line.
+const PARKED_INSERT = /^input(?:\.(?:type(?:\..+)?|paste|drop|command|callout))?$/;
 const afterBlockFilter = EditorState.transactionFilter.of(tr => {
   const st = tr.startState;
-  if (!tr.docChanged || !tr.isUserEvent('input') || st.readOnly || !parkedAfterBlock(st)) return tr;
-  const len = st.doc.length;
+  if (!tr.docChanged || st.readOnly || tr.annotation(notAtCaret)) return tr;
+  const gap = parkedGap(st);
+  if (!gap) return tr;
+  const len = st.doc.length, event = tr.annotation(Transaction.userEvent) || '';
   let n = 0, ins = null;
   tr.changes.iterChanges((a, b, fb, tb, text) => { n++; ins = a === len && b === len ? text.toString() : null; });
-  if (n !== 1 || !ins) return tr;
-  const need = finalBlockNewlines(st) - /^\n*/.exec(ins)[0].length;
+  // A drop goes where the pointer is, not to the caret. Anything else would edit hidden lines: reveal them instead.
+  if (n !== 1 || !ins || !PARKED_INSERT.test(event)) return event === 'input.drop' ? tr : { selection: { anchor: len }, scrollIntoView: true };
+  const need = gap - /^\n*/.exec(ins)[0].length;
   if (need <= 0) return tr;
   const shift = p => p >= len ? p + need : p;
+  // Effects move with the text (closeBrackets remembers where its "]" went, so typing "]" steps over it).
+  const nl = CM.ChangeSet.of({ from: len, insert: '\n'.repeat(need) }, tr.newDoc.length);
   return { changes: { from: len, insert: '\n'.repeat(need) + ins }, userEvent: tr.annotation(Transaction.userEvent), scrollIntoView: tr.scrollIntoView,
-    selection: EditorSelection.create(tr.newSelection.ranges.map(r => EditorSelection.range(shift(r.anchor), shift(r.head))), tr.newSelection.mainIndex), effects: tr.effects };
+    selection: EditorSelection.create(tr.newSelection.ranges.map(r => EditorSelection.range(shift(r.anchor), shift(r.head))), tr.newSelection.mainIndex),
+    effects: CM.StateEffect.mapEffects(tr.effects, nl) };
 });
+// A read-only note (not valid UTF-8, NUL characters...) changes only by a reload from disk (Editor.setText, notAtCaret):
+// CodeMirror's readOnly stops its own commands, but not our dispatches (Enter after a callout, parked inserts, drops).
+const readOnlyGuard = EditorState.transactionFilter.of(tr => tr.docChanged && tr.startState.readOnly && !tr.annotation(notAtCaret) ? [] : tr);
+// Such a change, or an undo, leaves a parked caret that is still at the end parked: otherwise the first character typed
+// into a final table's cell would reveal its source and drop the focus.
+const afterBlockStays = EditorState.transactionExtender.of(tr => tr.docChanged && (tr.annotation(notAtCaret) || tr.isUserEvent('undo') || tr.isUserEvent('redo'))
+  && tr.newSelection.main.head === tr.newDoc.length && parkedGap(tr.startState) ? { effects: afterBlockEffect.of(true) } : null);
 // Highest precedence and listed before appKeys, whose Enter runs the table command. Backspace would delete a hidden
 // fence backtick or table pipe, so it only un-parks (the block reveals its source; the next Backspace edits normally).
 const afterBlockKeys = Prec.highest(EditorView.domEventHandlers({
@@ -24787,22 +25100,80 @@ const afterBlockKeys = Prec.highest(EditorView.domEventHandlers({
       return true;
     }
     if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.isComposing) return false;
-    const st = view.state, need = parkedAfterBlock(st) && !st.readOnly ? finalBlockNewlines(st) : 0;
+    const st = view.state, need = st.readOnly ? 0 : parkedGap(st);
     if (!need) return false;
     e.preventDefault();
     view.dispatch({ changes: { from: st.doc.length, insert: '\n'.repeat(need) }, selection: { anchor: st.doc.length + need }, userEvent: 'input', scrollIntoView: true });
     return true;
   },
+  // CodeMirror would cut the hidden last line (an empty selection cuts its line): put nothing on the clipboard.
+  cut(e, view) {
+    if (!parkedAfterBlock(view.state)) return false;
+    e.preventDefault();
+    return true;
+  },
+}));
+// Tracks a composition that started while parked: Blink leaves DOM selection on an earlier node (e.g. the block
+// widget) on the first input after moving selection in compositionstart, so letting CodeMirror dispatch there would
+// commit the preedit before the caret and duplicate text. Rejecting that first read reverts the empty line cleanly
+// and notifies CodeMirror that the aborted preedit ended so later input and closeBrackets stay in sync.
+const parkedComp = new WeakMap(), parkedNl = new WeakMap();
+const afterBlockComp = Prec.highest(EditorView.inputHandler.of((view, from, to) => {
+  const at = parkedComp.get(view);
+  if (at == null) return false;
+  const last = view.contentDOM.lastElementChild, node = getSelection()?.anchorNode;
+  parkedComp.delete(view);
+  if (from === at && to === at && view.state.doc.length === at && (!last || !last.contains(node))) {
+    Promise.resolve().then(() => {
+      if (view.destroyed || !view.compositionStarted) return;
+      view.contentDOM.dispatchEvent(new CompositionEvent('compositionend', { data: '' }));
+    });
+    return true;
+  }
+  return false;
 }));
 const afterBlockInput = EditorView.domEventHandlers({
+  // An IME composes in the DOM and cannot be redirected once it runs: give it a real line below the block first.
+  compositionstart(e, view) {
+    const st = view.state, need = st.readOnly ? 0 : parkedGap(st);
+    if (need) {
+      const at = st.doc.length + need;
+      parkedComp.set(view, at);
+      view.dispatch({ changes: { from: st.doc.length, insert: '\n'.repeat(need) }, selection: { anchor: at }, userEvent: 'input', scrollIntoView: true });
+      parkedNl.set(view, { from: st.doc.length, doc: view.state.doc });
+    } else parkedNl.delete(view);
+    return false;
+  },
+  // A cancelled composition (Esc in the IME) leaves only those newlines: take them back (also out of the history, where
+  // mapping drops the emptied step) and park again, so the note is byte-identical. Runs after CodeMirror read the DOM.
+  compositionend(e, view) {
+    parkedComp.delete(view);
+    const rec = parkedNl.get(view);
+    if (rec) {
+      parkedNl.delete(view);
+      setTimeout(() => {
+        if (view.destroyed || view.composing || !view.state.doc.eq(rec.doc)) return;
+        view.dispatch({ changes: { from: rec.from, to: rec.doc.length }, selection: { anchor: rec.from }, effects: afterBlockEffect.of(true), annotations: Transaction.addToHistory.of(false) });
+      });
+    }
+    return false;
+  },
+  blur(e, view) { parkedComp.delete(view); return false; },
   beforeinput(e, view) {
-    const st = view.state, len = st.doc.length, need = parkedAfterBlock(st) && !st.readOnly && e.inputType.startsWith('insert') ? finalBlockNewlines(st) : 0;
-    if (!need || /^insertFrom(?:Paste|Drop)/.test(e.inputType)) return false;
+    const st = view.state, len = st.doc.length, need = !st.readOnly && e.inputType.startsWith('insert') ? parkedGap(st) : 0;
+    if (!need || e.isComposing || /^insert(?:FromPaste|FromDrop|Composition)/.test(e.inputType)) return false;
     e.preventDefault();
-    if (e.inputType === 'insertText' && e.data) {   // typed text goes through the input handlers (bracket pairing), the filter adds the newlines
-      const text = e.data, tr = () => st.update({ changes: { from: len, insert: text }, selection: { anchor: len + text.length }, userEvent: 'input.type', scrollIntoView: true });
-      if (!st.facet(EditorView.inputHandler).some(f => f(view, len, len, text, tr))) view.dispatch(tr());
-    } else view.dispatch({ changes: { from: len, insert: '\n'.repeat(need) }, selection: { anchor: len + need }, userEvent: 'input', scrollIntoView: true });
+    const text = e.data || e.dataTransfer?.getData('text/plain') || '';
+    const tr = () => st.update({ changes: { from: len, insert: text }, selection: { anchor: len + text.length }, userEvent: 'input.type', scrollIntoView: true });
+    if (e.inputType === 'insertText' && text) {
+      // First the new line, then the text through the input handlers there, so bracket pairing sees the line the text
+      // lands on (not the block's hidden last line). History joins the typed step onto the newlines: one undo.
+      view.dispatch({ changes: { from: len, insert: '\n'.repeat(need) }, selection: { anchor: len + need }, userEvent: 'input', scrollIntoView: true });
+      const s2 = view.state, at = s2.doc.length;
+      const tr2 = () => s2.update({ changes: { from: at, insert: text }, selection: { anchor: at + text.length }, userEvent: 'input.type', scrollIntoView: true });
+      if (!s2.facet(EditorView.inputHandler).some(f => f(view, at, at, text, tr2))) view.dispatch(tr2());
+    } else if (e.inputType === 'insertReplacementText' && text) view.dispatch(tr());   // emoji picker, dictation, autocorrect
+    else view.dispatch({ changes: { from: len, insert: '\n'.repeat(need) }, selection: { anchor: len + need }, userEvent: 'input', scrollIntoView: true });
     return true;
   },
 });
@@ -24815,8 +25186,8 @@ const enterRendered = forward => view => {
   const left = () => view.contentDOM.getBoundingClientRect().left;
   const c = s.goalColumn == null ? view.coordsAtPos(s.head) : null, goal = s.goalColumn ?? (c ? c.left - left() : 0);
   // A caret parked after the final block (see afterBlock) is on that block's last line: ArrowUp opens it there.
-  const parked = !forward && parkedAfterBlock(st) && finalBlockNewlines(st) > 0;
-  if (parked && (CM.ensureSyntaxTree(st, st.doc.length, 25) || CM.syntaxTree(st)).topNode.lastChild?.name === 'Table')
+  const parked = !forward && parkedAfterBlock(st);
+  if (parked && lastNode(st)?.name === 'Table')
     return TableEdit.enter(view, view.lineBlockAt(st.doc.length).from, true, left());   // the drawn caret is at the line start
   const a = st.doc.lineAt(s.head).number;
   let next = st.doc.line(a);
@@ -24873,66 +25244,6 @@ const blockDelete = view => {
   view.dispatch({ selection: { anchor: next.from }, userEvent: 'select', scrollIntoView: true });
   return true;
 };
-// The list item that starts on `line` as the parser sees it, never inside code; with `task` the parser must also see a
-// TaskMarker on the line ("- [a] " can be a reference link, "[q]" plain text). Null otherwise.
-const emptyItemAt = (st, line, task) => {
-  const tree = CM.syntaxTree(st);
-  let item = null, marker = !task;
-  for (let n = tree.resolveInner(line.to, -1); n; n = n.parent) {
-    if (/^(FencedCode|CodeBlock|HTMLBlock|CommentBlock)$/.test(n.name)) return null;
-    if (!item && n.name === 'ListItem') item = n;
-  }
-  if (!item || item.from < line.from) return null;
-  if (task) tree.iterate({ from: line.from, to: line.to, enter: n => { if (n.name === 'TaskMarker') marker = true; } });
-  return marker ? item : null;
-};
-// The empty list item that `head` (a caret at the end of its line) ends: a parser ListItem starting on this line and ending on
-// it (no body text below), never in code, brackets only as a real TaskMarker, only whitespace after them. Returns
-// { from: where Backspace clears to, task } or null. Nested items clear from their ListMark, so the indent and any quote
-// prefix before it stay byte-for-byte; top-level items clear to the end of the line's last QuoteMark (+ one space) or the line start.
-const emptyItem = (st, head) => {
-  const line = st.doc.lineAt(head), tm = head === line.to && /(?:[-*+]|\d{1,9}[.)])[ \t]+(\[.\][ \t]+)?$/.exec(line.text);
-  const item = tm ? emptyItemAt(st, line, !!tm[1]) : null, mark = item?.getChild('ListMark');
-  if (!mark || mark.from < line.from || item.to > line.to || !/^[ \t]+(?:\[.\][ \t]+)?$/.test(st.sliceDoc(mark.to, line.to))) return null;
-  // Text indented past the marker after blank lines reads as this item's body ("  - \n\n    body"), although CommonMark ends
-  // an empty item at the blank line: leave that to CodeMirror too. Only the item's own quote marks count as indent; a line
-  // with fewer of them is a separate block, one with nothing after them (">") is blank.
-  const pre = line.text.slice(0, mark.from - line.from), depth = pre.split('>').length - 1;
-  const col = t => { let c = 0, q = 0, i = 0;
-    for (; i < t.length; i++) { const ch = t[i]; if (ch === '>' && q < depth) { q++; c++; } else if (ch === ' ') c++; else if (ch === '\t') c += 4 - c % 4; else break; }
-    return { c, q, rest: t.slice(i) }; };
-  const own = col(pre).c + 1;
-  for (let n = line.number + 1; n <= st.doc.lines; n++) {
-    const t = col(st.doc.line(n).text);
-    if (t.q < depth) break;
-    if (!t.rest.trim()) continue;
-    if (t.c > own) return null;
-    break;
-  }
-  let top = true;
-  for (let n = item.parent; n; n = n.parent) if (n.name === 'ListItem') top = false;
-  if (!top) return { from: mark.from, task: !!tm[1] };
-  let from = line.from;
-  CM.syntaxTree(st).iterate({ from: line.from, to: mark.from, enter: n => { if (n.name === 'QuoteMark' && n.from >= line.from && n.to <= mark.from) from = n.to; } });
-  if (from > line.from && from < mark.from && /[ \t]/.test(st.sliceDoc(from, from + 1))) from++;
-  return { from, task: false, top };
-};
-// Backspace right after the marker of an empty list item ("- [ ] ", "- ", "1. "). A top-level item clears to the line start (or
-// the quote prefix), like Enter on an empty item: CodeMirror turned it into the previous item's continuation indent ("\t  "), so
-// text typed there looked like a plain line but every Enter after it kept the indent. A nested item loses only its marker and
-// the whitespace after it (CodeMirror left marker-width spaces, or took only the "]" of a task). The syntax tree decides
-// (`emptyItem`); an item with body text below keeps CodeMirror's Backspace. Its own undo step, except a nested task (as before).
-const emptyItemBackspace = view => {
-  const st = view.state, s = st.selection.main;
-  if (!s.empty || st.selection.ranges.length > 1) return false;
-  if (st.readOnly) return true;
-  const it = emptyItem(st, s.head);
-  if (!it) return false;
-  const to = st.doc.lineAt(s.head).to;
-  view.dispatch({ changes: { from: it.from, to }, selection: { anchor: it.from }, userEvent: 'delete.backward', scrollIntoView: true,
-    annotations: it.task ? [] : CM.isolateHistory.of('full') });
-  return true;
-};
 const blockEdgeKeys = [{ key: 'Backspace', run: v => blockBackspace(v) || emptyItemBackspace(v) }, { key: 'Delete', run: blockDelete }];
 // Home on a list item or task stops after its rendered marker ("- ", "1. ", "- [ ] ") like Obsidian; the marker is a widget,
 // so line start put the caret before the bullet or between bullet and checkbox and typed text broke the item.
@@ -24953,7 +25264,7 @@ const liveHome = extend => view => {
 };
 const enterRenderedKeys = [{ key: 'ArrowDown', run: enterRendered(true) }, { key: 'ArrowUp', run: enterRendered(false) },
   { key: 'Home', run: liveHome(false), shift: liveHome(true) }];
-const afterBlockExt = [afterBlock, afterBlockFilter, afterBlockKeys, afterBlockInput, revealHold];
+const afterBlockExt = [readOnlyGuard, afterBlock, afterBlockFilter, afterBlockStays, afterBlockKeys, afterBlockComp, afterBlockInput, revealHold];
 
 // A failing rebuild must never freeze the editor: log it, keep the previous decorations mapped through the change.
 const safeLive = (state, prev, tr) => {
@@ -24997,12 +25308,15 @@ const liveHandlers = EditorView.domEventHandlers({
     const a = e.target.closest?.('.mx-live-link');
     if (!a) {
       const st = view.state, len = st.doc.length;
-      if (e.button || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !st.facet(liveFacet) || e.clientY <= view.documentTop + view.lineBlockAt(len).bottom || !finalBlockNewlines(st)) {
+      const below = !(e.button || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) && st.facet(liveFacet) && e.clientY > view.documentTop + view.lineBlockAt(len).bottom;
+      const park = below && finalBlockNewlines(st) > 0;
+      if (!park && !(below && openFence(lastNode(st)))) {
         if (!e.button && st.facet(liveFacet)) holdReveal(view);
         return false;
       }
       e.preventDefault(); view.focus();
-      view.dispatch({ selection: { anchor: len }, effects: afterBlockEffect.of(true), scrollIntoView: true });
+      // Below an unclosed fence the caret goes to the end of its code (the source shows); nothing is closed for the user.
+      view.dispatch({ selection: { anchor: len }, effects: afterBlockEffect.of(park), scrollIntoView: true });
       return true;
     }
     e.preventDefault();
@@ -25118,7 +25432,7 @@ const TableEdit = {
     if (pos < 0 || view.state.readOnly) return cell.blur();
     const { r, c } = this.addr(cell), ch = this.write(el.mxSrc, r, c, t);
     el.mxSrc = el.mxSrc.slice(0, ch.from) + ch.insert + el.mxSrc.slice(ch.to);
-    view.dispatch({ changes: { from: pos + ch.from, to: pos + ch.to, insert: ch.insert }, userEvent: 'input.type' });
+    view.dispatch({ changes: { from: pos + ch.from, to: pos + ch.to, insert: ch.insert }, userEvent: 'input.type', annotations: notAtCaret.of(true) });
     view.requestMeasure();
   },
   // After a change that re-renders the table (new row, undo): edit cell (r, c) of the table now at pos.
@@ -25169,7 +25483,8 @@ const TableEdit = {
         const pos = this.posOf(view, el);
         if (pos < 0 || view.state.readOnly) return;
         const cols = rows[0].children.length, end = pos + el.mxSrc.length, indent = /^[ \t]*/.exec(el.mxSrc.split('\n').at(-1))[0];
-        view.dispatch({ changes: { from: end, insert: '\n' + indent + '|' + '  |'.repeat(cols) }, userEvent: 'input', annotations: CM.isolateHistory.of('full') });   // its own undo step
+        const row = '\n' + indent + '|' + '  |'.repeat(cols), keep = parkedAfterBlock(view.state) ? { anchor: view.state.doc.length + row.length } : undefined;
+        view.dispatch({ changes: { from: end, insert: row }, selection: keep, userEvent: 'input', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] });   // its own undo step
         this.refocus(view, pos, r + 1, c);
       }
     } else if (k === 'Enter') done = true;   // no line breaks inside a cell
@@ -25948,11 +26263,18 @@ const SelMenu = {
   show(rect, actions, view, reading = '') {
     this.hide(); if (!rect || !actions.length) return;
     const menu = h('div', { class: 'menu mx-selmenu', onmousedown: e => e.preventDefault() });
-    for (const [title, action] of actions) menu.append(h('button', { type: 'button', title, onclick: e => { e.stopPropagation(); this.hide(); action(); } }, title));
+    for (const [title, action, opts] of actions) {
+      const tip = opts?.hk ? App.keyTip(title, opts.hk) : title;
+      const onclick = e => { e.stopPropagation(); this.hide(); action(); };
+      menu.append(opts?.icon
+        ? h('button', { type: 'button', class: 'mx-selmenu-icon', title: tip, 'aria-label': tip, html: icon(opts.icon), onclick })
+        : h('button', { type: 'button', title: tip, onclick }, title));
+    }
     document.body.append(menu); this.el = menu; this.view = view; this.reading = reading;
     const box = menu.getBoundingClientRect();
     menu.style.left = Math.max(4, Math.min(innerWidth - box.width - 4, rect.left)) + 'px';
-    menu.style.top = (rect.top >= box.height + 8 ? rect.top - box.height - 5 : rect.bottom + 5) + 'px';
+    const top = rect.top >= box.height + 8 ? rect.top - box.height - 5 : rect.bottom + 5;   // wrapped into rows in a narrow window, it is taller
+    menu.style.top = Math.max(4, Math.min(innerHeight - box.height - 4, top)) + 'px';
   },
   // Box the menu avoids: first to last selected line. A triple-click selects the line break too, so `to` sits at column 0 of the next
   // line; that line is not selected text, so the box ends at the end of the line before it. `left` follows the head, like a drag.
@@ -25974,6 +26296,8 @@ const SelMenu = {
         ['Bold', () => { toggleWrap(view, '**'); view.focus(); }],
         ['Italic', () => { toggleWrap(view, '*'); view.focus(); }],
         ['Code', () => { toggleWrap(view, '`'); view.focus(); }],
+        ['Bullet list', () => { toggleBulletList(view); view.focus(); }, { icon: 'list', hk: 'bulletList' }],
+        ['Numbered list', () => { toggleNumberedList(view); view.focus(); }, { icon: 'list-ordered', hk: 'numberedList' }],
         ['Callout…', () => { if (App.docForView(view) === doc && view.state === state) App.chooseCallout(view); }],
         ['Make link', async () => {
           const doc = App.docForView(view), state = view.state;
@@ -26199,6 +26523,232 @@ function linkedNotePaths(vault, path) {
   return paths.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));   // "Ref 2" before "Ref 10", like the tree
 }
 function linkedNotes(vault, path) { return linkedNotePaths(vault, path).length; }
+
+/* ===== src/js/77-headlinks.js ===== */
+// Renaming a heading (pure logic, no DOM): the heading's own source edit and the links that target it.
+// App flow and UI: 94-headrename.js.
+const HeadLinks = {
+  // Source range of heading `head` (an outlineHeadings entry): the ATX line, or a setext heading's text lines (without
+  // the underline). { from, to, raw, setext, end } where end is the end of the last line that belongs to the heading.
+  range(text, head) {
+    const eol = i => { const n = text.indexOf('\n', i); return n < 0 ? text.length : n; };
+    const lineEnd = eol(head.off), first = text.slice(head.off, lineEnd), atx = first.match(/^( {0,3}#{1,6}[ \t]+)(.*?)((?:[ \t]+#+)?[ \t]*)$/);
+    if (atx && atx[2]) return { from: head.off + atx[1].length, to: head.off + atx[1].length + atx[2].length, raw: atx[2], setext: false, end: lineEnd };
+    let at = head.off, last = lineEnd;
+    for (;;) {
+      const next = last + 1;
+      if (next > text.length) break;
+      const e = eol(next);
+      if (/^ {0,3}(?:=+|-+)[ \t]*$/.test(text.slice(next, e))) return { ...this.setextText(text, head.off, last), setext: true, end: e };
+      at = next; last = e;
+    }
+    return { ...this.setextText(text, head.off, lineEnd), setext: true, end: lineEnd };
+  },
+  setextText(text, from, to) {
+    const lead = text.slice(from, to).match(/^[ \t]*/)[0].length;
+    return { from: from + lead, to, raw: text.slice(from + lead, to).replace(/[ \t]+$/, '').replace(/[ \t]*\n[ \t]*/g, ' ') };
+  },
+  // Index of the heading whose source lines hold `pos`, or -1.
+  indexAt(text, pos, heads = outlineHeadings(text)) {
+    for (let i = 0; i < heads.length; i++) if (pos >= heads[i].off && pos <= this.range(text, heads[i]).end) return i;
+    return -1;
+  },
+  // A typed name as heading source: one line, and nothing that would read as a closing "#" sequence or new markup.
+  clean(name, setext) {
+    let s = name.replace(/\s*[\r\n]+\s*/g, ' ').trim();
+    if (!setext) s = s.replace(/(^|[ \t])(#+)$/, '$1\\$2');
+    else s = s.replace(/^(#{1,6}(?:[ \t]|$)|[-+*>][ \t]|=+$|-+$|\d+[.)][ \t])/, '\\$1');
+    return s;
+  },
+  // The heading edit as one change ({ from, to, insert }), or null when the text stays the same.
+  edit(text, head, name) {
+    const r = this.range(text, head), insert = this.clean(name, r.setext);
+    return insert === text.slice(r.from, r.to) ? null : { from: r.from, to: r.to, insert, range: r };
+  },
+
+  // Changes ({ from, to, insert }) to the links in `text` (note `note`) that target heading `ctx.index` of note `ctx.target`.
+  // ctx: { vault, target, oldText, newText, index }. Other notes' headings, escaped links (\[[x]]) and links in code (the
+  // markdown syntax tree: fenced, indented and inline code, also spanning lines) are left alone. In YAML frontmatter a new
+  // fragment is escaped for the quoted scalar it sits in; a plain scalar that it would break is left and counted in
+  // `.skipped` of the returned array.
+  links(text, note, ctx) {
+    const out = [], self = note === ctx.target;
+    out.skipped = 0;
+    const oldHeads = ctx.oldHeads ||= outlineHeadings(ctx.oldText), newHeads = ctx.newHeads ||= outlineHeadings(ctx.newText);
+    if (oldHeads.length !== newHeads.length || !newHeads[ctx.index]) return out;
+    const slugsOld = ctx.slugsOld ||= this.slugs(ctx.oldText, oldHeads).top, slugsNew = ctx.slugsNew ||= this.slugs(ctx.newText, newHeads).top;
+    const name = ctx.name ??= headingLinkText(this.range(ctx.newText, newHeads[ctx.index]).raw);
+    const targets = p => !p ? self : ctx.vault.resolve(p, note)?.path === ctx.target;
+    // The replacement, or null. `rawFrag` is the link's raw (still encoded) fragment: "#"-separated parts,
+    // in a Markdown link also "%23" (kept as written).
+    const next = (rawFrag, encode, wiki) => {
+      // Edit only the heading name. Keep the surrounding spaces and empty, trailing path parts byte for byte.
+      const [, lead, core, tail] = rawFrag.match(wiki ? /^(\s*)(.*?)([#\s]*)$/s : /^((?:\s|%20|%09)*)(.*?)((?:[#\s]|%23|%20|%09)*)$/is);
+      const frag = wiki ? core : safeDecode(core);
+      if (!frag || frag.startsWith('^')) return null;
+      const hit = headingTarget(ctx.oldText, frag, oldHeads, slugsOld);
+      if (!hit) return null;
+      // A Markdown anchor spelled exactly as another heading's GitHub slug (e.g. a quoted "> ## Old" owns #old) means
+      // that heading on GitHub: leave it alone rather than turn it into text style.
+      if (!wiki && !hit.path && !hit.slug && frag !== slugsOld[hit.at]) {
+        const s = ctx.slugInfo ||= this.slugs(ctx.oldText, oldHeads);
+        if (s.all.some((g, k) => g === frag && k !== s.at[hit.at])) return null;
+      }
+      // A one-word Markdown anchor (e.g. #setup for "Setup") can also match the title. Keep its exact slug spelling.
+      if (hit.slug || (!wiki && !hit.path && frag === slugsOld[hit.at])) {
+        const slug = slugsNew[hit.at];
+        if (slug === slugsOld[hit.at]) return null;
+        if (slug && headingTarget(ctx.newText, slug, newHeads, slugsNew)?.at === hit.at) return lead + encode(slug, core) + tail;
+        // A visible heading made entirely of punctuation can have an empty GitHub slug.
+        return hit.at === ctx.index ? lead + encode(name, core) + tail : null;
+      }
+      if (hit.path) {
+        if (!hit.path.includes(ctx.index)) return null;
+        let k = 0;
+        return lead + core.split(wiki && !hit.encoded ? /(#)/ : /(#|%23)/i).map((part, i) => {
+          if (i % 2 || !safeDecode(part).trim()) return part;
+          if (hit.path[k++] !== ctx.index) return part;
+          const m = part.match(wiki ? /^(\s*)(.*?)(\s*)$/s : /^((?:\s|%20|%09)*)(.*?)((?:\s|%20|%09)*)$/is);
+          return m[1] + encode(name, part) + m[3];
+        }).join('') + tail;
+      }
+      return hit.at === ctx.index ? lead + encode(name, core) + tail : null;
+    };
+    const keep = s => s;
+    const hex = c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0');
+    // Encoded fragments stay encoded; otherwise only what would end or break the destination is encoded.
+    // A literal "%" is always encoded: the destination is decoded when the link is followed.
+    const encMd = (s, was) => /%[0-9a-f]{2}/i.test(was) ? encodeURI(s).replace(/[()#]/g, hex) : s.replace(/[ ()<>%#]/g, hex);
+    const encAngle = (s, was) => /%[0-9a-f]{2}/i.test(was) ? encodeURI(s).replace(/#/g, hex) : s.replace(/[<>%#]/g, hex);
+    const found = [];   // { start, from, to, insert, yaml }
+    const scan = (chunk, base, yaml = null, start = null) => {
+      const re = /(!?\[\[)([^\]\n]+)(\]\])|(!?\[(?:[^[\]\n]|\[[^[\]\n]*\])*\]\()(<[^<>\n]+>|(?:[^\s()]|\([^\s()]*\))+)([ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?([ \t]*\))/g;
+      for (const m of chunk.matchAll(re)) {
+        const [, wikiOpen, wikiBody, , mdOpen, mdTarget] = m;
+        const bracket = m.index + (m[0][0] === '!' ? 1 : 0);
+        if (/(^|[^\\])(\\\\)*\\$/.test(chunk.slice(Math.max(0, bracket - 64), bracket))) continue;   // \[[x]] / \[x](y): escaped, plain text
+        const wiki = !!wikiOpen, angle = !wiki && mdTarget.startsWith('<'), raw = wiki ? wikiBody : angle ? mdTarget.slice(1, -1) : mdTarget;
+        if (!wiki && mdOpen[0] === '[' && /\]\(/.test(mdOpen.slice(1, -2))) scan(mdOpen.slice(1, -2), base + m.index + 1, yaml);   // [![img](a)](b)
+        const at = wiki ? (raw.match(/\\?\|/)?.index ?? raw.length) : raw.length, link = raw.slice(0, at), hash = link.indexOf('#');
+        if (hash < 0) continue;
+        const ctxQuote = yaml ? yaml(m.index) : '';
+        const dec = ctxQuote === '"' ? s => s.replace(/\\(["\\])/g, '$1') : ctxQuote === "'" ? s => s.replace(/''/g, "'") : keep;
+        const path = dec(link.slice(0, hash)), rawFrag = link.slice(hash + 1), plainFrag = dec(rawFrag);
+        if (/^[a-z][a-z0-9+.-]*:/i.test(path)) continue;
+        if (!targets(wiki ? path : safeDecode(path))) continue;
+        let insert = next(plainFrag, wiki ? keep : angle ? encAngle : encMd, wiki);
+        if (insert == null) continue;
+        if (ctxQuote === '"') insert = insert.replace(/["\\]/g, '\\$&');
+        else if (ctxQuote === "'") insert = insert.replace(/'/g, "''");
+        if (insert === rawFrag) continue;
+        const from = base + m.index + (wiki ? wikiOpen.length : mdOpen.length + (angle ? 1 : 0)) + hash + 1;
+        found.push({ start: start ?? base + m.index, from, to: from + rawFrag.length, insert, yaml: !!yaml, plain: yaml && !ctxQuote });
+      }
+    };
+    const { yaml, offset } = splitFrontmatter(text);
+    let off = 0;
+    for (const line of text.split('\n')) {
+      const start = off; off += line.length + 1;
+      if (yaml != null && start < offset) { if (start > 0 && off < offset) scan(line, start, i => this.yamlQuote(line, i)); continue; }
+      const def = line.match(REF_DEF);   // "[ref]: Note.md#Old" is scanned as the link [](Note.md#Old)
+      if (def) scan('[](' + def[2] + ')', start + def[1].length - 3);
+      else scan(line, start);
+    }
+    if (!found.length && !/\]\(|\]:/.test(text)) return out;
+    // The syntax tree: links in code are left; links in hidden %% comments are left and not counted (Obsidian does not
+    // see them either); Markdown links and reference definitions spanning lines (missed by the line scan) are added.
+    const syn = this.syntax(text), within = list => p => list.some(([a, b]) => p >= a && p < b);
+    const inCode = within(syn.code), hidden = within(syn.hidden), seen = new Set(found.map(f => f.from));
+    for (const u of syn.urls) {
+      const n = found.length;
+      scan('[](' + text.slice(u.from, u.to) + ')', u.from - 3, null, u.start);
+      for (const f of found.splice(n)) if (!seen.has(f.from)) { seen.add(f.from); found.push(f); }
+    }
+    for (const f of found) {
+      if (!f.yaml && (inCode(f.start) || inCode(f.from) || inCode(Math.max(f.from, f.to - 1)))) continue;
+      if (!f.yaml && (hidden(f.start) || hidden(f.from))) continue;
+      // A plain YAML scalar: quotes, backslashes, braces, commas, ": " or " #" in the new text would change what it parses to.
+      if (f.plain && /["'\\{},]|:(\s|$)|\s#/.test(f.insert)) { out.skipped++; continue; }
+      out.push({ from: f.from, to: f.to, insert: f.insert });
+    }
+    return out;
+  },
+  // The quote a YAML frontmatter line has open at `i`: '"', "'" or '' (plain). A quote opens a scalar only at its start.
+  yamlQuote(line, i) {
+    let q = '';
+    for (let k = 0; k < i; k++) {
+      const c = line[k];
+      if (q === '"') { if (c === '\\') k++; else if (c === '"') q = ''; }
+      else if (q === "'") { if (c === "'") { if (line[k + 1] === "'") k++; else q = ''; } }
+      else if (c === '"' || c === "'") { const prev = line.slice(0, k).trimEnd().slice(-1); if (!prev || ':,[{-'.includes(prev)) q = c; }
+    }
+    return q;
+  },
+  // One pass of the editor's markdown parser: `code` ([from, to)) of fenced, indented and inline code; `hidden` %% comments
+  // (inline ones, and blocks from a line starting with "%%" to the first "%%" that closes a line, like Reading view);
+  // `urls`: the destinations ({ start, from, to }) of Markdown links, images and reference definitions that span lines.
+  syntax(text) {
+    const parser = this.parser ||= CM.markdown({ base: CM.commonmarkLanguage, extensions: [CM.GFM, MdExt], addKeymap: false }).language.parser;
+    const code = [], hidden = [], urls = [], nested = [];
+    parser.parse(text).iterate({ enter: n => {
+      if (/^(InlineCode|FencedCode|CodeBlock)$/.test(n.name)) { code.push([n.from, n.to]); return false; }
+      if (n.name === 'MdComment' || n.name === 'Comment') { hidden.push([n.from, n.to]); return false; }
+      if (n.name === 'CommentBlock' || n.name === 'HTMLBlock') {
+        for (const m of text.slice(n.from, n.to).matchAll(/<!--[\s\S]*?(?:-->|$)/g)) hidden.push([n.from + m.index, n.from + m.index + m[0].length]);
+        return false;
+      }
+      if (/^(ATX|Setext)Heading\d$/.test(n.name) && n.node.parent?.name !== 'Document') nested.push({ from: n.from, to: n.to, setext: n.name[0] === 'S' });
+      if (/^(Link|Image|LinkReference)$/.test(n.name)) {
+        const u = n.node.getChild('URL');
+        if (u && text.slice(n.from, u.to).includes('\n')) urls.push({ start: n.from, from: u.from, to: u.to });
+      }
+    } });
+    const inCode = p => code.some(([a, b]) => p >= a && p < b), re = /^%%/gm;
+    for (let m; (m = re.exec(text));) {
+      if (inCode(m.index) || hidden.some(([a, b]) => a < m.index && m.index < b)) continue;
+      PCT_BLOCK.lastIndex = m.index;
+      const c = PCT_BLOCK.exec(text);
+      if (!c) break;   // no later block closes either
+      hidden.push([m.index, m.index + c[0].length]);
+      re.lastIndex = m.index + c[0].length;
+    }
+    return { code, hidden, urls, nested };
+  },
+  // GitHub anchors of the note's headings in document order, counting nested ones (in quotes, callouts, lists) as GitHub
+  // does: { all, at, base, texts } where at[i] is the index in `all` of top-level heading heads[i] (outlineHeadings), and `top`, the
+  // anchors of `heads` alone. Nested headings inside %% comments are hidden, so not counted.
+  slugs(text, heads = outlineHeadings(text)) {
+    if (this.slugCache?.text === text) return this.slugCache.out;
+    const items = heads.map((h, i) => ({ off: h.off, text: h.text, top: i }));
+    if (/^[ \t]*(?:>|[-+*][ \t]|\d{1,9}[.)][ \t])/m.test(text)) {
+      const syn = this.syntax(text), links = markdownRefLinks(text);
+      for (const n of syn.nested) {
+        if (syn.hidden.some(([a, b]) => n.from >= a && n.from < b)) continue;
+        const src = text.slice(n.from, n.to);
+        let raw;
+        if (!n.setext) raw = src.match(ATX_HEADING)?.[2];
+        else raw = src.split('\n').slice(0, -1).map((l, i) => i ? l.replace(/^[ \t]*(?:>[ \t]?)*[ \t]*/, '') : l).join(' ').trim();
+        if (raw) items.push({ off: n.from, text: headingInline(raw, links).text, top: -1 });
+      }
+      items.sort((a, b) => a.off - b.off);
+    }
+    const all = gfmSlugs(items.map(x => x.text)), at = [];
+    items.forEach((x, k) => { if (x.top >= 0) at[x.top] = k; });
+    const out = { all, at, top: at.map(k => all[k]), base: items.map(x => gfmSlugs([x.text])[0]), texts: items.map(x => x.text) };
+    this.slugCache = { text, out };
+    return out;
+  },
+  apply(text, changes) {
+    let s = text;
+    for (const c of [...changes].sort((a, b) => b.from - a.from)) s = s.slice(0, c.from) + c.insert + s.slice(c.to);
+    return s;
+  },
+  // A linking note's text after the rename: { text, changes, skipped } (changes = number of links, skipped = links left), the shape applyLinkMoves takes.
+  rewrite(text, note, ctx) {
+    const list = this.links(text, note, ctx);
+    return { text: this.apply(text, list), changes: list.length, skipped: list.skipped };
+  },
+};
 
 /* ===== src/js/78-split.js ===== */
 // A second, independently editable note pane with its own tabs. A note is open in
@@ -26545,7 +27095,7 @@ const Split = {
       if (off >= 0) this.view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'center' }) });
     } else {
       let el;
-      if (block === false) el = findRenderedHeading(this.preview, sub);
+      if (block === false) el = findRenderedHeading(this.preview, sub, false, this.doc.text);
       else {
         const marker = $$('[data-block-id]', this.preview).find(x => x.dataset.blockId === block);
         el = marker?.dataset.alone != null ? marker.closest('[data-off]')?.previousElementSibling : marker?.closest('li, p') || marker?.parentElement;
@@ -27134,7 +27684,7 @@ const App = {
         onclick: e => { e.stopPropagation(); set.has(keys[i]) ? set.delete(keys[i]) : set.add(keys[i]); this.renderOutline(true); },
         onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } } });
       return h('div', { class: 'tree-item' + (hidden ? ' mx-outline-hidden' : '') },
-        h('div', { class: 'tree-item-self is-clickable mx-outline-item', 'data-level': x.level, title: x.text,
+        h('div', { class: 'tree-item-self is-clickable mx-outline-item', 'data-level': x.level, title: x.text, oncontextmenu: e => this.outlineMenu(e, doc, i),
           style: `--mx-ol-level: ${x.level}; --mx-ol-indent: ${indent}; padding-inline-start: ${indent}`, onclick: () => this.gotoOffset(x.off) },
         fold || null, h('div', { class: 'tree-item-inner' }, x.text)));
     });
@@ -28175,7 +28725,7 @@ const App = {
     } catch (e) { toast('Could not open daily note: ' + e.message, 8000); }
   },
 
-  async addImages(images, view, from, to, dropped) {
+  async addImages(images, view, from, to, dropped, before = '') {
     const doc = this.docForView(view), initial = view.state, vault = this.vault;
     if (!doc) return;
     const operation = async () => {
@@ -28211,7 +28761,8 @@ const App = {
       if (saved.length) { toast('Saved ' + saved.join(', '), 6000); this.renderTree(); }
       if (!links.length) return;
       if (this.docForView(view) !== doc || this.vault !== vault || view.state !== initial) { toast('Images saved; note changed before links could be inserted.', 8000); return; }
-      edReplace(view, from, to, links.join('\n'), null, null, 'input.paste'); view.focus();
+      // A drop goes where the pointer is ('input.drop'; the parked-caret guard lets it through, and adds the block's newlines at the end).
+      edReplace(view, from, to, before + links.join('\n'), null, null, dropped ? 'input.drop' : 'input.paste'); view.focus();
       } finally { this.fileOpsBusy = false; }
     };
     const pending = (this.imageQueue || Promise.resolve()).then(operation);
@@ -28401,7 +28952,7 @@ const App = {
           // Saves are held during a move (flushBeforeMove), so the disk is still plan.disk; text typed since planning is rewritten too.
           const update = opened.text === plan.original ? plan.update : plan.rewrite(opened.text), saved = opened.savedText;
           if (!update.changes) continue;
-          if (hasMultilineCodeLinks(opened.text)) throw new Error('multiline code');
+          if (!plan.syntaxAware && hasMultilineCodeLinks(opened.text)) throw new Error('multiline code');
           Editor.setText(opened, update.text); opened.text = update.text; this.markDirty(opened); await this.saveNow(opened);
           if (opened.error || opened.conflict || opened.deleted || opened.savedText === saved) throw new Error('could not save');
           plan.update = update;
@@ -28669,7 +29220,7 @@ const App = {
       if (heading) Editor.view.dispatch({ selection: { anchor: heading.off }, effects: EditorView.scrollIntoView(heading.off, { y: 'start' }) });
       return;
     }
-    const el = findRenderedHeading(this.el.preview, sub, true);
+    const el = findRenderedHeading(this.el.preview, sub, true, this.cur?.text);
     if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('mx-flash'); setTimeout(() => el.classList.remove('mx-flash'), 1500); }
   },
 
@@ -28882,10 +29433,10 @@ const App = {
     return { bytes: encodeText(text, doc.eol, doc.bom, terms), terms };
   },
 
-  async flushAll() {
+  async flushAll(except = null) {
     this.autosave.cancel();
     Split.autosave.cancel();
-    await Promise.all([...this.docs.values()].filter(d => d.dirty || d.saving).map(d => this.save(d)));
+    await Promise.all([...this.docs.values()].filter(d => d !== except && (d.dirty || d.saving)).map(d => this.save(d)));
     return [...this.docs.values()].find(d => d.dirty || d.saving) || null;
   },
 
@@ -29775,7 +30326,7 @@ Object.assign(App, {
     const actions = {
       bold: w => toggleWrap(w, '**'), italic: w => toggleWrap(w, '*'), strike: w => toggleWrap(w, '~~'), mark: w => toggleWrap(w, '=='),
       code: w => toggleWrap(w, '`'), link: w => insertLink(w), wikilink: w => insertWikilink(w),
-      task: w => toggleCheckbox(w), ul: w => toggleLinePrefix(w, '- '), ol: w => toggleLinePrefix(w, '1. '), quote: w => toggleLinePrefix(w, '> '), heading: w => cycleHeading(w),
+      task: w => toggleCheckbox(w), ul: w => toggleBulletList(w), ol: w => toggleNumberedList(w), quote: w => toggleQuote(w), heading: w => cycleHeading(w),
       table: w => formatTableAtCursor(w), date: w => insertDate(w),
     };
     $$('[data-action]').forEach(b => {
@@ -29810,7 +30361,8 @@ Object.assign(App, {
       const img = e.target.closest?.('img[data-vault-path]');
       if (img) { e.preventDefault(); e.stopPropagation(); this.imageMenu(e, img.dataset.vaultPath, img.mxSource || img); return; }
       const a = this.linkAt(e.target);
-      if (a) this.linkMenu(e, a);
+      if (a) { this.linkMenu(e, a); return; }
+      this.headingMenu(e);   // a heading: Rename this heading… (94-headrename.js)
     }, true);
     E.preview.addEventListener('auxclick', e => { if (e.button === 1 && e.target.closest('a.internal-link')) { e.preventDefault(); this.followLink(e.target.closest('a').dataset.href, { newTab: true }); } });
 
@@ -30918,7 +31470,7 @@ Object.assign(App, {
     const hold = this.holdSaves = { timer: setTimeout(() => { if (this.holdSaves === hold) { console.warn('Move still running after ' + this.HOLD_MS + ' ms: saves resume'); this.holdSaves = null; this.flushAll(); } }, this.HOLD_MS) };
   },
   async saveNow(doc) { doc.moveSave = true; try { await this.save(doc); } finally { delete doc.moveSave; } },
-  releaseSaves() { const hold = this.holdSaves; if (hold) { clearTimeout(hold.timer); this.holdSaves = null; this.flushAll(); } },
+  releaseSaves(except = null) { const hold = this.holdSaves; if (hold) { clearTimeout(hold.timer); this.holdSaves = null; return this.flushAll(except); } },
   // Hidden, frozen or closing page: always save now, even during a move.
   leaveSave() { if (this.holdSaves) { clearTimeout(this.holdSaves.timer); this.holdSaves = null; } this.flushAll(); State.flush(); },
 
@@ -31234,7 +31786,11 @@ const Hotkeys = {
     { id: 'link', label: 'Insert link', keys: ['Ctrl+K'], scope: 'editor', edit: true, run: v => { insertLink(v); } },
     { id: 'date', label: 'Insert current date (format in Settings > Editor)', keys: ['Alt+Shift+D'], scope: 'editor', edit: true, run: v => { insertDate(v); } },
     { id: 'template', label: 'Insert template…', keys: [], scope: 'editor', edit: true, run: v => { App.insertTemplate(v); } },
+    { id: 'renameHeading', label: 'Rename this heading…', keys: [], scope: 'editor', edit: true,
+      reading: () => App.renameHeadingInReading(), run: v => { App.renameHeadingAt(v); } },
     { id: 'task', label: 'Toggle checkbox', keys: ['Ctrl+L'], scope: 'editor', edit: true, run: v => { toggleCheckbox(v); } },
+    { id: 'bulletList', label: 'Toggle bullet list', keys: [], scope: 'editor', edit: true, run: v => { toggleBulletList(v); } },
+    { id: 'numberedList', label: 'Toggle numbered list', keys: [], scope: 'editor', edit: true, run: v => { toggleNumberedList(v); } },
     { id: 'redo', label: 'Redo (Ctrl+Y also redoes)', keys: ['Ctrl+Shift+Z'], scope: 'editor', edit: true, run: v => CM.redo(v) },
     { id: 'indent', label: 'Indent / next table cell', keys: ['Tab'], scope: 'editor', edit: true, run: v => { tabCmd(v, false); } },
     { id: 'outdent', label: 'Outdent / previous table cell', keys: ['Shift+Tab'], scope: 'editor', edit: true, run: v => { tabCmd(v, true); } },
@@ -31301,6 +31857,7 @@ const Hotkeys = {
     if (a.scope === 'global') return a.run();
     const v = focusedEditor();
     if (v && !(a.edit && v.state.readOnly)) a.run(v);
+    else if (!v && a.reading && !document.activeElement?.closest('input, textarea, select, [contenteditable="true"]')) App.runFromReading(a);
   },
 
   // Bare modifier double tap: pressed and released twice (each press < 300 ms, releases < 400 ms apart),
@@ -31520,6 +32077,7 @@ Object.assign(App, {
   // first visible block (data-off, like Ctrl+E) and run it there. False when it does not apply (the browser keeps the key).
   runFromReading(a) {
     if (this.modePane() !== 'preview' || focusedEditor()) return false;
+    if (typeof a.reading === 'function') { a.reading(); return true; }
     let view;
     if (Split.active && Split.doc) {
       const off = this.firstVisibleOffset(Split.reading, Split.preview);
@@ -31672,10 +32230,338 @@ Object.assign(App, {
             if (view.state.doc !== picked.doc) return toast('The note changed while the template was loading: insert it again', 6000);
             const { from, to } = picked.selection.main;
             view.focus();
+            if (!text && from === to) return;   // an empty template changes nothing (and keeps a parked caret parked)
             view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
           } catch (e) { toast('Could not insert template: ' + e.message, 8000); }
         } };
       }) });
+  },
+});
+
+/* ===== src/js/94-headrename.js ===== */
+/* Heading rename writes the heading and same-note links together before updating backlinks.
+   Concurrent typing lives in the editor and follows the ordinary save path. A failed write uses
+   the bytes on disk to decide whether to proceed, roll back untouched ranges, or report uncertainty. */
+// Text typed into a note while its heading rename is being saved, as one ChangeSet on the renamed text (null when not tracking).
+const headTrackEffect = CM.StateEffect.define();
+const HeadTrack = CM.StateField.define({
+  create: () => null,
+  update(v, tr) {
+    for (const e of tr.effects) if (e.is(headTrackEffect)) return e.value ? CM.ChangeSet.empty(tr.newDoc.length) : null;
+    return v && tr.docChanged ? v.compose(tr.changes) : v;
+  },
+});
+Object.assign(App, {
+  headingItem(doc, index) { return { title: 'Rename this heading…', icon: 'pencil', fn: () => this.renameHeading(doc, index) }; },
+  outlineMenu(e, doc, index) { e.preventDefault(); this.menu(e, [this.headingItem(doc, index)]); },
+
+  // The heading under a right-click: { doc, index } or null. Reading view: a top-level heading block (not in an embed);
+  // Editing view: a heading's source line.
+  headingAt(e) {
+    const pane = this.paneOf(e.target), sel = getSelection();
+    if (!pane || typeof pane.doc.text !== 'string' || !sel.isCollapsed && sel.containsNode(e.target, true)) return null;
+    let index = -1;
+    if (pane.preview) {
+      const el = e.target.closest('[data-heading]'), blk = el?.parentElement;
+      if (!el || el.closest('.markdown-embed') || !blk?.matches('[data-off]') || blk.parentElement?.closest('[data-off]')) return null;
+      const start = +blk.dataset.off, end = +(blk.nextElementSibling?.dataset?.off ?? Infinity);
+      index = outlineHeadings(pane.doc.text).findIndex(h => h.off >= start && h.off < end);
+    } else {
+      // The line under the pointer (not coordinates: a right-click beside the text keeps the browser's menu).
+      const line = e.target.closest?.('.cm-line');
+      if (!line || !pane.view.contentDOM.contains(line)) return null;
+      index = HeadLinks.indexAt(pane.view.state.doc.toString(), pane.view.posAtDOM(line));
+    }
+    return index < 0 ? null : { doc: pane.doc, index };
+  },
+
+  // Right-click on a heading: the menu with "Rename this heading…". True when handled.
+  headingMenu(e) {
+    const h = this.headingAt(e);
+    if (!h) return false;
+    e.preventDefault(); e.stopPropagation();
+    this.menu(e, [this.headingItem(h.doc, h.index)]);
+    return true;
+  },
+
+  // Hotkey / palette in Editing view: the heading of the section that holds the caret (the heading itself when on it).
+  renameHeadingAt(view) {
+    const doc = this.docForView(view);
+    if (!doc) return;
+    this.renameSectionAt(doc, view.state.doc.toString(), view.state.selection.main.head);
+  },
+
+  // Rename the heading whose section contains `off`; a notice when the note has none or none starts at or above `off`.
+  renameSectionAt(doc, text, off) {
+    const heads = outlineHeadings(text);
+    if (!heads.length) return toast('This note has no heading to rename');
+    let index = HeadLinks.indexAt(text, off, heads);
+    if (index < 0) index = heads.findLastIndex(h => h.off <= off);
+    if (index < 0) return toast('No heading above this point to rename');
+    this.renameHeading(doc, index);
+  },
+
+  renameHeadingInReading() {
+    const split = Split.active && Split.doc, doc = this.activeDoc();
+    if (typeof doc?.text !== 'string') return toast('Open a Markdown note to rename a heading');
+    const off = split ? this.firstVisibleOffset(Split.reading, Split.preview) : this.firstVisibleOffset();
+    this.renameSectionAt(doc, doc.text, off);
+  },
+
+  // Why renaming heading `at` of `heads` (outlineHeadings of `text`) to `newHeads[at]` (of `newText`) would make links
+  // ambiguous, or ''. Refused (not confirmed): a second heading with the same link text, or a GitHub anchor another heading
+  // (nested ones too) already uses or is based on.
+  headingClash(text, heads, newText, newHeads, at, fragment) {
+    const keys = [headingKey(newHeads[at].text), fragment.toLowerCase()];
+    const same = newHeads.find((h, i) => i !== at &&
+      (keys.includes(headingKey(h.text)) || keys.includes(headingKey(HeadLinks.range(newText, h).raw))));
+    if (same) return `Links would be ambiguous with the heading already called “${same.text}”.`;
+    const slug = gfmSlugs([newHeads[at].text])[0], o = HeadLinks.slugs(text, heads), n = HeadLinks.slugs(newText, newHeads), mine = o.at[at];
+    let k = o.all.findIndex((s, i) => i !== mine && (s === slug || o.base[i] === slug));
+    if (k < 0 && (k = n.all.findIndex((s, i) => i !== n.at[at] && s === slug)) >= 0) return `its anchor #${slug} is already used by the heading “${n.texts[k]}”`;
+    return k < 0 ? '' : `its anchor #${slug} is already used by the heading “${o.texts[k]}”`;
+  },
+
+  // Apply a CodeMirror transaction spec / undo to `doc`, wherever it is shown.
+  docTarget(doc) {
+    if (Split.doc === doc && Split.view) return Split.view;
+    if (doc === Editor.doc && Editor.view) return Editor.view;
+    const state = doc.state || (doc.state = Editor.newState(doc));
+    return { state, dispatch: tr => { doc.state = tr.state; if (tr.docChanged) { doc.text = tr.state.doc.toString(); this.markDirty(doc); } } };
+  },
+
+  prepareHeadingRename(text, heads, at, name) {
+    if (!name.trim()) throw new Error('Heading name can’t be empty');
+    const edit = HeadLinks.edit(text, heads[at], name);
+    if (!edit) return null;
+    const newText = HeadLinks.apply(text, [edit]), newHeads = outlineHeadings(newText);
+    if (newHeads.length !== heads.length) throw new Error('The new name would change the note’s headings');
+    if (!newHeads[at].text.trim()) throw new Error('The new name would show as an empty heading');
+    const fragment = headingLinkText(HeadLinks.range(newText, newHeads[at]).raw);
+    const clash = this.headingClash(text, heads, newText, newHeads, at, fragment);
+    if (clash) throw new Error(clash);
+    if (!fragment || headingTarget(newText, fragment, newHeads)?.at !== at) throw new Error('No link could name the new heading unambiguously');
+    return { edit, oldText: text, newText, oldHeads: heads, newHeads, index: at, name: fragment };
+  },
+
+  headingPrompt(doc, head, raw) {
+    return new Promise(resolve => {
+      const error = h('div', { id: 'mx-heading-error', role: 'alert', style: 'margin-top:6px;min-height:2lh;color:var(--text-error)' });
+      const input = h('input', { type: 'text', value: raw, spellcheck: 'false', 'aria-label': 'Heading text', 'aria-describedby': error.id,
+        oninput: () => { error.textContent = ''; input.removeAttribute('aria-invalid'); } });
+      const form = h('form', { onsubmit: e => {
+        e.preventDefault();
+        let plan;
+        try {
+          const text = doc.text, heads = outlineHeadings(text), at = heads.findIndex(h => h.off === head.off);
+          if (at < 0 || HeadLinks.range(text, heads[at]).raw !== raw) throw new Error('The heading changed. Close this dialog and select the heading again.');
+          plan = this.prepareHeadingRename(text, heads, at, input.value);
+        }
+        catch (err) { error.textContent = err.message; input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
+        resolve(plan && { plan, name: input.value }); m.close();
+      } }, h('div', { class: 'modal-title' }, 'Rename heading'), h('div', { class: 'modal-content' }, input, error),
+      h('div', { class: 'modal-button-container' }, h('button', { type: 'submit', class: 'mod-cta' }, 'Rename'),
+        h('button', { type: 'button', onclick: () => m.close() }, 'Cancel')));
+      const m = this.modal(form, 'mod-prompt');
+      m.onClose(() => resolve(null));
+    });
+  },
+
+  async renameHeading(doc, index) {
+    const busy = () => this.fileOpsBusy || this.scanning;
+    if (!this.vault || typeof doc?.text !== 'string') return;
+    if (busy()) return toast('Another file operation is in progress');
+    if (this.noAccess) return this.showAccessNotice();
+    if (doc.readOnly) return toast('This note is read-only');
+    const vault = this.vault, path = doc.path, head = outlineHeadings(doc.text)[index];
+    if (!head) return;
+    const raw = HeadLinks.range(doc.text, head).raw;
+    const submitted = await this.headingPrompt(doc, head, raw);
+    if (!submitted) return;
+    if (busy()) return toast('Another file operation is in progress');
+    if (this.vault !== vault || doc.path !== path) return toast('The note changed while the rename dialog was open');
+    this.fileOpsBusy = true;
+    // Pending feedback while notes are read and written; it fades in after a moment, so a quick rename does not flash it.
+    const label = h('span', {}, 'Renaming heading…'), busyNote = toast('', 0);
+    busyNote.style.animationDelay = '300ms';
+    busyNote.append(h('span', { class: 'mx-spinner', 'aria-hidden': 'true', style: 'display:inline-block;vertical-align:-2px;margin:0 8px 0 0' }), label);
+    const stop = msg => Object.assign(new Error(msg), { full: true });   // a notice of its own, without the "not renamed" prefix
+    let tracking = false, skipRetry = false, committed = false;
+    const progress = (what, n, total) => { label.textContent = `Renaming heading: ${what} ${n}/${total}…`; };
+    try {
+      await this.flushBeforeMove(new Map());
+      // Find the heading again (the note may have changed while the prompt was open): same offset and text, else stop.
+      const text = doc.text;
+      if (doc.conflict || doc.deleted || doc.readOnly || doc.dirty || doc.saving || doc.error) throw new Error('the note could not be saved first');
+      if (this.vault !== vault || !vault.files.has(path)) throw new Error('the note is gone');
+      let plan = submitted.plan;
+      if (text !== plan.oldText) {
+        const heads = outlineHeadings(text), at = heads.findIndex(h => h.off === head.off);
+        if (at < 0 || HeadLinks.range(text, heads[at]).raw !== raw) throw new Error('the note changed');
+        plan = this.prepareHeadingRename(text, heads, at, submitted.name);
+        if (!plan) return;
+      }
+      const { edit } = plan, ctx = { ...plan, vault, target: path };
+      // The disk must still hold what the editor saved (an external change while the prompt was open is a conflict).
+      const st = await this.diskState(doc, true);
+      if (st) throw new Error(st === 'deleted' ? 'the note was deleted on disk' : 'the note changed on disk');
+      // A dirty note that links to the heading must be saved before its links are planned (its disk text is the baseline).
+      for (const d of new Set([...this.docs.values(), Split.doc].filter(d => d && d !== doc && (d.dirty || d.saving)))) {
+        if (HeadLinks.links(d.text, d.path, ctx).length) throw new Error(`unsaved changes in "${d.path}" could not be saved first`);
+      }
+      // Cached clean notes may be stale (changed on disk since they were read): reload them, so editor and disk agree.
+      for (const d of new Set([...this.docs.values(), Split.doc])) {
+        if (!d || d === doc || d.dirty || d.saving || d.conflict || d.deleted || this.moving.has(d.path)) continue;
+        try { const st = await this.diskState(d, true); if (st && st !== 'deleted' && !d.dirty && !d.saving && !d.conflict) this.applyFresh(d, st); }
+        catch { /* planned from disk; applyLinkMoves re-checks before writing */ }
+      }
+      const skipped = [], plans = await this.planHeadingLinks(vault, ctx, skipped, (n, total) => progress('checking notes', n, total));
+      if (await History.snapshot(vault, { path, handle: vault.files.get(path).handle }, true) === 'failed') throw new Error('no recovery snapshot of the note');
+      // Heading and the note's own links to it: one transaction, one undo step (isolated, so it can be taken back alone).
+      const own = HeadLinks.links(text, path, ctx), mine = own.filter(c => c.to <= edit.from || c.from >= edit.range.end);
+      let target = this.docTarget(doc);
+      if (target.state.doc.toString() !== text) throw new Error('the note changed');
+      // Typing during the save is tracked (HeadTrack) so a rollback can map the rename back through it.
+      if (target.state.field(HeadTrack, false) === undefined) { target.dispatch(target.state.update({ effects: CM.StateEffect.appendConfig.of(HeadTrack) })); target = this.docTarget(doc); }
+      const tr = target.state.update({ changes: [{ from: edit.from, to: edit.to, insert: edit.insert }, ...mine], effects: headTrackEffect.of(true), userEvent: 'input.rename', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] });
+      target.dispatch(tr);
+      tracking = true;
+      const depth = CM.undoDepth(this.docTarget(doc).state);
+      // First the renamed note, exactly the rename (text typed meanwhile stays unsaved until the links are done): what its
+      // file holds afterwards decides. Not the new heading: no other note is written.
+      const landed = await this.commitRename(doc, tr.newDoc.toString(), text);
+      if (landed === 'unknown') {
+        skipRetry = true;
+        throw stop(`Heading rename stopped: "${path}" could not be read back after saving (${doc.error || 'read failed'}). The file may already hold the new heading and its updated links. Links in other notes were not changed`);
+      }
+      if (landed !== 'renamed') {
+        const why = landed === 'deleted' ? 'it was deleted on disk' : landed === 'changed' ? 'it changed on disk' : 'save failed: ' + (doc.error || 'unknown error');
+        const back = this.rollbackRename(doc, tr, depth);
+        if (!doc.dirty && (landed === 'old' || landed === 'failed')) doc.error = null;
+        this.renderBanner(); this.renderTabs(); this.updateStatus();
+        if (back !== 'restored') throw stop(`Heading rename stopped: could not save "${path}" (${why}). ${back === 'partial' ? 'The editor kept the heading or link text you edited and restored the other rename changes.' : 'The editor still contains your latest text.'} Review this note. Links in other notes were not changed`);
+        throw new Error(`could not save "${path}" (${why}). The rename was reversed in the editor. Links in other notes were not changed`);
+      }
+      committed = true;
+      let links = mine.length, notes = mine.length ? 1 : 0;
+      if (own.skipped) skipped.push(`${own.skipped} in "${path}"`);
+      for (const [n, plan] of plans.entries()) {
+        progress('updating links', n, plans.length);
+        const done = await this.applyLinkMoves(vault, [plan], new Map());
+        if (done.skipped) skipped.push(`"${plan.f.path}"`);
+        else {
+          links += done.updated; notes += done.files;
+          if (plan.update.skipped) skipped.push(`${plan.update.skipped} in "${plan.f.path}"`);
+        }
+      }
+      const why = skipped.length ? `; links left unchanged: ${skipped.join(', ')}` : '';
+      toast(`Renamed heading; updated ${links} link${links === 1 ? '' : 's'} in ${notes} note${notes === 1 ? '' : 's'}${why}`, skipped.length ? 12000 : 6000);
+    } catch (e) { toast(e?.full ? e.message : (committed ? 'Heading saved. Updating backlinks stopped: ' : 'Heading not renamed: ') + (e?.message || e), 10000); }
+    finally {
+      if (tracking) try { const t = this.docTarget(doc); t.dispatch(t.state.update({ effects: headTrackEffect.of(false) })); } catch (e) { console.warn('heading rename: tracking not stopped', e); }
+      busyNote.remove();
+      // An unreadable write retains pendingWrite for the next ordinary save. Retrying it as part of this
+      // operation would report the same failure a second time.
+      try { await this.releaseSaves(skipRetry ? doc : null); } finally { this.fileOpsBusy = false; }
+      this.renderPreviewIfOpen(); this.renderOutline(true); this.renderBacklinks();
+    }
+  },
+
+  // Write exactly `renamed` (the note right after the rename) as a save of its own: 'renamed' (verified, or found byte for byte
+  // when only the read-back failed), 'old' (the file still holds the text before the rename), 'changed' (something else: a
+  // conflict), 'deleted', 'failed' (nothing written) or 'unknown' (written, unreadable). Holds doc.saving, so no other save or
+  // poll runs; text typed meanwhile stays dirty and is saved normally afterwards.
+  async commitRename(doc, renamed, old) {
+    while (doc.saving) await doc.saving;
+    let w = null;
+    const run = (async () => {
+      try {
+        const st = await this.diskState(doc, true);
+        if (st === 'deleted') { doc.deleted = true; return 'deleted'; }
+        if (st) { doc.conflict = st; return 'changed'; }
+        w = doc.pendingWrite = { text: renamed, ...this.encodeDoc(doc, renamed) };
+        this.wrote(doc, w, await writeVerified(this.vault, doc.handle, w.bytes));
+        doc.conflict = null; doc.error = null; doc.externalError = null;
+        return 'renamed';
+      } catch (e) {
+        await this.accessLost(e);
+        doc.error = e?.message || String(e);
+        return w ? this.renameReadBack(doc, w, old) : 'failed';
+      }
+    })();
+    doc.saving = run;
+    let out;
+    try { out = await run; } finally { doc.saving = null; doc.again = false; }
+    this.renderTabs(); this.renderBanner(); this.updateStatus();
+    return out;
+  },
+
+  // The write `w` failed or its read-back did: read the file (the doc's handle, then a fresh one from the folder) and say
+  // what it holds. Only the exact bytes of `w` count as renamed; they become the saved baseline.
+  async renameReadBack(doc, w, old) {
+    let file = null, raw = null;
+    for (const get of [() => doc.handle, () => this.vault.fileHandle(doc.path)]) {
+      try { file = await (await get()).getFile(); raw = new Uint8Array(await file.arrayBuffer()); break; }
+      catch (e) { if (e?.name === 'NotFoundError') { delete doc.pendingWrite; doc.deleted = true; return 'deleted'; } }
+    }
+    if (!raw) return 'unknown';   // pendingWrite stays: a later read that finds these bytes adopts them (diskState)
+    if (bytesEqual(raw, w.bytes)) { this.wrote(doc, w, file); doc.error = null; doc.conflict = null; return 'renamed'; }
+    delete doc.pendingWrite;
+    const fresh = decodeBytes(raw), base = { ...doc, text: old };
+    fresh.lastModified = file.lastModified; fresh.size = file.size;
+    if (doc.savedText === old && fresh.text === old && sameEol(fresh, base) && fresh.bom === base.bom && fresh.readOnly === base.readOnly) {
+      doc.lastModified = file.lastModified; doc.size = file.size;
+      return 'old';
+    }
+    doc.conflict = fresh;
+    return 'changed';
+  },
+
+  // Take the rename transaction `tr` back in the editor, keeping text typed since (HeadTrack): undo when nothing was typed,
+  // otherwise restore each untouched range through the actual editor changes. A range edited by the user
+  // keeps their text, and the notice identifies the partial rollback.
+  rollbackRename(doc, tr, depth) {
+    const t = this.docTarget(doc), typing = t.state.field(HeadTrack, false);
+    if (!typing || typing.newLength !== t.state.doc.length || typing.length !== tr.newDoc.length) return 'untracked';
+    if (typing.empty && CM.undoDepth(t.state) === depth && CM.undo(t)) return 'restored';
+    const changes = [];
+    let touched = false;
+    tr.changes.iterChanges((fa, ta, fb, tb) => {
+      const from = typing.mapPos(fb, 1), to = Math.max(from, typing.mapPos(tb, -1));
+      if (t.state.doc.sliceString(from, to) !== tr.newDoc.sliceString(fb, tb)) touched = true;
+      else changes.push({ from, to, insert: tr.startState.doc.sliceString(fa, ta) });
+    });
+    if (changes.length) t.dispatch(t.state.update({ changes, userEvent: 'input.rename', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] }));
+    return touched ? 'partial' : 'restored';
+  },
+
+  // Plans (applyLinkMoves shape) for every other note with a link to the renamed heading, from each note's current disk text
+  // (a dirty open note: its editor text; applyLinkMoves checks its disk again). Unreadable notes go to `skipped`.
+  async planHeadingLinks(vault, ctx, skipped, progress = () => {}) {
+    const list = vault.notes().filter(f => f.path !== ctx.target), results = new Array(list.length);
+    let idx = 0, done = 0;
+    const worker = async () => {
+      while (idx < list.length) {
+        const i = idx++, f = list[i], opened = this.docs.get(f.path);
+        try {
+          const disk = await vault.read(f.path), original = opened && (opened.dirty || opened.saving) ? opened.text : disk.text;
+          if (!original.includes('#')) continue;   // no fragment, no link to a heading
+          const update = HeadLinks.rewrite(original, f.path, ctx);
+          // syntaxAware: HeadLinks leaves links in code itself, so applyLinkMoves need not refuse multi-line inline code.
+          if (update.changes) results[i] = { f, disk, opened, original, update, syntaxAware: true, rewrite: t => HeadLinks.rewrite(t, f.path, ctx) };
+          else if (update.skipped) results[i] = { left: update.skipped };
+        } catch { results[i] = { failed: true }; }
+        finally { progress(++done, list.length); }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(8, Math.max(1, list.length)) }, worker));
+    const plans = [];
+    results.forEach((r, i) => {
+      if (r?.failed) skipped.push(`"${list[i].path}"`);
+      else if (r?.left) skipped.push(`${r.left} in "${list[i].path}"`);
+      else if (r) plans.push(r);
+    });
+    return plans;
   },
 });
 
@@ -32358,6 +33244,8 @@ Object.assign(App, {
       pane.view.focus();
       pane.view.dispatch({ selection: { anchor: pane.view.posAtDOM(a) }, scrollIntoView: true });
     } });
+    const head = this.headingAt?.(e);   // a link inside a heading: the heading can be renamed from here too (94-headrename.js)
+    if (head) items.push(this.headingItem(head.doc, head.index));
     this.menu(e, items);
     return true;
   },
