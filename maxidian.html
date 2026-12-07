@@ -678,7 +678,7 @@ input.task-list-item-checkbox:checked::after {
 .mod-frontmatter .metadata-container { font-size: var(--font-ui-small); color: var(--text-muted); margin-bottom: var(--p-spacing); }
 .mod-frontmatter summary { cursor: pointer; user-select: none; }
 .mod-frontmatter pre { margin: var(--size-4-2) 0 0; }
-.mx-block-id { display: none; }
+.mx-block-id, .el-blockIdAlone { display: none; }
 .metadata-property { display: flex; gap: 1em; padding: 3px 0; }
 .metadata-property-key { flex: 0 0 10em; }
 .metadata-property-value, .multi-select-container { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -716,6 +716,8 @@ input.task-list-item-checkbox:checked::after {
 .callout-content { padding: var(--callout-content-padding); }
 .callout-content > :first-child { margin-top: var(--size-4-2); }
 .callout-content > :last-child { margin-bottom: 0; }
+.footnote-ref { color: var(--text-accent); }
+.footnote-def { font-size: var(--font-smaller, .9em); color: var(--text-muted); margin: var(--size-4-1) 0; }
 
 /* embeds */
 .internal-embed.markdown-embed { display: block; position: relative; border-left: var(--embed-border-left, 2px solid var(--interactive-accent)); padding: 0 var(--size-4-4); margin: var(--p-spacing) 0; }
@@ -940,6 +942,11 @@ body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color,
 .mx-move-browse { display: inline-flex; align-items: center; gap: 4px; flex: none; border-color: var(--background-modifier-border); padding: 0 10px; }
 .mx-move-browse .svg-icon { width: 14px; height: 14px; }
 .mx-move-list { min-height: 2.5em; }
+.prompt.mx-palette { margin-top: min(12vh, 80px); max-height: calc(100vh - 2 * min(12vh, 80px)); max-width: min(var(--prompt-max-width), calc(100vw - 16px)); width: 560px; }
+.mx-palette-row { display: flex; align-items: center; gap: var(--size-4-2); }
+.mx-palette-row .suggestion-content { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-palette-row .suggestion-aux { display: flex; gap: 4px; flex: none; }
+.mx-palette-row .suggestion-hotkey { color: var(--text-muted); font-size: var(--font-ui-smaller); font-family: inherit; padding: 1px 6px; border-radius: var(--radius-s); background: var(--background-modifier-hover); }
 .mx-move.is-browsing .mx-move-list { min-height: 6em; }
 .mx-move-row.is-disabled { color: var(--text-faint); }
 .mx-move-row.is-suggested { box-shadow: inset 2px 0 0 var(--background-modifier-border-hover); }
@@ -14320,7 +14327,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.1+4dd9ada</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.7.3+28d0dae</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -18946,10 +18953,16 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function debounce(fn, ms) {
-  let t = null;
-  const d = (...args) => { clearTimeout(t); t = setTimeout(() => { t = null; fn(...args); }, ms); };
-  d.cancel = () => { clearTimeout(t); t = null; };
+// maxWait: while calls keep coming (typing without a pause), still run at least this often.
+function debounce(fn, ms, maxWait = 0) {
+  let t = null, first = 0;
+  const d = (...args) => {
+    clearTimeout(t);
+    if (!first) first = Date.now();
+    const wait = maxWait ? Math.max(0, Math.min(ms, first + maxWait - Date.now())) : ms;
+    t = setTimeout(() => { t = null; first = 0; fn(...args); }, wait);
+  };
+  d.cancel = () => { clearTimeout(t); t = null; first = 0; };
   d.pending = () => t !== null;
   return d;
 }
@@ -19493,10 +19506,10 @@ async function rememberVault(handle) {
   await idb.set('vaults', [entry, ...keep]);
   return entry;
 }
-async function forgetVault(index) {
-  const list = await rememberedVaults();
-  list.splice(index, 1);
-  await idb.set('vaults', list);
+// By id: another browser tab may reorder the list (rememberVault moves the opened vault first) after this one rendered it.
+async function forgetVault(id) {
+  const list = await rememberedVaults(), keep = list.filter(v => v.id !== id);
+  if (keep.length !== list.length) await idb.set('vaults', keep);
 }
 
 /* ===== src/js/20-theme.js ===== */
@@ -19504,6 +19517,49 @@ async function forgetVault(index) {
 
 /* Parses the "/* @settings ... *\/" YAML blocks that Style Settings reads.
    Only the subset themes actually use: list items of flat props + options. */
+/* Logical YAML lines {ind, t, v} of a @settings block. Leading tabs count as indentation (tab stops of 4).
+   A value spanning several lines (">"/"|" block scalars, unclosed quotes, indented plain continuations)
+   is joined into one line; v is then its final text (otherwise undefined: the caller unquotes t). */
+function styleSettingsLines(text) {
+  const raw = text.replace(/\r/g, '').split('\n').map(line => {
+    let col = 0, i = 0;
+    for (; i < line.length && (line[i] === ' ' || line[i] === '\t'); i++) col = line[i] === '\t' ? (col - col % 4) + 4 : col + 1;
+    return { ind: col, t: line.slice(i).trimEnd() };
+  });
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const { ind, t } = raw[i];
+    if (!t || t.startsWith('#')) continue;
+    const kv = t.match(/^(-\s+)?[\w-]+:[ \t]*(.*)$/);
+    if (!kv) { out.push({ ind, t }); continue; }
+    const keyInd = ind + (kv[1] ? kv[1].length : 0), value = kv[2], head = t.slice(0, t.length - value.length);
+    const deeper = j => j < raw.length && (!raw[j].t || raw[j].ind > keyInd);
+    let v, j = i + 1;
+    const block = value.match(/^([>|])[+-]?\d*\s*(?:#.*)?$/);
+    if (block) {
+      const parts = [];
+      for (; deeper(j); j++) parts.push(raw[j].t);
+      while (parts.length && !parts[parts.length - 1]) parts.pop();
+      v = block[1] === '|' ? parts.join('\n')
+        : parts.reduce((s, p) => !p ? s + '\n' : !s || s.endsWith('\n') ? s + p : s + ' ' + p, '');
+    } else if (/^["']/.test(value)) {
+      const closed = s => s[0] === '"' ? /^"(?:[^"\\]|\\.)*"\s*(?:#.*)?$/.test(s) : /^'(?:[^']|'')*'\s*(?:#.*)?$/.test(s);
+      let s = value;
+      for (; !closed(s) && j < raw.length; j++) s += raw[j].t ? ' ' + raw[j].t : '\n';
+      if (j > i + 1) v = s.replace(/\s*(?:#.*)?$/, '').replace(/^(['"])([\s\S]*)\1$/, '$2').replace(/ ?\n ?/g, '\n');
+    } else if (deeper(j) && (value || (raw[j].t && !/^-(\s|$)|^[\w-]+:(\s|$)/.test(raw[j].t)))) {
+      // A plain scalar continued on more-indented lines (an empty value followed by a list or mapping is a nested block, kept as is).
+      let s = value;
+      for (; deeper(j); j++) s += !raw[j].t ? '\n' : !s || s.endsWith('\n') ? raw[j].t : ' ' + raw[j].t;
+      v = s.trim();
+    }
+    if (v === undefined) { out.push({ ind, t }); continue; }
+    out.push({ ind, t: head + v.replace(/\n/g, ' '), v });
+    i = j - 1;
+  }
+  return out;
+}
+
 function parseStyleSettings(css) {
   const sections = [];
   const re = /\/\*\s*@settings([\s\S]*?)\*\//g;
@@ -19513,28 +19569,27 @@ function parseStyleSettings(css) {
     const sec = { id: '', name: '', settings: [] };
     // Indentation differs between themes, so it is measured: the first "-" after "settings:" sets the item level.
     let cur = null, opt = null, setIndent = -1, optIndent = -1, inOptions = false;
-    for (const line of m[1].split('\n')) {
-      const ind = line.match(/^ */)[0].length, t = line.trim();
-      if (!t || t.startsWith('#')) continue;
+    for (const { ind, t, v } of styleSettingsLines(m[1])) {
+      const val = s => v ?? unq(s);
       let mm;
-      if (setIndent < 0 && ind === 0 && (mm = t.match(/^(id|name):\s*(.*)$/))) { sec[mm[1]] = unq(mm[2]); continue; }
+      if (setIndent < 0 && ind === 0 && (mm = t.match(/^(id|name):\s*(.*)$/))) { sec[mm[1]] = val(mm[2]); continue; }
       if ((mm = t.match(/^-\s*(.*)$/))) {
         if (setIndent < 0) setIndent = ind;
         if (ind <= setIndent) {
           cur = { options: [] }; opt = null; inOptions = false; sec.settings.push(cur);
-          const kv = mm[1].match(/^([\w-]+):\s*(.*)$/); if (kv) cur[kv[1]] = unq(kv[2]);
+          const kv = mm[1].match(/^([\w-]+):\s*(.*)$/); if (kv) cur[kv[1]] = val(kv[2]);
         } else if (cur && inOptions) {
           optIndent = ind;
           const kv = mm[1].match(/^(label|value):\s*(.*)$/);
-          opt = kv ? { [kv[1]]: unq(kv[2]) } : (mm[1] ? { label: unq(mm[1]), value: unq(mm[1]) } : {});
+          opt = kv ? { [kv[1]]: val(kv[2]) } : (mm[1] ? { label: val(mm[1]), value: val(mm[1]) } : {});
           cur.options.push(opt);
         }
         continue;
       }
       if (!cur || !(mm = t.match(/^([\w-]+):\s*(.*)$/))) continue;
-      if (inOptions && opt && ind > optIndent && /^(label|value)$/.test(mm[1])) { opt[mm[1]] = unq(mm[2]); continue; }
+      if (inOptions && opt && ind > optIndent && /^(label|value)$/.test(mm[1])) { opt[mm[1]] = val(mm[2]); continue; }
       if (mm[1] === 'options') { inOptions = true; opt = null; continue; }
-      inOptions = false; cur[mm[1]] = unq(mm[2]);
+      inOptions = false; cur[mm[1]] = val(mm[2]);
     }
     for (const o of sec.settings.flatMap(s => s.options)) { if (o.value == null) o.value = o.label; if (o.label == null) o.label = o.value; }
     sections.push(sec);
@@ -19589,7 +19644,11 @@ function computeStyleSettings(sections, data, overrides, defaults = {}) {
       case 'variable-select': if (v != null) vars['--' + s.id] = v; break;
       case 'variable-color': if (v) Object.assign(vars, colorDecls(s.id, v, s.format)); break;
       case 'variable-themed-color': {
-        const lv = overrides[s.id + '@@light'] ?? data[key + '@@light'], dv = overrides[s.id + '@@dark'] ?? data[key + '@@dark'];
+        // Like Style Settings, each mode falls back to its own default-light / default-dark when nothing is set.
+        // Only a real colour counts: AnuPpuccin's placeholder '#' must leave the variable unset so the theme's fallback applies.
+        const def = c => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$|^(?:rgba?|hsla?)\(/i.test(String(c ?? '').trim()) ? String(c).trim() : null;
+        const lv = overrides[s.id + '@@light'] ?? data[key + '@@light'] ?? def(s['default-light']);
+        const dv = overrides[s.id + '@@dark'] ?? data[key + '@@dark'] ?? def(s['default-dark']);
         if (lv) Object.assign(light, colorDecls(s.id, lv, s.format));
         if (dv) Object.assign(dark, colorDecls(s.id, dv, s.format));
         break;
@@ -19907,7 +19966,23 @@ const CALLOUT_ICONS = {
 };
 
 const md = new marked.Marked({ gfm: true, breaks: true });
-const wikiLabel = t => t.alias || t.target.replace(/#\^?/, ' > ').replace(/^ > /, '');
+// Obsidian (and Live Preview) strike only ~~two tildes~~; GFM also strikes ~one~ (H~2~O).
+md.use({ tokenizer: { del(src) {
+  const m = /^~~(?=[^\s~])([\s\S]*?[^\s~])~~(?!~)/.exec(src);
+  if (m) return { type: 'del', raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) };
+  const run = /^~+/.exec(src);
+  return run ? { type: 'text', raw: run[0], text: run[0] } : false;
+},
+// A bare address never takes trailing ">" ("\<https://x.y>" is escaped: plain "<", then the link, then ">").
+url(src) {
+  const t = marked.Tokenizer.prototype.url.call(this, src), end = t && /^[^]*?(?=>+$)/.exec(t.raw);
+  return end && end[0] ? marked.Tokenizer.prototype.url.call(this, end[0]) : t;
+} } });
+let headingText = null;   // set by the heading extension for the renderer call that follows it
+// Shown text of parsed inline tokens (reference links already resolved), as headingInline reads it.
+const inlineTokenText = tokens => tokens.map(t => t.type === 'wikiLink' ? wikiLabel(t) : t.type === 'tag' ? '#' + t.tag : t.type === 'br' ? ' '
+  : ['image', 'wikiEmbed', 'html', 'comment', 'blockId'].includes(t.type) ? '' : t.tokens ? inlineTokenText(t.tokens) : inlineText(t.text ?? t.raw)).join('');
+const wikiLabel = t => t.alias || t.target.replace(/#\^?/g, ' > ').replace(/^ > /, '') || t.target;   // [[#]] reads "#", never an invisible link
 
 function renderListItem(text, task, checked, span) {
   const source = span ? ` data-list-start="${span[0]}" data-list-end="${span[1]}"` : '';
@@ -19917,15 +19992,39 @@ function renderListItem(text, task, checked, span) {
 
 md.use({
   extensions: [
-    { // Obsidian block identifier at the end of a line
+    { // Obsidian block identifier at the end of a line, or on the last line of a paragraph ("text\n^id", as blockOf reads it)
       name: 'blockId', level: 'inline',
-      start: src => { const m = src.match(/ \^[A-Za-z0-9-]+(?=\s*(?:\n|$))/); return m ? m.index : undefined; },
-      tokenizer(src) { const m = src.match(/^ \^([A-Za-z0-9-]+)(?=\s*(?:\n|$))/); if (m) return { type: 'blockId', raw: m[0], id: m[1] }; },
+      start: src => { const m = src.match(/ \^[A-Za-z0-9-]+(?=\s*(?:\n|$))|\n\^[A-Za-z0-9-]+[ \t]*$/); return m ? m.index : undefined; },
+      tokenizer(src) { const m = src.match(/^ \^([A-Za-z0-9-]+)(?=\s*(?:\n|$))|^\n\^([A-Za-z0-9-]+)[ \t]*$/); if (m) return { type: 'blockId', raw: m[0], id: m[1] || m[2] }; },
       renderer: t => `<span class="mx-block-id" data-block-id="${escapeHtml(t.id)}"></span>`,
+    },
+    { // "^id" alone between blank lines names the block above it (a table, list or quote); hidden like other IDs
+      name: 'blockIdAlone', level: 'block',
+      tokenizer(src) { const m = src.match(/^ {0,3}\^([A-Za-z0-9-]+)[ \t]*(?:\n[ \t]*(?:\n|$)|$)/); if (m) return { type: 'blockIdAlone', raw: m[0], id: m[1] }; },
+      renderer: t => `<span class="mx-block-id" data-block-id="${escapeHtml(t.id)}" data-alone=""></span>`,
+    },
+    // Footnotes [^1] and "[^1]: text": as reference links they became a link to a note named after the text.
+    { // "[^label]: text", continued by indented lines; shown where it is written
+      name: 'footnoteDef', level: 'block',
+      start: src => { const m = src.match(/\n {0,3}\[\^[^\]\s]+\]:/); return m ? m.index + 1 : undefined; },
+      tokenizer(src) {
+        const m = src.match(/^ {0,3}\[\^([^\]\s]+)\]:[ \t]*([^\n]*(?:\n(?: {4}|\t)[^\n]*)*)(?:\n|$)/);
+        if (!m) return;
+        (this.lexer.footnotes ??= new Set()).add(m[1]);   // blocks are all read before inline text, so refs can check this
+        return { type: 'footnoteDef', raw: m[0], label: m[1], tokens: this.lexer.inlineTokens(m[2].replace(/\n(?: {4}|\t)/g, '\n')) };
+      },
+      renderer(t) { return `<div class="footnote-def" dir="auto"><sup>${escapeHtml(t.label)}</sup> ${this.parser.parseInline(t.tokens)}</div>\n`; },
+    },
+    { // [^label] with a definition; without one it stays text, like a regex [^a-z]
+      name: 'footnoteRef', level: 'inline',
+      start: src => { const i = src.indexOf('[^'); return i < 0 ? undefined : i; },
+      tokenizer(src) { const m = src.match(/^\[\^([^\]\s]+)\]/); if (m && this.lexer.footnotes?.has(m[1])) return { type: 'footnoteRef', raw: m[0], label: m[1] }; },
+      renderer: t => `<sup class="footnote-ref" data-footnote="${escapeHtml(t.label)}">${escapeHtml(t.label)}</sup>`,
     },
     { // %% comments %% spanning lines
       name: 'commentBlock', level: 'block',
-      start: src => src.match(/^%%/m)?.index,
+      // Marked passes src minus its first character, so a "^%%" at index 0 may be mid-line ("`%%`"): only a "%%" after a newline counts.
+      start: src => { const i = src.indexOf('\n%%'); return i < 0 ? undefined : i + 1; },
       tokenizer(src) { const m = src.match(/^%%[\s\S]*?%%[ \t]*(?:\n|$)/); if (m) return { type: 'commentBlock', raw: m[0] }; },
       renderer: () => '',
     },
@@ -19940,7 +20039,8 @@ md.use({
       start: src => src.indexOf('![[') < 0 ? undefined : src.indexOf('![['),
       tokenizer(src) {
         const m = src.match(/^!\[\[([^\[\]\n|]+?)(?:\|([^\[\]\n]*?))?\]\]/);
-        if (m) return { type: 'wikiEmbed', raw: m[0], target: m[1].replace(/\\$/, '').trim(), alias: m[2] };
+        const target = m && m[1].replace(/\\$/, '').trim();   // ![[ |100]] has no target: plain text, as in Live Preview
+        if (target) return { type: 'wikiEmbed', raw: m[0], target, alias: m[2] };
       },
       renderer: t => `<span class="internal-embed" data-embed="${escapeHtml(t.target)}"${t.alias ? ` data-alias="${escapeHtml(t.alias)}"` : ''}></span>`,
     },
@@ -19949,7 +20049,8 @@ md.use({
       start: src => src.indexOf('[[') < 0 ? undefined : src.indexOf('[['),
       tokenizer(src) {
         const m = src.match(/^\[\[([^\[\]\n|]+?)(?:\|([^\[\]\n]*?))?\]\]/);
-        if (m) return { type: 'wikiLink', raw: m[0], target: m[1].replace(/\\$/, '').trim(), alias: m[2] };
+        const target = m && m[1].replace(/\\$/, '').trim();   // [[ ]] / [[ |x]] has no target: plain text, as in Live Preview
+        if (target) return { type: 'wikiLink', raw: m[0], target, alias: m[2] };
       },
       renderer(t) {
         const shown = wikiLabel(t);
@@ -19968,42 +20069,57 @@ md.use({
     { // #tag (not #123, not inside words)
       name: 'tag', level: 'inline',
       start(src) { const m = src.match(/(^|[\s(])#[^\s#]/); return m ? m.index + m[1].length : undefined; },
-      tokenizer(src) {
-        const m = src.match(TAG_AT_START);
-        if (m) return { type: 'tag', raw: m[0], tag: m[1] };
+      // start() sees the text minus its first character, so "a#b" reaches here too: the text before must end in a space or "("
+      // (so not right after **bold** or a link: "**b**#t" is no tag in the tag pane either). Code counts as a space, as in noteTags.
+      // Inside markup ("**#t**", "==#t==") nothing comes before it, so it is a tag, like in Obsidian.
+      tokenizer(src, tokens) {
+        const m = src.match(TAG_AT_START), prev = tokens?.[tokens.length - 1];
+        if (m && !(prev?.type !== 'codespan' && /[^\s(]$/.test(prev?.raw || ''))) return { type: 'tag', raw: m[0], tag: m[1] };
       },
       renderer: t => `<a href="#" class="tag" data-tag="${escapeHtml(t.tag)}">#${escapeHtml(t.tag)}</a>`,
+    },
+    { // The line break of a multi-line setext heading ("Sub\nline\n---") is a <br> (breaks: true), which Marked's plain-text
+      // pass for data-heading drops ("Subline"): it counts as a space there, so [[Note#Sub line]] finds the heading.
+      // data-heading is the heading's text (Obsidian): Marked's plain-text pass let extension HTML (#tag, [[link]], ==mark==) into it.
+      name: 'heading',
+      renderer(t) { this.parser.textRenderer.br = () => ' '; headingText = inlineTokenText(t.tokens).trim(); return false; },
     },
   ],
   renderer: {
     heading(text, level, raw) {
+      raw = headingText ?? raw; headingText = null;
       return `<h${level} data-heading="${escapeHtml(raw)}" dir="auto">${text}</h${level}>\n`;
     },
     listitem: renderListItem,
     checkbox(checked) {
       return `<input class="task-list-item-checkbox" type="checkbox"${checked ? ' checked' : ''}>`;
     },
+    // Marked hands over the title and the image alt already HTML-escaped: decode before escaping, or "a & b" shows as "a &amp; b".
     link(href, title, text) {
-      const t = title ? ` title="${escapeHtml(title)}"` : '';
+      const t = title ? ` title="${escapeHtml(inlineText(title))}"` : '';
       const ext = externalUrl(href);
       if (ext) return `<a class="external-link" href="${escapeHtml(ext)}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`;
       return `<a class="internal-link" data-href="${escapeHtml(safeDecode(href || ''))}" data-mdlink="1" href="#"${t}>${text}</a>`;
     },
     image(href, title, text) {
-      const t = title ? ` title="${escapeHtml(title)}"` : '';
-      if (/^[a-z][a-z0-9+.-]*:/i.test(href || '')) return `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}"${t}>`;
-      return `<img data-vault-src="${escapeHtml(safeDecode(href || ''))}" alt="${escapeHtml(text)}"${t}>`;
+      const t = title ? ` title="${escapeHtml(inlineText(title))}"` : '';
+      // ![alt|100](img.png) or ![alt|100x50](…) sets the size, as in Obsidian
+      text = inlineText(text || '');
+      const size = text.match(/^(.*?)\|[ \t]*(\d+)(?:x(\d+))?[ \t]*$/), dim = size ? ` width="${size[2]}"${size[3] ? ` height="${size[3]}"` : ''}` : '';
+      const alt = ` alt="${escapeHtml(size ? size[1].trim() : text)}"${dim}${t}`;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href || '')) return `<img src="${escapeHtml(href)}"${alt}>`;
+      return `<img data-vault-src="${escapeHtml(safeDecode(href || ''))}"${alt}>`;
     },
     blockquote(quote) {
-      // Callout: first line of the quote is "[!type][+-] Optional title"
-      const m = quote.match(/^\s*<p>\[!([\w-]+)\]([+-]?)[ \t]*(.*?)(<br>\n?|<\/p>\n?)/);
+      // Callout: first line of the quote is "[!type|metadata][+-] Optional title" (themes read metadata such as "wide")
+      const m = quote.match(/^\s*<p>\[!([\w-]+)(?:\|([^\]<]*))?\]([+-]?)[ \t]*(.*?)(<br>\n?|<\/p>\n?)/);
       if (!m) return `<blockquote>\n${quote}</blockquote>\n`;
-      const type = m[1].toLowerCase(), fold = m[2];
-      const title = m[3] || (type.charAt(0).toUpperCase() + type.slice(1));
+      const type = m[1].toLowerCase(), meta = (m[2] || '').trim(), fold = m[3];
+      const title = m[4] || (type.charAt(0).toUpperCase() + type.slice(1));
       let rest = quote.slice(m[0].length);
-      if (m[4].startsWith('<br>')) rest = '<p>' + rest;
+      if (m[5].startsWith('<br>')) rest = '<p>' + rest;
       const ic = calloutIcon(type);
-      return `<div data-callout-metadata="" data-callout-fold="${fold}" data-callout="${escapeHtml(type)}" class="callout${fold ? ' is-collapsible' : ''}${fold === '-' ? ' is-collapsed' : ''}">` +
+      return `<div data-callout-metadata="${meta}" data-callout-fold="${fold}" data-callout="${escapeHtml(type)}" class="callout${fold ? ' is-collapsible' : ''}${fold === '-' ? ' is-collapsed' : ''}">` +
         `<div class="callout-title" dir="auto"><div class="callout-icon">${icon(ic)}</div><div class="callout-title-inner">${title}</div>` +
         (fold ? `<div class="callout-fold${fold === '-' ? ' is-collapsed' : ''}">${icon('chevron-right')}</div>` : '') +
         `</div>` + (rest.trim() ? `<div class="callout-content">${rest}</div>` : '') + `</div>\n`;
@@ -20032,8 +20148,9 @@ function externalUrl(href) { href = (href || '').replace(/[\u0000-\u001f\u007f-\
 function safeDecode(s) { try { return decodeURIComponent(s); } catch { return s; } }
 
 function splitFrontmatter(text) {
-  const m = text.match(/^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/);
-  return m ? { yaml: m[1], body: text.slice(m[0].length), offset: m[0].length } : { yaml: null, body: text, offset: 0 };
+  // "---\n---" is empty front matter (Obsidian, and Live Preview's FRONT_RE), not two rules
+  const m = text.match(/^---\n(?:([\s\S]*?)\n)?---[ \t]*(?:\n|$)/);
+  return m ? { yaml: m[1] ?? '', body: text.slice(m[0].length), offset: m[0].length } : { yaml: null, body: text, offset: 0 };
 }
 
 function stripPropertyComment(raw, hashTags = false) {
@@ -20044,12 +20161,15 @@ function stripPropertyComment(raw, hashTags = false) {
   return raw.slice(0, separator.exec(raw)?.index ?? raw.length);
 }
 
+// A property name: letters of any script, digits, _ . - and single spaces between words ("date created", "Автор").
+const PROPERTY_KEY = /^((?!-[ \t])[\p{L}\p{N}_.-]+(?:[ \t]+[\p{L}\p{N}_.-]+)*):/u;
+const PROPERTY_LINE = new RegExp(PROPERTY_KEY.source + /(?:\s+(.*))?\s*$/.source, 'u');
 // Parse only simple scalar and sequence properties; preserve complex YAML as raw text.
 function parseProperties(yaml, only) {
   if (only) {
     // Index a single top-level property even if a different property needs raw YAML rendering.
     return yaml.split(/\n(?=(?!#|-[ \t])\S)/).flatMap(block => {
-      const key = /^([\w.-]+):/.exec(block)?.[1];
+      const key = PROPERTY_KEY.exec(block)?.[1];
       return key?.toLowerCase() === only ? parseProperties(block) || [] : [];
     });
   }
@@ -20075,7 +20195,7 @@ function parseProperties(yaml, only) {
       if (v == null) return null;
       values.push(v); continue;
     }
-    const m = line.match(/^([\w.-]+):(?:\s+(.*))?\s*$/);
+    const m = line.match(PROPERTY_LINE);
     if (!m) return null;
     const raw = (m[2] || '').trim();
     sequenceComment.lastIndex = end;
@@ -20275,15 +20395,41 @@ function inlineCodeChunks(line) {
   chunks.push(line.slice(at)); return chunks;
 }
 
+// Multi-line comments Reading view hides, split as Marked splits them. A %% … %% block starts with "%%" at the start of a
+// line and ends at the first "%%" that closes a line, blank lines inside included; without such a close it is plain text.
+// An HTML block <!-- … --> ends on the line holding "-->". Inline %% … %% stay inside their paragraph, which a heading
+// line always ends, so they hide no heading. Returns the body offset where the comment starting on this line ends, or -1.
+// `cx.none`: an offset after which no %% block closes (keeps many unclosed "%%" lines linear).
+const PCT_BLOCK = /%%[\s\S]*?%%[ \t]*(?:\n|$)/y;
+function commentEnd(body, at, line, cx) {
+  if (line.startsWith('%%') && at < cx.none) {
+    PCT_BLOCK.lastIndex = at;
+    const m = PCT_BLOCK.exec(body);
+    if (m) return at + m[0].length;
+    cx.none = at;
+  }
+  const html = line.match(/^ {0,3}<!--/);
+  if (!html || line.includes('-->', html[0].length)) return -1;
+  const close = body.indexOf('-->', at + line.length), eol = close < 0 ? -1 : body.indexOf('\n', close);
+  return eol < 0 ? body.length + 1 : eol + 1;
+}
+
 // Headings used by [[Note# autocomplete and #heading navigation.
+// An ATX heading may be indented by up to 3 spaces (4 would make it a code block).
+const ATX_HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 function extractHeadings(text) {
   const out = [];
-  let fence = null;
-  for (const line of splitFrontmatter(text).body.split('\n')) {
+  let fence = null, skip = -1, off = 0;
+  const body = splitFrontmatter(text).body, setext = setextHeadings(body), cx = { none: Infinity };
+  for (const line of body.split('\n')) {
+    const at = off; off += line.length + 1;
+    if (at < skip) continue;
     const step = linkFence(line, fence); fence = step.fence;
     if (step.marker || fence) continue;
-    const m = line.match(/^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/);
+    const m = line.match(ATX_HEADING), s = setext.get(at);
     if (m && m[2]) out.push({ level: m[1].length, text: m[2] });
+    else if (s) out.push({ level: s.level, text: s.raw });
+    skip = commentEnd(body, at, line, cx);
   }
   return out;
 }
@@ -20299,15 +20445,37 @@ function markdownRefLinks(text) {
   return links;
 }
 
+// Setext headings ("Title" underlined with === or ---), which Reading view renders as h1/h2: body offset of the first
+// line -> { level, raw }. Marked decides (a "---" under a list item or after a blank line is no heading); top level only.
+function setextHeadings(body) {
+  const out = new Map();
+  if (body.length > 256 * 1024 || !/(?:^|\n)[ \t]*[^ \t\r\n][^\n]*\n {0,3}(?:=+|-+)[ \t]*\r?(?=\n|$)/.test(body)) return out;
+  if (setextHeadings.last?.body === body) return setextHeadings.last.out;
+  try {
+    const { tokens, starts } = previewTokens(body, { blocksOnly: true, deadline: performance.now() + 250 });
+    tokens.forEach((t, i) => {
+      if (t.type === 'heading' && /\n {0,3}(?:=+|-+)[ \t]*\n*$/.test(t.raw)) out.set(starts[i], { level: t.depth, raw: t.text.replace(/\s*\n\s*/g, ' ') });
+    });
+  } catch { /* too slow or unparsable: ATX headings only */ }
+  setextHeadings.last = { body, out };
+  return out;
+}
+
 // Headings with source offsets for the outline; skips frontmatter and fenced code.
 function outlineHeadings(text) {
-  const { body, offset } = splitFrontmatter(text), out = [], links = markdownRefLinks(text);
-  let off = offset, fence = null;
+  const { body, offset } = splitFrontmatter(text), out = [], links = markdownRefLinks(text), setext = setextHeadings(body);
+  let off = offset, fence = null, skip = -1;
+  const cx = { none: Infinity };
   for (const line of body.split('\n')) {
-    const step = linkFence(line, fence); fence = step.fence;
-    if (!step.marker && !fence) {
-      const m = line.match(/^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/);
-      if (m && m[2]) out.push({ level: m[1].length, text: headingInline(m[2], links).text, off });
+    const at = off - offset;
+    if (at >= skip) {
+      const step = linkFence(line, fence); fence = step.fence;
+      if (!step.marker && !fence) {
+        const m = line.match(ATX_HEADING), s = setext.get(at);
+        if (m && m[2]) out.push({ level: m[1].length, text: headingInline(m[2], links).text, off });
+        else if (s) out.push({ level: s.level, text: headingInline(s.raw, links).text, off });
+        skip = commentEnd(body, at, line, cx);
+      }
     }
     off += line.length + 1;
   }
@@ -20383,19 +20551,45 @@ function renderedHeadingText(el) {
   for (const b of copy.querySelectorAll('button, .mx-code-tools')) b.remove();
   return copy.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
 }
+// A heading as Obsidian links to it: characters a link cannot hold (# | ^ : %% [[ ]]) become spaces, so
+// "## Step 1: Setup" is [[Note#Step 1 Setup]].
+const headingLinkText = s => s.replace(/[#|^:]|%%|\[\[|\]\]/g, ' ').replace(/\s+/g, ' ').trim();
+const headingKey = s => headingLinkText(s).toLowerCase();
 function findRenderedHeading(root, sub, partial = false) {
   const want = sub.trim().toLowerCase(), headings = $$('[data-heading]', root);
-  const names = headings.map(h => [renderedHeadingText(h), headingInline(h.dataset.heading).text.toLowerCase(), h.dataset.heading.trim().toLowerCase()]);
-  const at = names.findIndex(n => n.includes(want));
+  const names = headings.map(h => { const n = [renderedHeadingText(h), headingInline(h.dataset.heading).text.toLowerCase(), h.dataset.heading.trim().toLowerCase()]; return [...n, ...n.map(headingKey)]; });
+  const same = (i, w) => names[i].includes(w) || names[i].includes(headingKey(w));
+  // A path (A#B) wins over a heading that only matches once "#" counts as a space ("A: B" is [[Note#A B]]).
+  const path = headingPathIndex(headings.map(h => Number(h.tagName.slice(1)) || 7), same, want);
+  if (path >= 0) return headings[path];
+  const at = names.findIndex((_, i) => same(i, want));
   if (at >= 0) return headings[at];
   return partial ? headings[names.findIndex(n => n.some(s => s.includes(want)))] || null : null;
 }
+// [[Note#A#B]] (Obsidian's heading path): the first heading matching B that has headings matching A (and any earlier
+// parts, in order) among the headings it sits under. Levels in between may be skipped. -1 if none.
+function headingPathIndex(levels, same, want) {
+  const path = want.includes('#') ? want.split('#').map(p => p.trim()).filter(Boolean) : [];
+  if (path.length < 2) return -1;
+  for (let i = 0; i < levels.length; i++) {
+    if (!same(i, path[path.length - 1])) continue;
+    let level = levels[i], k = path.length - 2;
+    for (let j = i - 1; j >= 0 && k >= 0; j--) if (levels[j] < level) { if (same(j, path[k])) k--; level = levels[j]; }
+    if (k < 0) return i;
+  }
+  return -1;
+}
 function findHeading(text, sub) {
-  const want = sub.trim().toLowerCase();
-  return outlineHeadings(text).find(h => h.text.toLowerCase() === want ||
-    text.slice(h.off).split('\n', 1)[0].replace(/^#{1,6}[ \t]+/, '').replace(/[ \t]+#+[ \t]*$/, '').trim().toLowerCase() === want);
+  const want = sub.trim().toLowerCase(), heads = outlineHeadings(text);
+  const same = (i, w) => [heads[i].text, text.slice(heads[i].off).split('\n', 1)[0].replace(/^ {0,3}#{1,6}[ \t]+/, '').replace(/[ \t]+#+[ \t]*$/, '')]
+    .some(h => h.trim().toLowerCase() === w || headingKey(h) === headingKey(w));
+  const path = headingPathIndex(heads.map(h => h.level), same, want);   // a path wins, as in findRenderedHeading
+  return heads[path >= 0 ? path : heads.findIndex((_, i) => same(i, want))];
 }
 
+// An inline #tag after a space or "(", also as the first thing inside **bold**, *italic*, ==mark== or ~~strike~~
+// ("**#t**" is a tag in Reading view and Obsidian; "**b**#t" is not: the markup run must follow a space too).
+const TAG_IN_MARKUP_G = new RegExp('[\\s(](?:[*_]{1,3}|==|~~)?#(' + TAG_BODY + ')', 'gu');
 // Tags of one note: frontmatter tags/tag plus inline #tags outside code and %%comments%%.
 function noteTags(text) {
   const out = new Set(), { yaml, body } = splitFrontmatter(text);
@@ -20407,7 +20601,7 @@ function noteTags(text) {
     if (fence || !line.includes('#') && !line.includes('%%')) continue;
     let kept = '';
     inlineCodeChunks(line).filter((_, i) => i % 2 === 0).join(' ').replace(/\]\([^)]*\)/g, ']').split('%%').forEach((part, i) => { if (i) comment = !comment; if (!comment) kept += ' ' + part; });
-    for (const m of kept.matchAll(TAG_INLINE_G)) out.add(m[1]);
+    for (const m of kept.matchAll(TAG_IN_MARKUP_G)) out.add(m[1]);
   }
   return [...out];
 }
@@ -20552,9 +20746,12 @@ function createRank(readBlocks, readHeading) {
   }
   const stem = t => /^[а-я]+$/.test(t) ? russian(t) : /^[a-z]+$/.test(t) ? english(t) : t;
   function layoutSwap(raw) {
-    const en = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.", ru = 'ёйцукенгшщзхъфывапролджэячсмитьбю';
+    // The tail pairs are the shifted punctuation keys that type capital Russian letters (Shift+, = Б, Shift+; = Ж, ...).
+    const en = "`qwertyuiop[]asdfghjkl;'zxcvbnm,." + '~{}:"<>', ru = 'ёйцукенгшщзхъфывапролджэячсмитьбю' + 'ЁХЪЖЭБЮ';
     const src = /[а-яё]/i.test(raw) ? ru : en, dst = src === ru ? en : ru;
     const swapped = Array.from(raw, c => {
+      const k = src.indexOf(c, 33);
+      if (k >= 0) return dst[k];
       const i = src.indexOf(c.toLowerCase());
       return i < 0 ? c : c !== c.toLowerCase() ? dst[i].toUpperCase() : dst[i];
     }).join('');
@@ -21493,11 +21690,15 @@ onmessage = ({data:{path,text,index,q}}) => postMessage(Rank.score(Rank.prepareD
       }
       return i;
     }
-    const start = boundary(Math.max(offset,(rank?.from ?? -1)-50)), end = boundary(Math.min(text.length,start+160));
+    // Show 50 chars before the match, fewer when that would push the end of a multi-word match out of the 160-char window.
+    const from = rank?.from ?? -1, lead = from >= 0 && rank.to > from ? Math.max(10, Math.min(50, 155-(rank.to-from))) : 50;
+    const start = boundary(Math.max(offset,from-lead)), end = boundary(Math.min(text.length,start+160));
     let out = '', at = start;
-    for (const [s,e] of rank?.highlights || []) {
+    for (let [s,e] of rank?.highlights || []) {
       if (s >= end) break;
-      if (s < at || e <= s) continue;
+      // A highlight that overlaps the previous one (docker + docker-compose) or begins before the window keeps its visible rest.
+      s = Math.max(s,at);
+      if (e <= s) continue;
       out += escapeHtml(text.slice(at,s)) + '<span class="suggestion-highlight">' + escapeHtml(text.slice(s,Math.min(e,end))) + '</span>';
       at = Math.min(e,end);
     }
@@ -21587,8 +21788,13 @@ const Query = {
   },
   // Which engine answers `q`: Exact when the mode says so, when the query uses exact syntax, or when a toggle is on.
   plan(q, cfg) {
-    const parsed = cfg.regex ? this.parseRegex(q) : this.parse(q);
-    const why = [...(cfg.mode === 'exact' ? ['mode button'] : []), ...parsed.reasons,
+    let parsed = cfg.regex ? this.parseRegex(q) : this.parse(q);
+    // Fuzzy ranks words; a query of only emoji or symbols ("🙂", "->") has none, so it is matched as written.
+    // A leading "-" there is part of the symbol ("--", "->"), not an exclusion: "-" alone or "--" parsed to nothing at all.
+    const loose = !cfg.regex && !Rank.prepareQuery(q).terms.length && parsed.reasons.every(r => r === '- exclusion');
+    const symbols = loose && (cfg.mode !== 'exact' || !parsed.alts.length);
+    if (symbols && (parsed.reasons.length || !parsed.alts.length)) parsed = { ...parsed, reasons: [], alts: [[{ kind: 'text', val: q, neg: false }]] };
+    const why = [...(cfg.mode === 'exact' ? ['mode button'] : []), ...(symbols ? ['no words'] : []), ...parsed.reasons,
       ...[cfg.matchCase && 'Aa', cfg.wholeWord && 'whole word', cfg.regex && 'regex'].filter(Boolean)];
     return { exact: why.length > 0, why, parsed };
   },
@@ -21910,7 +22116,12 @@ onmessage = ({data}) => {
       rows.push({ ls, le, line, start: s, end: e, hits: [[s, Math.min(e, le)]] });
     }
     return rows.map(r => {
-      const a = Math.max(r.ls, r.start - 60), b = Math.min(r.le, Math.max(r.hits[0][1], r.start) + 100), segs = [];
+      // A long hit (e.g. /.+/ on a huge line) is cut at 400 chars; the edges never split a surrogate pair.
+      const low = i => /[\uDC00-\uDFFF]/.test(text[i] || '');
+      let a = Math.max(r.ls, r.start - 60), b = Math.min(r.le, Math.max(r.hits[0][1], r.start) + 100, r.start + 400);
+      if (a > r.ls && low(a)) a--;
+      if (b < r.le && low(b)) b++;
+      const segs = [];
       let p = a;
       for (const [hs, he] of r.hits) {
         if (hs >= b) break;
@@ -21937,9 +22148,42 @@ const Paste = {
     if (!this.converter) {
       this.converter = new TurndownBundle.TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*', strongDelimiter: '**', hr: '---', linkStyle: 'inlined' });
       this.converter.use(TurndownBundle.gfm);
-      this.converter.addRule('wikiLink', { filter: node => node.nodeName === 'A' && node.classList.contains('internal-link') && !!node.dataset.href, replacement: (content, node) => `[[${node.dataset.href}${content && content !== node.dataset.href ? '|' + content : ''}]]` });
+      // Turndown leaves literal text that Markdown or Obsidian reads as markup: "<div>" and "<!-- -->" became raw HTML,
+      // "&amp;" an entity, "%%" a comment that hides the rest of the note, "==x==" a highlight, "~x~" strikethrough, "1)" a list.
+      const escape = this.converter.escape.bind(this.converter);
+      // Turndown's own escapes ("\~~~", "\===") stay as pairs.
+      this.converter.escape = s => escape(s).replace(/\\[\s\S]|<(?=[A-Za-z\/!?])|&(?=#?\w+;)|%(?=%)|(?<=%)%|=(?==)|(?<==)=|~/g, t => t[0] === '\\' ? t : '\\' + t)
+        .replace(/^(\d+)\)(?=[ \t]|$)/, '$1\\)');
+      // The GFM plugin writes ~one tilde~, which Obsidian does not show as strikethrough.
+      this.converter.addRule('strike', { filter: ['del', 's', 'strike'], replacement: content => content.trim() ? '~~' + content + '~~' : content });
+      // Turndown pads list markers to 4 columns ("-   item", "[x]  done"); Obsidian writes "- item" and "- [x] done".
+      this.converter.addRule('listItem', { filter: 'li', replacement: (content, node, options) => {
+        const list = node.parentNode, start = Number(list.getAttribute('start')) || 1;
+        const prefix = list.nodeName === 'OL' ? (start + Array.prototype.indexOf.call(list.children, node)) + '. ' : options.bulletListMarker + ' ';
+        content = content.replace(/^\n+/, '').replace(/\n+$/, /\n$/.test(content) ? '\n' : '').replace(/^(\[[ x]\]) +/, '$1 ').replace(/^ +/, '');
+        return prefix + content.replace(/\n(?=[^\n])/g, '\n' + ' '.repeat(prefix.length)) + (node.nextSibling ? '\n' : '');
+      } });
+      this.converter.addRule('wikiLink', { filter: node => node.nodeName === 'A' && node.classList.contains('internal-link') && !!node.dataset.href, replacement: (content, node) => {
+        // The alias is the link's plain text: Markdown escapes ("my\_note") would show inside [[...|...]].
+        const text = node.textContent.replace(/\s+/g, ' ').trim().replace(/\]\]|\|/g, ' ');
+        return `[[${node.dataset.href}${text && text !== node.dataset.href ? '|' + text : ''}]]`;
+      } });
+      // A link around a picture (pictures are not pasted) or around nothing would be an invisible "[](url)".
+      this.converter.addRule('emptyLink', { filter: node => node.nodeName === 'A' && !node.textContent.trim(), replacement: content => content });
     }
-    return this.converter.turndown(node);
+    for (const cell of $$('td, th', node)) {   // a row is one line: <br> becomes a space, '|' is protected from Turndown's escaping
+      if (!node.contains(cell)) continue;   // a cell of a nested table, already flattened below
+      // A table inside a cell (e-mail layouts) is its cells' text; paragraphs, divs and lists inside a cell (Confluence,
+      // Notion, Google Docs) would put line breaks in the row.
+      for (const inner of $$('table', cell).reverse()) inner.replaceWith(...$$('caption, td, th', inner).flatMap(c => [' ', ...c.childNodes, ' ']));
+      for (const block of $$('p, div, ul, ol, li, h1, h2, h3, h4, h5, h6, blockquote, pre, dl, dt, dd, section, article', cell).reverse()) block.replaceWith(' ', ...block.childNodes, ' ');
+      for (const br of $$('br', cell)) br.replaceWith(' ');
+      // A '|' in a link address would end the cell ("[x](https://a|b)" splits the row); %7C is the same address.
+      for (const a of $$('a[href]', cell)) a.setAttribute('href', a.getAttribute('href').replace(/\|/g, '%7C'));
+      const walk = node.ownerDocument.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) n.data = n.data.replace(/\|/g, '').replace(/\n/g, ' ');
+    }
+    return this.converter.turndown(node).replace(//g, '\\|');
   },
 
   // Plain text -> Markdown that renders as exactly that text (see AGENTS.md for the rules).
@@ -21960,6 +22204,16 @@ const Paste = {
     }).join('\n');
   },
 
+  // The text of clipboard HTML, for a clipboard without text/plain: <br> and block ends are line breaks.
+  plain(html) {
+    if (!html) return '';
+    const body = new DOMParser().parseFromString(DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'script', 'template'] }), 'text/html').body;
+    for (const br of $$('br', body)) br.replaceWith('\n');
+    for (const el of $$('p, div, li, tr, h1, h2, h3, h4, h5, h6, pre, blockquote, dt, dd, table, ul, ol', body)) el.append('\n');
+    for (const cell of $$('td, th', body)) if (cell.nextElementSibling) cell.append('\t');
+    return body.textContent.replace(/[ \t]*\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\s+$/g, '');
+  },
+
   markdown(html) {
     if (!html || html.length > 1024 * 1024) return null;
     const clean = DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'meta', 'link', 'img', 'script', 'iframe', 'object', 'svg', 'math'] });
@@ -21967,12 +22221,40 @@ const Paste = {
     const body = doc.body;
     const only = body.children.length === 1 && body.firstElementChild;
     if (only?.tagName === 'DIV' && /font-family\s*:[^;]*(?:consolas|monospace|courier)/i.test(only.getAttribute('style') || '')) return null;
+    // Google Docs wraps the whole copy in <b style="font-weight:normal">: that is not bold.
+    for (const b of $$('b, strong', body)) {
+      const w = b.style.fontWeight;
+      if (w === 'normal' || w === 'lighter' || (Number(w) && Number(w) < 600)) b.replaceWith(...b.childNodes);
+    }
+    // ...and marks bold, italic and strikethrough with styled <span>s, which would paste as plain text.
+    for (const span of $$('span[style]', body).reverse()) {
+      if (!span.textContent.trim()) continue;
+      const s = span.style, w = s.fontWeight, wrap = [];
+      if ((w === 'bold' || w === 'bolder' || Number(w) >= 600) && !span.closest('b, strong, h1, h2, h3, h4, h5, h6, th')) wrap.push('strong');
+      if (s.fontStyle === 'italic' && !span.closest('i, em')) wrap.push('em');
+      if (/line-through/.test(s.textDecoration || s.textDecorationLine) && !span.closest('s, del, strike')) wrap.push('del');
+      if (!wrap.length) continue;
+      const els = wrap.map(tag => doc.createElement(tag));   // replacing the span lets touching runs merge below
+      els.reduce((outer, inner) => (outer.append(inner), inner)).append(...span.childNodes);
+      span.replaceWith(els[0]);
+    }
     if (!body.querySelector('a, b, strong, i, em, s, del, strike, h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, pre, code, hr, p[class*="MsoListParagraph"]')) return null;
     for (const p of $$('p[class*="MsoListParagraph"]', body)) {
-      p.textContent = p.textContent.replace(/^\s*[·•\u00b7]\s*/, '');
-      const ul = doc.createElement('ul'), li = doc.createElement('li');
+      // Word's typed marker ("·", "o", "§", "Ø", "1.", "a." or "iv.") is dropped without losing the item's formatting; "1." items make a
+      // numbered list and consecutive items one tight list (nesting levels are flattened).
+      const m = p.textContent.match(/^[\s ]*(?:(\d+)[.)]|(?:[a-zA-Z]|[ivxIVX]{1,5})[.)]|[·•o§▪\-–Øü➢])[\s ]+/);
+      let cut = m ? m[0].length : 0;
+      const walk = doc.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t && cut > 0; t = walk.nextNode()) { const k = Math.min(cut, t.data.length); t.data = t.data.slice(k); cut -= k; }
+      const kind = m?.[1] ? 'OL' : 'UL', li = doc.createElement('li');
+      let list = p.previousElementSibling;
+      if (list?.nodeName !== kind || !list.hasAttribute('data-mso')) {
+        list = doc.createElement(kind); list.setAttribute('data-mso', '');
+        if (m?.[1]) list.setAttribute('start', m[1]);
+        p.before(list);
+      }
       while (p.firstChild) li.append(p.firstChild);
-      ul.append(li); p.replaceWith(ul);
+      list.append(li); p.replaceWith();
     }
     const tables = $$('table', body), cells = tables.length === 1 ? $$('td, th', tables[0]) : [];
     if (cells.length === 1 && body.textContent.trim() === cells[0].textContent.trim()) {   // one copied cell is its text, not a 1x1 table
@@ -21980,15 +22262,62 @@ const Paste = {
       while (cells[0].firstChild) box.append(cells[0].firstChild);
       try { return this.toMarkdown(box) || null; } catch (e) { return null; }
     }
-    for (const col of $$('colgroup', body)) col.replaceWith();   // Excel's <col> before the rows hides the header row from the GFM plugin
-    for (const cell of $$('td, th', body)) {   // a row is one line: <br> becomes a space, '|' is protected from Turndown's escaping
-      for (const br of $$('br', cell)) br.replaceWith(' ');
-      const walk = doc.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      for (let n = walk.nextNode(); n; n = walk.nextNode()) n.data = n.data.replace(/\|/g, '\uE000');
+    for (const pre of $$('pre', body)) {   // GitHub and many sites put code in <pre> without <code>; Turndown fences only <pre><code>
+      for (const br of $$('br', pre)) br.replaceWith('\n');
+      // Sites that draw each code line as a <div> would run the lines together: every block is its own line.
+      for (const block of $$('div, p, li, tr', pre).reverse()) {
+        const prev = block.previousSibling, next = block.nextSibling;
+        block.replaceWith(prev && !/\n$/.test(prev.textContent) ? '\n' : '', ...block.childNodes, next && !/^\n/.test(next.textContent) ? '\n' : '');
+      }
+      if (pre.firstChild?.nodeName === 'CODE' && pre.childNodes.length === 1) continue;
+      const code = doc.createElement('code');
+      while (pre.firstChild) code.append(pre.firstChild);
+      pre.append(code);
     }
+    // Inline code cannot hold formatting or links: "`a**b**`" would show the asterisks. Its text is pasted as is.
+    for (const code of $$('code', body)) if (!code.closest('pre') && code.querySelector('*')) code.textContent = code.textContent;
+    // <b>a</b><b>b</b> would become **a****b**, which renders as "a****b": touching runs of one style are merged.
+    const style = el => ({ B: 'b', STRONG: 'b', I: 'i', EM: 'i', S: 's', DEL: 's', STRIKE: 's', CODE: 'code' })[el?.nodeName];
+    // Merging can make new touching runs inside (<b><i>a</i></b><b><i>b</i></b>): repeat until nothing merges.
+    for (let again = true, round = 0; again && round < 20; round++) {
+      again = false;
+      for (const el of $$('b, strong, i, em, s, del, strike, code', body).reverse()) {
+        const next = el.nextSibling;
+        if (el.isConnected && style(next) === style(el) && !el.closest('pre')) { el.append(...next.childNodes); next.remove(); again = true; }
+      }
+    }
+    for (const br of $$('h1 br, h2 br, h3 br, h4 br, h5 br, h6 br', body)) br.replaceWith(' ');   // a heading is one line: "# a  \nb" ends it at the break
+    for (const col of $$('colgroup', body)) col.replaceWith();   // Excel's <col> before the rows hides the header row from the GFM plugin
     for (const table of tables) {
+      // A cell spanning columns becomes that many cells; a header shorter than the rows would drop their extra columns.
+      for (const cell of $$('td[colspan], th[colspan]', table)) {
+        const n = Math.min(Number(cell.getAttribute('colspan')) || 1, 100);
+        for (let i = 1; i < n; i++) {   // ...each spanning the same rows, so the rows below keep their columns
+          const add = doc.createElement(cell.tagName);
+          if (cell.hasAttribute('rowspan')) add.setAttribute('rowspan', cell.getAttribute('rowspan'));
+          cell.after(add);
+        }
+        cell.removeAttribute('colspan');
+      }
+      // A cell spanning rows leaves an empty cell in the rows below, or their cells would shift one column left.
+      const pending = [];   // column -> rows still covered by a rowspan above
+      for (const tr of $$('tr', table).filter(tr => tr.closest('table') === table)) {
+        let col = 0;
+        const fill = before => { const td = doc.createElement('td'); before ? before.before(td) : tr.append(td); pending[col]--; col++; };
+        for (const cell of [...tr.children].filter(c => c.nodeName === 'TD' || c.nodeName === 'TH')) {
+          while (pending[col] > 0) fill(cell);
+          const span = Math.min(Number(cell.getAttribute('rowspan')) || 1, 1000);
+          if (span > 1) pending[col] = span - 1;
+          cell.removeAttribute('rowspan'); col++;
+        }
+        while (pending.slice(col).some(n => n > 0)) { if (pending[col] > 0) fill(null); else { tr.append(doc.createElement('td')); col++; } }
+      }
+      // A caption before the rows, or a first row mixing <td> and <th> (an empty corner cell), kept the whole table
+      // as raw HTML: the caption becomes a paragraph above it and every cell of the first row a header.
+      const caption = table.querySelector(':scope > caption');
+      if (caption) { const p = doc.createElement('p'); p.append(...caption.childNodes); caption.remove(); table.before(p); }
       const first = table.querySelector('tr');
-      if (first && !first.querySelector('th')) {
+      if (first && [...first.children].some(c => c.tagName === 'TD')) {
         for (const cell of Array.from(first.children)) {
           if (cell.tagName !== 'TD') continue;
           const th = doc.createElement('th');
@@ -21997,23 +22326,33 @@ const Paste = {
         }
       }
     }
-    try { return this.toMarkdown(body).replace(/\uE000/g, '\\|'); } catch (e) { console.warn('Rich paste failed', e); return null; }
+    try { return this.toMarkdown(body); } catch (e) { console.warn('Rich paste failed', e); return null; }
   },
 };
 
 /* ===== src/js/56-diff.js ===== */
-/* ---------- line diff for recovery history ---------- */
 function diffLines(oldText, newText) {
   const a = oldText.split('\n'), b = newText.split('\n'), n = a.length, m = b.length;
   const result = [];
-  if (n * m > 4000000 || n > 5000 || m > 5000) {
-    let start = 0, end = 0;
-    while (start < n && start < m && a[start] === b[start]) start++;
-    while (end < n - start && end < m - start && a[n - 1 - end] === b[m - 1 - end]) end++;
-    a.slice(0, start).forEach(text => result.push({ op: ' ', text }));
-    a.slice(start, n - end).forEach(text => result.push({ op: '-', text }));
-    b.slice(start, m - end).forEach(text => result.push({ op: '+', text }));
-    a.slice(n - end).forEach(text => result.push({ op: ' ', text }));
+  let start = 0, end = 0;
+  while (start < n && start < m && a[start] === b[start]) start++;
+  while (end < n - start && end < m - start && a[n - 1 - end] === b[m - 1 - end]) end++;
+  for (let i = 0; i < start; i++) result.push({ op: ' ', text: a[i] });
+  const mid = diffMiddle(a.slice(start, n - end), b.slice(start, m - end));
+  for (const r of mid) result.push(r);
+  for (let i = n - end; i < n; i++) result.push({ op: ' ', text: a[i] });
+  return result;
+}
+
+// Middle part after trimming the common prefix/suffix: full LCS when small, Myers O(ND) with a capped
+// edit distance for long notes, and only beyond that cap "all removed, all added".
+function diffMiddle(a, b) {
+  const n = a.length, m = b.length, result = [];
+  if (!n || !m || n * m > 4000000) {
+    const mine = n && m ? diffMyers(a, b) : null;
+    if (mine) return mine;
+    a.forEach(text => result.push({ op: '-', text }));
+    b.forEach(text => result.push({ op: '+', text }));
     return result;
   }
   const rows = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
@@ -22027,15 +22366,67 @@ function diffLines(oldText, newText) {
   return result;
 }
 
+function diffMyers(a, b) {
+  const n = a.length, m = b.length;
+  const cap = Math.min(n + m, Math.max(50, Math.min(2000, Math.floor(50000000 / (n + m)))));
+  const off = cap + 1, v = new Int32Array(2 * cap + 3), trace = [];
+  let found = -1;
+  for (let d = 0; d <= cap && found < 0; d++) {
+    trace.push(v.slice(off - d - 1, off + d + 2));
+    for (let k = -d; k <= d; k += 2) {
+      let x = k === -d || (k !== d && v[off + k - 1] < v[off + k + 1]) ? v[off + k + 1] : v[off + k - 1] + 1;
+      let y = x - k;
+      while (x < n && y < m && a[x] === b[y]) { x++; y++; }
+      v[off + k] = x;
+      if (x >= n && y >= m) { found = d; break; }
+    }
+  }
+  if (found < 0) return null;
+  const out = [];
+  let x = n, y = m;
+  for (let d = found; d >= 0; d--) {
+    const t = trace[d], o = d + 1, k = x - y;
+    const pk = k === -d || (k !== d && t[o + k - 1] < t[o + k + 1]) ? k + 1 : k - 1;
+    const px = d ? t[o + pk] : 0, py = px - pk;
+    while (x > px && y > py) { out.push({ op: ' ', text: a[x - 1] }); x--; y--; }
+    if (d) { if (x === px) out.push({ op: '+', text: b[y - 1] }); else out.push({ op: '-', text: a[x - 1] }); }
+    x = px; y = py;
+  }
+  return out.reverse();
+}
+
 /* ===== src/js/57-daily.js ===== */
-/* ---------- Obsidian daily-note date formats ---------- */
+/* ---------- Obsidian daily-note date formats ----------
+   moment.js format tokens in the English locale (week starts Sunday, week 1 contains Jan 1; W/G = ISO weeks),
+   [literal] and \x escapes, and the L/LL/LT… locale shortcuts. Unknown letters stay as they are. */
+const MOMENT_LOCALE = { LTS: 'h:mm:ss A', LT: 'h:mm A', LLLL: 'dddd, MMMM D, YYYY h:mm A', LLL: 'MMMM D, YYYY h:mm A', LL: 'MMMM D, YYYY', L: 'MM/DD/YYYY',
+  llll: 'ddd, MMM D, YYYY h:mm A', lll: 'MMM D, YYYY h:mm A', ll: 'MMM D, YYYY', l: 'M/D/YYYY' };
 function dailyFormat(format, date = new Date()) {
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const pad = n => String(n).padStart(2, '0'), day = date.getDate();
-  const suffix = day % 100 >= 11 && day % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
-  const tokens = { YYYY: String(date.getFullYear()), YY: String(date.getFullYear()).slice(-2), MMMM: months[date.getMonth()], MMM: months[date.getMonth()].slice(0, 3), MM: pad(date.getMonth() + 1), M: date.getMonth() + 1, DD: pad(day), Do: day + suffix, D: day, dddd: days[date.getDay()], ddd: days[date.getDay()].slice(0, 3), HH: pad(date.getHours()), H: date.getHours(), mm: pad(date.getMinutes()), ss: pad(date.getSeconds()) };
-  return String(format).replace(/\[([^\]]*)\]|YYYY|MMMM|dddd|MMM|ddd|YY|MM|DD|Do|HH|mm|ss|M|D|H/g, (match, literal) => literal != null ? literal : tokens[match]);
+  const pad = (n, w = 2) => String(n).padStart(w, '0'), ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+  const y = date.getFullYear(), mo = date.getMonth(), day = date.getDate(), wd = date.getDay(), hr = date.getHours();
+  const dayNo = (yy, mm, dd) => Date.UTC(yy, mm, dd) / 864e5;   // calendar days, immune to DST
+  const doy = dayNo(y, mo, day) - dayNo(y, 0, 1) + 1;
+  // Locale week (en): the Sun-Sat week holding Jan 1 is week 1; its year is the year of the week's Saturday.
+  const sun = dayNo(y, mo, day) - wd, wy = new Date((sun + 6) * 864e5).getUTCFullYear(), j1 = dayNo(wy, 0, 1);
+  const wk = Math.floor((sun - (j1 - new Date(j1 * 864e5).getUTCDay())) / 7) + 1;
+  // ISO week: the Mon-Sun week holding the year's first Thursday is week 1.
+  const thu = dayNo(y, mo, day) + 3 - (wd + 6) % 7, iy = new Date(thu * 864e5).getUTCFullYear(), iw = Math.floor((thu - dayNo(iy, 0, 1)) / 7) + 1;
+  const off = -date.getTimezoneOffset(), zone = sep => (off < 0 ? '-' : '+') + pad(Math.floor(Math.abs(off) / 60)) + sep + pad(Math.abs(off) % 60);
+  const tokens = { YYYY: pad(y, 4), YY: pad(y % 100), Y: String(y), gggg: pad(wy, 4), gg: pad(wy % 100), GGGG: pad(iy, 4), GG: pad(iy % 100),
+    Q: Math.floor(mo / 3) + 1, Qo: ord(Math.floor(mo / 3) + 1),
+    MMMM: months[mo], MMM: months[mo].slice(0, 3), MM: pad(mo + 1), M: mo + 1, Mo: ord(mo + 1),
+    DDDD: pad(doy, 3), DDD: doy, DDDo: ord(doy), DD: pad(day), D: day, Do: ord(day),
+    dddd: days[wd], ddd: days[wd].slice(0, 3), dd: days[wd].slice(0, 2), d: wd, do: ord(wd), e: wd, E: (wd + 6) % 7 + 1,
+    ww: pad(wk), w: wk, wo: ord(wk), WW: pad(iw), W: iw, Wo: ord(iw),
+    HH: pad(hr), H: hr, hh: pad(hr % 12 || 12), h: hr % 12 || 12, kk: pad(hr || 24), k: hr || 24, A: hr < 12 ? 'AM' : 'PM', a: hr < 12 ? 'am' : 'pm',
+    mm: pad(date.getMinutes()), m: date.getMinutes(), ss: pad(date.getSeconds()), s: date.getSeconds(),
+    X: Math.floor(date.getTime() / 1000), x: date.getTime(), ZZ: zone(''), Z: zone(':') };
+  return String(format)
+    .replace(/(\[[^[]*\])|(\\.)|LTS|LT|LLLL|LLL|LL|L|llll|lll|ll|l/g, (t, lit, esc) => lit || esc || MOMENT_LOCALE[t])
+    .replace(/\[([^[]*)\]|\\(.)|Mo|MMMM|MMM|MM|M|Do|DDDo|DDDD|DDD|DD|D|dddd|ddd|dd|do|d|wo|ww|w|Wo|WW|W|Qo|Q|YYYY|YY|Y|gggg|gg|GGGG|GG|e|E|a|A|hh|h|HH|H|kk|k|mm|m|ss|s|S{1,9}|x|X|ZZ|Z/g,
+      (t, lit, esc) => lit != null ? lit : esc != null ? esc : t[0] === 'S' ? pad(date.getMilliseconds(), 3).padEnd(t.length, '0').slice(0, t.length) : String(tokens[t]));
 }
 
 /* Today's note in `folder` (case-insensitive, no subfolders): the exact title wins, else the shortest
@@ -22063,6 +22454,12 @@ function findDailyNote(files, folder, title) {
 const { EditorState, EditorView, EditorSelection, Compartment, Prec, keymap, Transaction, StateField, Facet, Decoration, WidgetType } = CM;
 
 const URL_RE = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
+// A link address as Markdown needs it: <…> when a space or an unbalanced parenthesis would end the link early.
+function linkDest(url) {
+  let depth = 0;
+  for (const ch of url) if (ch === '(') depth++; else if (ch === ')' && --depth < 0) break;
+  return depth || /\s/.test(url) ? '<' + url.replace(/[<>]/g, encodeURIComponent) + '>' : url;
+}
 
 // Replace [from, to) with text and put the selection at [selFrom, selTo] (post-change positions).
 function edReplace(view, from, to, text, selFrom = null, selTo = null, userEvent = 'input.command') {
@@ -22107,6 +22504,8 @@ function toggleWrap(view, before, after = before) {
   while (s < e && /\s/.test(at(s, s + 1))) s++;
   while (e > s && /\s/.test(at(e - 1, e))) e--;
   const sel = at(s, e);
+  const ln = doc.lineAt(s);   // a triple-clicked "- item" or "## Heading": the marker stays outside, or the line stops being one
+  if (sel.includes('\n') || s < e && s < ln.from + LINE_PREFIX.exec(ln.text)[0].length) return wrapLines(view, s, e, before, after);
   // A pair of bold markers is not an italic pair; preserve bold when adding italics.
   const boldOutside = before === '*' && after === '*' && at(s - 2, s) === '**' && at(s - 3, s - 2) !== '*' && at(e, e + 2) === '**' && at(e + 2, e + 3) !== '*';
   const boldSelected = before === '*' && after === '*' && sel.length > 4 && sel.startsWith('**') && sel.endsWith('**') && !sel.startsWith('***') && !sel.endsWith('***');
@@ -22124,9 +22523,33 @@ function toggleWrap(view, before, after = before) {
   }
 }
 
+// A selection over several lines is wrapped line by line, like Obsidian: markers across a blank line or a list,
+// quote or heading marker do not render. Line prefixes and edge spaces stay outside; all wrapped lines toggle off.
+const LINE_PREFIX = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?)?/;
+function wrapLines(view, s, e, before, after) {
+  const doc = view.state.doc, parts = [];
+  for (let l = doc.lineAt(s); ; l = doc.line(l.number + 1)) {
+    let a = Math.max(l.from, s, l.from + LINE_PREFIX.exec(l.text)[0].length), b = Math.min(l.to, e);
+    const t = a < b ? doc.sliceString(a, b) : '', lead = t.length - t.trimStart().length;
+    a += lead; b -= t.length - lead - t.trimEnd().length;
+    if (a < b && !/^(`{3,}|~{3,})/.test(doc.sliceString(a, b))) parts.push({ a, b, t: doc.sliceString(a, b) });
+    if (l.to >= e) break;
+  }
+  if (!parts.length) return;
+  const wrapped = t => t.length >= before.length + after.length + 1 && t.startsWith(before) && t.endsWith(after)
+    && !(before === '*' && t.startsWith('**') !== t.startsWith('***'));   // "**x**" is bold, not italic
+  const off = parts.every(p => wrapped(p.t));
+  const changes = parts.flatMap(p => off
+    ? [{ from: p.a, to: p.a + before.length }, { from: p.b - after.length, to: p.b }]
+    : [{ from: p.a, insert: before }, { from: p.b, insert: after }]);
+  if (view.state.readOnly) return;
+  const set = view.state.changes(changes);
+  view.dispatch({ changes: set, selection: { anchor: set.mapPos(parts[0].a, off ? 1 : -1), head: set.mapPos(parts.at(-1).b, 1) }, userEvent: 'input.command', scrollIntoView: true });
+}
+
 function insertLink(view) {
   const [s, e] = wordAround(view), sel = view.state.doc.sliceString(s, e);
-  if (URL_RE.test(sel)) edReplace(view, s, e, `[](${sel})`, s + 1);
+  if (URL_RE.test(sel)) edReplace(view, s, e, `[](${linkDest(sel)})`, s + 1);
   else if (sel) edReplace(view, s, e, `[${sel}]()`, s + sel.length + 3);
   else edReplace(view, s, e, '[]()', s + 1);
 }
@@ -22165,26 +22588,33 @@ function toggleCheckbox(view) {
       return line.slice(0, at) + (m[6] === ' ' ? 'x' : ' ') + line.slice(at + 1);
     }
     if (m) { const at = m[0].length; return line.slice(0, at) + '[ ] ' + line.slice(at); }
-    const ind = line.match(/^\s*/)[0];
-    return ind + '- [ ] ' + line.slice(ind.length);
+    const pre = line.match(/^\s*(?:>\s*)*/)[0];   // inside a quote the checkbox goes after its ">", like Obsidian
+    return pre + (pre.endsWith('>') ? ' ' : '') + '- [ ] ' + line.slice(pre.length);
   });
 }
 
 function toggleLinePrefix(view, prefix) {
   const { lines } = selectedLines(view);
-  const all = lines.every(l => l.trimStart().startsWith(prefix));
+  // What counts as "already has it": any bullet, any number ("2. b"), any ">" (an empty quote line is just ">").
+  const has = prefix === '> ' ? /^>[ \t]?/ : prefix === '1. ' ? /^\d+[.)][ \t]/ : /^[-*+][ \t]/;
+  // List markers skip blank lines like Obsidian (a quote keeps its blank lines inside, so they get ">").
+  const skip = prefix !== '> ' && lines.some(l => l.trim()) ? l => !l.trim() : () => false;
+  const all = lines.every(l => skip(l) || has.test(l.trimStart()));
   editLines(view, l => {
+    if (skip(l)) return l;
     const ind = l.match(/^\s*/)[0], rest = l.slice(ind.length);
-    if (all) return ind + rest.slice(prefix.length);
+    if (all) return ind + rest.replace(has, '');
+    if (prefix === '> ') return ind + prefix + rest;   // quoting keeps the lines' own list markers and headings
     return ind + prefix + rest.replace(/^(#{1,6}\s|[-*+]\s(\[.\]\s)?|\d+[.)]\s|>\s?)/, '');
   });
 }
 
 function cycleHeading(view) {
-  editLines(view, l => {
-    const m = l.match(/^(#{1,6})\s/);
-    if (!m) return '# ' + l;
-    return m[1].length >= 6 ? l.slice(m[0].length) : '#' + l;
+  editLines(view, line => {
+    const q = QUOTE_PRE.exec(line)?.[0] || '', l = line.slice(q.length), p = q && !q.endsWith(' ') ? q + ' ' : q;   // in a quote: after its ">"
+    const m = l.match(/^( {0,3})(#{1,6})[ \t]/);   // a heading may be indented by up to 3 spaces
+    if (!m) return p + '# ' + l;
+    return p + (m[2].length >= 6 ? m[1] + l.slice(m[0].length) : m[1] + '#' + l.slice(m[1].length));
   });
 }
 
@@ -22236,26 +22666,40 @@ function tableAt(state, pos) {
   return { from: doc.line(a).from, to: doc.line(b).to, lines, row: ln.number - a };
 }
 
+// Display width in columns: per grapheme, East Asian wide/fullwidth and emoji = 2, combining marks/ZWJ/variation selectors add 0.
+const WIDE_RE = /^[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3FFFD}]/u;
+const EMOJI_RE = /\p{Emoji_Presentation}|\p{Extended_Pictographic}️/u, ZERO_RE = /^[\p{M}​-‏⁠︀-️\u{E0100}-\u{E01EF}]+$/u;
+let graphemes = null;
+function textWidth(s) {
+  if (graphemes === null) graphemes = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter() : false;
+  let w = 0;
+  for (const g of graphemes ? Array.from(graphemes.segment(s), x => x.segment) : Array.from(s))
+    w += ZERO_RE.test(g) ? 0 : EMOJI_RE.test(g) || WIDE_RE.test(g) ? 2 : 1;
+  return w;
+}
+
 // Pads every column to the same width; returns the text and [start, end] of each cell's content.
+// The first row's indentation is kept on every row (a table inside a list item stays in it).
 function formatTable(lines) {
+  const ind = /^[ \t]*/.exec(lines[0])[0];
   const rows = lines.map(splitRow);
   const n = Math.max(...rows.map(r => r.length));
   const align = Array.from({ length: n }, (_, i) => {
     const c = rows[1][i] || '';
     return c.startsWith(':') && c.endsWith(':') ? 'c' : c.endsWith(':') ? 'r' : c.startsWith(':') ? 'l' : '';
   });
-  const w = Array.from({ length: n }, (_, i) => Math.max(3, ...rows.map((r, j) => j === 1 ? 0 : (r[i] || '').length)));
+  const w = Array.from({ length: n }, (_, i) => Math.max(3, ...rows.map((r, j) => j === 1 ? 0 : textWidth(r[i] || ''))));
   let text = '';
   const cells = rows.map((r, j) => {
     if (j) text += '\n';
     const o = [];
-    text += '|';
+    text += ind + '|';
     for (let i = 0; i < n; i++) {
       let c = r[i] || '';
       if (j === 1) c = (align[i] === 'l' || align[i] === 'c' ? ':' : '-') + '-'.repeat(w[i] - 2) + (align[i] === 'r' || align[i] === 'c' ? ':' : '-');
       text += ' ';
       o.push([text.length, text.length + c.length]);
-      text += c + ' '.repeat(w[i] - c.length) + ' |';
+      text += c + ' '.repeat(w[i] - textWidth(c)) + ' |';
     }
     return o;
   });
@@ -22307,8 +22751,31 @@ function formatTableAtCursor(view) {
 function tabCmd(view, shift) {
   if (tableCmd(view, shift ? 'prev' : 'next')) return true;
   const st = view.state, r = st.selection.main, doc = st.doc;
-  if (shift || doc.lineAt(r.from).number !== doc.lineAt(r.to).number || LIST_RE.test(doc.lineAt(r.from).text)) return (shift ? CM.indentLess : CM.indentMore)(view);
+  if (quotedListIndent(view, shift)) return true;
+  // A selection is indented, never replaced by the tab (like Obsidian and CodeMirror's insertTab).
+  if (shift || !r.empty || LIST_RE.test(doc.lineAt(r.from).text)) return (shift ? CM.indentLess : CM.indentMore)(view);
   view.dispatch({ ...st.replaceSelection(st.facet(CM.indentUnit)), userEvent: 'input.type', scrollIntoView: true });
+  return true;
+}
+
+// Tab / Shift+Tab on list items inside a quote: the indent goes after the ">" (CM's indentMore put it before, breaking the quote).
+const QUOTE_PRE = /^(?:[ \t]*>)+ ?/;
+function quotedListIndent(view, less) {
+  const st = view.state, doc = st.doc, unit = st.facet(CM.indentUnit), size = st.tabSize, changes = [];
+  const first = doc.lineAt(st.selection.main.from).number, last = doc.lineAt(st.selection.main.to).number;
+  if (st.selection.ranges.length !== 1) return false;
+  for (let n = first; n <= last; n++) {
+    const line = doc.line(n), q = QUOTE_PRE.exec(line.text);
+    if (!q) return false;
+    if (!LIST_RE.test(line.text.slice(q[0].length))) { if (first === last) return false; continue; }
+    const at = line.from + q[0].length;
+    if (!less) { changes.push({ from: at, insert: unit }); continue; }
+    const ws = /^[ \t]*/.exec(line.text.slice(q[0].length))[0];
+    const cut = ws[0] === '\t' ? 1 : Math.min(ws.length, size);
+    if (cut) changes.push({ from: at, to: at + cut });
+  }
+  if (!changes.length) return true;
+  view.dispatch({ changes, userEvent: less ? 'delete.dedent' : 'input.indent', scrollIntoView: true });
   return true;
 }
 
@@ -22324,10 +22791,11 @@ const listItemAt = (st, pos) => {
 function enterCmd(view) {
   const st = view.state, r = st.selection.main;
   if (r.empty && st.selection.ranges.length === 1) {
-    const line = st.doc.lineAt(r.head), m = /^(\s*)(?:[-*+]|\d+[.)]) (?:\[.\] ?)?\s*$/.exec(line.text);
+    const line = st.doc.lineAt(r.head), qp = QUOTE_PRE.exec(line.text)?.[0] || '';   // in a quote: "> - " ends the list, "> " stays
+    const m = /^(\s*)(?:[-*+]|\d+[.)]) (?:\[.\] ?)?\s*$/.exec(line.text.slice(qp.length));
     if (m && r.head === line.to && listItemAt(st, r.head)) {
-      if (m[1]) return CM.indentLess(view);
-      view.dispatch({ changes: { from: line.from, to: line.to }, userEvent: 'delete', scrollIntoView: true });
+      if (m[1]) return qp ? quotedListIndent(view, true) : CM.indentLess(view);
+      view.dispatch({ changes: { from: line.from + qp.length, to: line.to }, userEvent: 'delete', scrollIntoView: true });
       return true;
     }
     const lm = LIST_RE.exec(line.text), at = lm && line.from + lm[0].length, item = lm && at < line.to && listItemAt(st, r.head);
@@ -22336,8 +22804,9 @@ function enterCmd(view) {
       let next = pre;
       if (ord) {
         next = pre.replace(lm[3], (+ord[1] + 1) + ord[2]);
-        for (let s = item.nextSibling, prev = +ord[1], mk, o; s && s.name === 'ListItem' && (mk = s.getChild('ListMark')) &&
-          (o = /^(\d+)([.)])$/.exec(st.sliceDoc(mk.from, mk.to))) && +o[1] === prev + 1; s = s.nextSibling, prev++) {
+        const sib = n => { n = n.nextSibling; while (n && n.name === 'QuoteMark') n = n.nextSibling; return n; };   // in a quote each ">" sits between the items
+        for (let s = sib(item), prev = +ord[1], mk, o; s && s.name === 'ListItem' && (mk = s.getChild('ListMark')) &&
+          (o = /^(\d+)([.)])$/.exec(st.sliceDoc(mk.from, mk.to))) && +o[1] === prev + 1; s = sib(s), prev++) {
           changes.push({ from: mk.from, to: mk.to, insert: (prev + 2) + o[2] });
         }
       }
@@ -22379,7 +22848,7 @@ const Suggest = {
       const fromPath = App.pathForView(view);
       const file = notePart ? App.vault.resolve(notePart, fromPath) : App.vault.files.get(fromPath);
       const hs = file ? (file.path === fromPath ? extractHeadings(st.doc.toString()) : Search.headings.get(file.path) || []) : [];
-      items = hs.map(x => ({ label: x.text, sub: 'H' + x.level, score: fuzzyScore(hq, x.text), insert: notePart + '#' + x.text }))
+      items = hs.map(x => ({ label: x.text, sub: 'H' + x.level, score: fuzzyScore(hq, x.text), insert: notePart + '#' + headingLinkText(x.text) }))
         .filter(x => x.score >= 0).sort((a, b) => b.score - a.score).slice(0, 30);
     } else {
       const pool = m[1] ? [...App.vault.files.values()] : App.vault.notes();
@@ -22503,7 +22972,7 @@ class FoldMarker extends CM.GutterMarker {
 }
 const foldOpen = new FoldMarker(false), foldShut = new FoldMarker(true);
 function headingFold(state, line) {
-  if (!/^#{1,6}[ \t]/.test(line.text)) return null;
+  if (!/^ {0,3}#{1,6}[ \t]/.test(line.text)) return null;
   let folded = null;
   CM.foldedRanges(state).between(line.to, line.to, (from, to) => { if (from === line.to) folded = { from, to }; });
   return folded ? { ...folded, folded: true } : CM.foldable(state, line.from, line.to);
@@ -22534,8 +23003,8 @@ const headingFolding = [
 // at keypress time by physical key, so a remap applies at once and Ctrl+И works as Ctrl+B on a Russian layout.
 const appKeys = Prec.highest(EditorView.domEventHandlers({
   keydown(e, view) {
+    if (e.isComposing || e.keyCode === 229) return false;   // an IME Enter confirms the composition, not a suggestion
     if (Suggest.key(e)) return true;
-    if (e.isComposing) return false;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.shiftKey && !e.altKey && hotkey(e) === 'v') Paste.plainUntil = Date.now() + 1000;
     const action = Hotkeys.match(e, 'editor');
@@ -22546,7 +23015,8 @@ const appKeys = Prec.highest(EditorView.domEventHandlers({
     return !!done;
   },
   paste(e, view) {
-    const cd = e.clipboardData, html = cd?.getData('text/html') || '', text = cd?.getData('text/plain');
+    // Some apps put only HTML on the clipboard (no text/plain): CodeMirror would paste nothing, so its text is used.
+    const cd = e.clipboardData, html = cd?.getData('text/html') || '', text = cd?.getData('text/plain') || Paste.plain(html);
     const images = [...(cd?.files || [])].filter(f => f.type.startsWith('image/'));
     let md;   // Excel puts a picture next to the cells: a convertible <table> or (Ctrl+Shift+V) plain text beats the image
     if (images.length && !view.state.readOnly && /<table[\s>]/i.test(html) && Date.now() >= Paste.plainUntil) md = Paste.markdown(html);
@@ -22557,17 +23027,18 @@ const appKeys = Prec.highest(EditorView.domEventHandlers({
     Paste.plainUntil = 0;
     if (!literal && st.selection.ranges.length === 1 && sel && !sel.includes('\n') && URL_RE.test(url) && !URL_RE.test(sel.trim())) {
       e.preventDefault();
-      edReplace(view, r.from, r.to, `[${sel}](${url})`, null, null, 'input.paste');
+      edReplace(view, r.from, r.to, `[${sel}](${linkDest(url)})`, null, null, 'input.paste');
       return true;
     }
     const converted = !literal && (md ?? Paste.markdown(html));
     if (converted) {
       e.preventDefault();
       view.dispatch({ ...st.replaceSelection(converted), userEvent: 'input.paste', scrollIntoView: true });
-      if (st.selection.ranges.length === 1) SelMenu.pasted(view, r.from, r.from + converted.length, text);
+      // "Plain text" / "Escape Markdown" insert the clipboard text: CRLF from Windows would leave stray '\r' characters.
+      if (st.selection.ranges.length === 1) SelMenu.pasted(view, r.from, r.from + converted.length, text.replace(/\r\n?/g, '\n'));
       return true;
     }
-    if (!plainOnly && !text.includes('\r') && !/\s/.test(text.trim())) return false;
+    if (!plainOnly && !text.includes('\r') && !/\s/.test(text.trim()) && cd.getData('text/plain')) return false;
     e.preventDefault();   // the doc uses '\n' only (lone '\r' in a file stays a character), so normalise pasted CRLF
     view.dispatch({ ...st.replaceSelection(text.replace(/\r\n?/g, '\n')), userEvent: 'input.paste', scrollIntoView: true });
     if (!plainOnly && st.selection.ranges.length === 1) SelMenu.pasted(view, r.from, r.from + text.replace(/\r\n?/g, '\n').length, text.replace(/\r\n?/g, '\n'));
@@ -22674,8 +23145,8 @@ const Editor = {
       findExt,
       headingFolding,
       afterBlockExt, appKeys, wrapInput, refLinks, liveField, liveHandlers,
-      keymap.of([...CM.closeBracketsKeymap, { key: 'Backspace', run: CM.deleteMarkupBackward }, { key: 'Enter', run: enterCmd },
-        ...CM.defaultKeymap, ...CM.historyKeymap, ...CM.foldKeymap,
+      keymap.of([...blockEdgeKeys, ...CM.closeBracketsKeymap, { key: 'Backspace', run: CM.deleteMarkupBackward }, { key: 'Enter', run: enterCmd },
+        ...enterRenderedKeys, ...CM.defaultKeymap, ...CM.historyKeymap, ...CM.foldKeymap,
         ...CM.searchKeymap.filter(b => b.key === 'Mod-d' || b.key === 'Mod-Alt-g')]),
       EditorView.updateListener.of(u => this.onUpdate(u)),
       Object.keys(this.conf).map(k => this.conf[k].of(c[k])),
@@ -22843,8 +23314,6 @@ const ListDrag = {
     });
     // A nested block joins the item above directly: after a blank line deep tab indentation may parse as code.
     if (best?.i && destination !== source.start && above + 1 < destination && !ours(above + 1)) { destination = above + 1; after = true; }
-    // A nested block joins the item above directly: after a blank line deep tab indentation may parse as code.
-    if (best?.i && destination !== source.start && above + 1 < destination && !ours(above + 1)) { destination = above + 1; after = true; }
     if (!best || destination === source.start && best.raw === source.raw) return null;
     return { destination, after, raw: best.raw, ref: best.ref, deeper: !!best.deeper };
   },
@@ -22876,12 +23345,53 @@ const ListDrag = {
     });
   },
 
+  // Ordered list numbers after a move: the run of sibling items around line index i (same indentation and delimiter;
+  // deeper and blank lines between them belong to the items), in order, or null when line i is no ordered item.
+  ORD: /^([ \t]*)(\d{1,9})([.)])(?=[ \t]|$)/,
+  runOf(lines, i) {
+    const m = this.ORD.exec(lines[i] ?? '');
+    if (!m) return null;
+    const w = this.width(m[1]), run = [];
+    const walk = (j, step) => {
+      for (; j >= 0 && j < lines.length; j += step) {
+        const t = lines[j];
+        if (!t.trim()) continue;
+        const lw = this.width(this.lead(t)), o = this.ORD.exec(t);
+        if (lw > w) continue;
+        if (lw < w || !o || o[3] !== m[3]) return;
+        run.push(j);
+      }
+    };
+    walk(i, -1); walk(i + 1, 1);
+    return run.sort((a, b) => a - b);
+  },
+  num(line) { return +this.ORD.exec(line)[2]; },
+  // Numbers the run from start; a run whose numbers are all equal ("1. 1. 1.") is a style of its own and stays.
+  renumber(lines, run, start) {
+    const nums = run.map(j => this.num(lines[j]));
+    if (run.length > 1 && nums.every(n => n === nums[0])) return;
+    run.forEach((j, k) => { lines[j] = lines[j].replace(/\d+/, String(start + k)); });
+  },
+
   move(view, source, drop) {
-    const before = view.state.doc.toString(), lines = before.split('\n');
-    const count = source.end - source.start + 1;
-    const old = lines.splice(source.start - 1, count), moved = this.reindent(old, source, drop.raw);
-    const index = drop.destination - 1 - (drop.destination > source.end ? count : 0);
-    lines.splice(index, 0, ...moved);
+    const before = view.state.doc.toString(), lines = before.split('\n'), ids = lines.map((_, j) => j);
+    const count = source.end - source.start + 1, s0 = source.start - 1;
+    // A moved "1." must not leave its old list starting at 2, nor make its new list start at 3.
+    const srcRun = this.runOf(lines, s0), start0 = srcRun && this.num(lines[srcRun[0]]);
+    const rest = srcRun?.find(j => j < s0 || j >= s0 + count);
+    // A loose list (blank lines around the item): one blank line leaves with the item and comes back at its new place.
+    const blank = j => j < 0 || j >= lines.length || !lines[j].trim();
+    const gap = blank(s0 - 1) && blank(s0 + count) ? (s0 + count < lines.length ? s0 + count : s0 - 1) : -1;
+    const lo = gap >= 0 ? Math.min(gap, s0) : s0, n = count + (gap >= 0 ? 1 : 0), shift = j => j < lo ? j : j - Math.min(n, j - lo);
+    const old = lines.slice(s0, s0 + count), moved = this.reindent(old, source, drop.raw);
+    lines.splice(lo, n); ids.splice(lo, n);
+    const index = shift(drop.destination - 1);
+    if (rest != null) { const run = this.runOf(lines, shift(rest)); if (run) this.renumber(lines, run, start0); }
+    const pad = gap < 0 ? 0 : lines[index]?.trim() ? 1 : index > 0 && lines[index - 1].trim() ? -1 : 0;
+    const ins = pad > 0 ? [...moved, ''] : pad < 0 ? ['', ...moved] : moved, lead = pad < 0 ? 1 : 0, at = index + lead;
+    lines.splice(index, 0, ...ins); ids.splice(index, 0, ...ins.map((t, k) => k >= lead && k - lead < count ? s0 + k - lead : -1));
+    const run = this.runOf(lines, at), others = run?.filter(j => j !== at);
+    if (others?.length) this.renumber(lines, run, this.num(lines[others[0]]));
     const after = lines.join('\n');
     if (after === before) return;
     let from = 0, tail = 0;
@@ -22889,13 +23399,13 @@ const ListDrag = {
     while (tail < before.length - from && tail < after.length - from && before[before.length - tail - 1] === after[after.length - tail - 1]) tail++;
     // The caret stays on the text it was on, so the dropped row is not put into editing mode
     // and can be dragged again; a click is still needed to edit it.
-    const s0 = source.start - 1, oldDoc = view.state.doc;
+    const oldDoc = view.state.doc;
     const follow = pos => {
       const line = oldDoc.lineAt(pos), l0 = line.number - 1;
-      let n0, col = pos - line.from;
-      if (l0 >= s0 && l0 < s0 + count) { n0 = index + l0 - s0; col = Math.max(0, col + moved[l0 - s0].length - old[l0 - s0].length); }
-      else { const r0 = l0 < s0 ? l0 : l0 - count; n0 = r0 < index ? r0 : r0 + count; }
-      return lines.slice(0, n0).reduce((n, l) => n + l.length + 1, 0) + col;
+      let n0 = ids.indexOf(l0), col = pos - line.from;
+      if (l0 >= s0 && l0 < s0 + count) col = Math.max(0, col + moved[l0 - s0].length - old[l0 - s0].length);
+      if (n0 < 0) { n0 = Math.min(at, lines.length - 1); col = 0; }   // on the blank line that moved along
+      return lines.slice(0, n0).reduce((n, l) => n + l.length + 1, 0) + Math.min(col, lines[n0].length);   // renumbering may shorten a line
     };
     const sel = view.state.selection.main;
     view.dispatch({ changes: { from, to: before.length - tail, insert: after.slice(from, after.length - tail) },
@@ -23770,8 +24280,10 @@ const MdExt = {
     {
       name: 'BlockId',
       parse(cx, next, pos) {
-        if (next !== 94 || cx.slice(pos - 1, pos) !== ' ') return -1;
-        const m = cx.slice(pos, cx.end).match(/^\^[A-Za-z0-9-]+(?=\s*(?:\n|$))/);
+        // " ^id" ends a line; "^id" alone on the last line of a paragraph names it (or the list / table above, as in Reading view).
+        const before = cx.slice(pos - 1, pos);
+        if (next !== 94 || (before !== ' ' && before !== '\n' && before !== '')) return -1;
+        const m = cx.slice(pos, cx.end).match(before === ' ' ? /^\^[A-Za-z0-9-]+(?=\s*(?:\n|$))/ : /^\^[A-Za-z0-9-]+(?=[ \t]*$)/);
         return m ? cx.addElement(cx.elt('BlockId', pos, pos + m[0].length)) : -1;
       },
     },
@@ -23784,6 +24296,8 @@ const MdExt = {
         const m = cx.slice(open + 2, cx.end).match(/^([^\[\]\n]+?)\]\]/);
         if (!m) return -1;
         const end = open + 2 + m[0].length, bar = m[1].indexOf('|');
+        // [[|x]], [[ ]], ![[|100]]: no target, so plain text, as in Reading view (a click would follow an empty link)
+        if (!(bar < 0 ? m[1] : m[1].slice(0, bar)).replace(/\\$/, '').trim()) return -1;
         const kids = [cx.elt('WikiMark', pos, open + 2)];
         if (bar >= 0) kids.push(cx.elt('WikiTarget', open + 2, open + 3 + bar));
         kids.push(cx.elt('WikiMark', end - 2, end));
@@ -23829,7 +24343,7 @@ const MdExt = {
   }],
   props: [CM.styleTags({
     'WikiLink WikiEmbed': MX_TAGS.wiki,
-    'WikiMark WikiTarget HighlightMark': CM.tags.processingInstruction,
+    'WikiMark WikiTarget HighlightMark BlockId': CM.tags.processingInstruction,
     Highlight: MX_TAGS.highlight, Hashtag: MX_TAGS.hashtag, MdComment: CM.tags.comment, Frontmatter: MX_TAGS.frontmatter,
     'Link Image': CM.tags.link,
   })],
@@ -23915,6 +24429,12 @@ class CheckW extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+class LabelW extends WidgetType {
+  constructor(text) { super(); this.text = text; }
+  eq(o) { return o.text === this.text; }
+  toDOM() { return h('span', { class: 'mx-live-label' }, this.text); }
+  ignoreEvent() { return false; }   // clicks and the link menu reach the link handlers like on plain link text
+}
 class SimpleW extends WidgetType {
   constructor(kind, pos) { super(); this.kind = kind; this.pos = pos; }
   eq(o) { return o.kind === this.kind && o.pos === this.pos; }
@@ -24055,8 +24575,8 @@ function buildLive(state) {
           out.push(Decoration.widget({ widget: new InlineCopyW(text), side: 1 }).range(n.to));
           return;
         }
-        case 'BlockId':
-          if (!isActive(n.from, n.to)) hide(n.from, n.to);
+        case 'BlockId':   // hidden after text; alone on its line it stays (dimmed), or the line would look empty
+          if (doc.sliceString(n.from - 1, n.from) === ' ' && !isActive(n.from, n.to)) hide(n.from, n.to);
           return;
         case 'HeaderMark':
           if (parent?.name.startsWith('ATX') && !isActive(n.from, n.to)) hide(n.from, doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to);
@@ -24068,7 +24588,10 @@ function buildLive(state) {
         case 'WikiLink':
           if (!touches(n.from, n.to)) {
             const t = doc.sliceString(n.from + 2, n.to - 2), bar = t.indexOf('|');
-            mark(n.from, n.to, 'mx-live-link', { 'data-href': (bar < 0 ? t : t.slice(0, bar)).trim(), 'data-wiki': '1' });
+            const target = (bar < 0 ? t : t.slice(0, bar)).replace(/\\$/, '').trim();
+            mark(n.from, n.to, 'mx-live-link', { 'data-href': target, 'data-wiki': '1' });   // [[a\|b]] (escaped bar, as in tables): target "a", like Reading view
+            // Without an alias a heading or block link reads "Note > Head" (or "Head" for [[#Head]]), as in Reading view and Obsidian
+            if (bar < 0 && target.includes('#') && !findIn(n.from, n.to)) out.push(Decoration.replace({ widget: new LabelW(wikiLabel({ target })) }).range(n.from + 2, n.to - 2));
           }
           return;
         case 'WikiEmbed': case 'Image': {
@@ -24089,11 +24612,15 @@ function buildLive(state) {
           }
           if (marks.length < 3 || !url) return;
           hide(n.from, marks[0].to); hide(marks[1].from, n.to);
-          mark(marks[0].to, marks[1].from, 'cm-link mx-live-link', { 'data-href': doc.sliceString(url.from, url.to) });
+          mark(marks[0].to, marks[1].from, 'cm-link mx-live-link', { 'data-href': doc.sliceString(url.from, url.to).replace(/^<([^]*)>$/, '$1') });   // [x](<a b.md>)
           return false;
         }
-        case 'URL':
-          if (parent?.name !== 'Link' && parent?.name !== 'Image' && !touches(parent?.name === 'Autolink' ? parent.from : n.from, parent?.name === 'Autolink' ? parent.to : n.to)) mark(n.from, n.to, 'mx-live-link', { 'data-href': doc.sliceString(n.from, n.to) });
+        case 'URL':   // "[^1]: Word" is a footnote, not a link to the note "Word" ("[^1]: https://…" stays a web link)
+          if (parent?.name === 'LinkReference' && /^\[\^/.test(doc.sliceString(parent.from, parent.from + 2)) && !/^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:)/i.test(doc.sliceString(n.from, n.to))) return;
+          if (parent?.name !== 'Link' && parent?.name !== 'Image' && !touches(parent?.name === 'Autolink' ? parent.from : n.from, parent?.name === 'Autolink' ? parent.to : n.to)) {
+            const url = doc.sliceString(n.from, n.to);   // GFM's bare www.… address is a web link, as in Reading view
+            mark(n.from, n.to, 'mx-live-link', { 'data-href': parent?.name !== 'LinkReference' && /^www\./i.test(url) ? 'http://' + url : url });
+          }
           return;
         case 'Autolink': { // <https://…> hides its angle brackets
           const marks = node.getChildren('LinkMark');
@@ -24279,6 +24806,103 @@ const afterBlockInput = EditorView.domEventHandlers({
     return true;
   },
 });
+// Like Obsidian, ArrowDown / ArrowUp step into a rendered code block, callout or HTML block (its source shows) instead
+// of jumping over it. A table is entered in its first (ArrowDown) or last (ArrowUp) row: its cells are edited in place.
+const enterRendered = forward => view => {
+  const st = view.state, s = st.selection.main;
+  if (!st.facet(liveFacet) || !s.empty || st.selection.ranges.length > 1) return false;
+  // Keep the horizontal position like a normal arrow step (goal x relative to the content).
+  const left = () => view.contentDOM.getBoundingClientRect().left;
+  const c = s.goalColumn == null ? view.coordsAtPos(s.head) : null, goal = s.goalColumn ?? (c ? c.left - left() : 0);
+  // A caret parked after the final block (see afterBlock) is on that block's last line: ArrowUp opens it there.
+  const parked = !forward && parkedAfterBlock(st) && finalBlockNewlines(st) > 0;
+  if (parked && (CM.ensureSyntaxTree(st, st.doc.length, 25) || CM.syntaxTree(st)).topNode.lastChild?.name === 'Table')
+    return TableEdit.enter(view, view.lineBlockAt(st.doc.length).from, true, left());   // the drawn caret is at the line start
+  const a = st.doc.lineAt(s.head).number;
+  let next = st.doc.line(a);
+  if (!parked) {
+    const b = st.doc.lineAt(view.moveVertically(s, forward).head).number;
+    if (Math.abs(b - a) <= 1) return false;
+    next = st.doc.line(a + (forward ? 1 : -1));
+    const blk = view.lineBlockAt(next.from), w = blk.widget;
+    if (w instanceof TableW) return TableEdit.enter(view, blk.from, !forward, left() + goal);
+    if (!(w instanceof RenderW)) return false;
+  }
+  // The block shows its source only after this dispatch, so the column is found right after it (a synchronous layout
+  // read, before any next key) from the same goal x, kept for further steps.
+  const cursor = pos => ({ selection: EditorSelection.create([EditorSelection.cursor(pos, 0, undefined, goal)]), userEvent: 'select' });
+  view.dispatch({ ...cursor(next.from), scrollIntoView: true });
+  // ArrowUp enters a long wrapped line on its last visual row, like any arrow step.
+  const r = forward ? view.coordsAtPos(next.from, 1) : view.coordsAtPos(next.to, -1), pos = r && view.posAtCoords({ x: left() + goal, y: (r.top + r.bottom) / 2 });
+  if (pos != null && pos > next.from) view.dispatch(cursor(Math.min(next.to, pos)));
+  return true;
+};
+// Backspace at the start of the line below a rendered block, or Delete at the end of the line above one, would join
+// text onto the block's hidden fence / table row / frontmatter line and silently break the block. Instead: a table is
+// entered (last or first row), another block shows its source with the caret at its edge, and Backspace on an empty
+// line only removes that line (unless the next line would then join a table, callout or HTML block).
+const blockAt = (view, line) => { const blk = view.lineBlockAt(line.from); return blk.widget instanceof RenderW && blk.widget.block ? blk : null; };
+const blockBackspace = view => {
+  const st = view.state, s = st.selection.main;
+  if (!st.facet(liveFacet) || !s.empty || st.selection.ranges.length > 1 || st.readOnly) return false;
+  const line = st.doc.lineAt(s.head);
+  if (s.head !== line.from || line.number === 1) return false;
+  const prev = st.doc.line(line.number - 1), blk = blockAt(view, prev);
+  if (!blk || blk.to !== prev.to) return false;
+  const next = line.number < st.doc.lines ? st.doc.line(line.number + 1) : null, fence = /^[ \t]*(?:`{3,}|~{3,}|---)/.test(blk.widget.src);
+  if (!line.length && !next) {   // the note's last, empty line: drop it and park the caret after the block (it stays rendered)
+    view.dispatch({ changes: { from: prev.to, to: line.from }, selection: { anchor: prev.to }, effects: afterBlockEffect.of(true), userEvent: 'delete.backward', scrollIntoView: true });
+    return true;
+  }
+  if (!line.length && (fence || !next.length)) {
+    view.dispatch({ changes: { from: line.from, to: next.from }, selection: { anchor: line.from }, userEvent: 'delete.backward', scrollIntoView: true });
+    return true;
+  }
+  if (blk.widget instanceof TableW) return TableEdit.enter(view, blk.from, true) || true;   // never edit hidden table source
+  view.dispatch({ selection: { anchor: prev.to }, userEvent: 'select', scrollIntoView: true });
+  return true;
+};
+const blockDelete = view => {
+  const st = view.state, s = st.selection.main;
+  if (!st.facet(liveFacet) || !s.empty || st.selection.ranges.length > 1 || st.readOnly) return false;
+  const line = st.doc.lineAt(s.head);
+  if (s.head !== line.to || !line.length || line.number === st.doc.lines) return false;
+  const next = st.doc.line(line.number + 1), blk = blockAt(view, next);
+  if (!blk || blk.from !== next.from) return false;
+  if (blk.widget instanceof TableW) return TableEdit.enter(view, blk.from, false) || true;
+  view.dispatch({ selection: { anchor: next.from }, userEvent: 'select', scrollIntoView: true });
+  return true;
+};
+// Backspace right after the marker of an empty nested task ("\t- [ ] ") removes the whole marker and keeps the
+// indentation, like an empty nested bullet ("\t- "); CodeMirror's markup deletion took only the "]".
+const nestedTaskBackspace = view => {
+  const st = view.state, s = st.selection.main;
+  if (!s.empty || st.selection.ranges.length > 1 || st.readOnly) return false;
+  const line = st.doc.lineAt(s.head), m = /^([ \t]*(?:>[ \t]?)*[ \t]+)(?:[-*+]|\d{1,9}[.)])[ \t]+\[.\][ \t]*$/.exec(line.text);
+  if (!m || s.head !== line.to) return false;
+  view.dispatch({ changes: { from: line.from + m[1].length, to: line.to }, selection: { anchor: line.from + m[1].length }, userEvent: 'delete.backward', scrollIntoView: true });
+  return true;
+};
+const blockEdgeKeys = [{ key: 'Backspace', run: v => blockBackspace(v) || nestedTaskBackspace(v) }, { key: 'Delete', run: blockDelete }];
+// Home on a list item or task stops after its rendered marker ("- ", "1. ", "- [ ] ") like Obsidian; the marker is a widget,
+// so line start put the caret before the bullet or between bullet and checkbox and typed text broke the item.
+const liveHome = extend => view => {
+  const st = view.state;
+  if (!st.facet(liveFacet)) return false;
+  let moved = false;
+  const sel = EditorSelection.create(st.selection.ranges.map(r => {
+    const line = st.doc.lineAt(r.head), m = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?/.exec(line.text);
+    const end = m && line.from + m[0].length, to = view.moveToLineBoundary(r, false);
+    if (!m || r.head <= end || to.head > end) return extend ? EditorSelection.range(r.anchor, to.head) : to;
+    moved = true;
+    return extend ? EditorSelection.range(r.anchor, end) : EditorSelection.cursor(end);
+  }), st.selection.mainIndex);
+  if (!moved) return false;
+  view.dispatch({ selection: sel, scrollIntoView: true, userEvent: 'select' });
+  return true;
+};
+const enterRenderedKeys = [{ key: 'ArrowDown', run: enterRendered(true) }, { key: 'ArrowUp', run: enterRendered(false) },
+  { key: 'Home', run: liveHome(false), shift: liveHome(true) }];
 const afterBlockExt = [afterBlock, afterBlockFilter, afterBlockKeys, afterBlockInput, revealHold];
 
 // A failing rebuild must never freeze the editor: log it, keep the previous decorations mapped through the change.
@@ -24335,7 +24959,8 @@ const liveHandlers = EditorView.domEventHandlers({
     const href = a.dataset.href || '';
     const clean = href.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim(), ext = a.dataset.wiki ? (SCHEME_RE.test(clean) ? clean : null) : externalUrl(href);   // [[a@b.c]] stays a wiki link, as in Obsidian
     if (ext) App.openExternal(ext);
-    else App.followLink(safeDecode(href), { newTab: e.ctrlKey || e.metaKey || e.button === 1, fromPath: App.pathForView(view) });
+    // [[A%20B]] is literal, as in Obsidian and Reading view; [x](A%20B.md) decodes.
+    else App.followLink(a.dataset.wiki ? href : safeDecode(href), { newTab: e.ctrlKey || e.metaKey || e.button === 1, fromPath: App.pathForView(view) });
     return true;
   },
 });
@@ -24452,6 +25077,17 @@ const TableEdit = {
     const rows = el ? this.rows(el) : [], row = rows[Math.max(0, Math.min(r, rows.length - 1))], cell = row?.children[Math.min(c, row.children.length - 1)];
     if (cell) this.start(view, el, cell); else view.focus();
   },
+  // Arrow or Backspace/Delete from the line next to a table: edit its first (or last) row, in the column under x
+  // (else the first, or last, cell). False when the table at `from` cannot be edited (the caller decides instead).
+  enter(view, from, last, x = null) {
+    const el = [...view.contentDOM.querySelectorAll(':scope > .mx-live-block')].find(b => b.mxSrc != null && view.posAtDOM(b) === from);
+    if (!el?.mxEditable || view.state.readOnly) return false;
+    const rows = this.rows(el), row = rows[last ? rows.length - 1 : 0], cells = [...row.children];
+    const dist = c => { const r = c.getBoundingClientRect(); return x < r.left ? r.left - x : x >= r.right ? x - r.right + 1 : 0; };
+    const hit = x == null ? null : cells.reduce((a, c) => dist(c) < dist(a) ? c : a);
+    this.start(view, el, hit || cells[last ? cells.length - 1 : 0], last ? Infinity : 0);
+    return true;
+  },
   leave(view, el, cell, after) {
     const pos = this.posOf(view, el), end = pos + el.mxSrc.length, len = view.state.doc.length;
     cell.blur();
@@ -24482,8 +25118,8 @@ const TableEdit = {
       else {   // last row: a new empty row below, same column
         const pos = this.posOf(view, el);
         if (pos < 0 || view.state.readOnly) return;
-        const cols = rows[0].children.length, end = pos + el.mxSrc.length;
-        view.dispatch({ changes: { from: end, insert: '\n|' + '  |'.repeat(cols) }, userEvent: 'input', annotations: CM.isolateHistory.of('full') });   // its own undo step
+        const cols = rows[0].children.length, end = pos + el.mxSrc.length, indent = /^[ \t]*/.exec(el.mxSrc.split('\n').at(-1))[0];
+        view.dispatch({ changes: { from: end, insert: '\n' + indent + '|' + '  |'.repeat(cols) }, userEvent: 'input', annotations: CM.isolateHistory.of('full') });   // its own undo step
         this.refocus(view, pos, r + 1, c);
       }
     } else if (k === 'Enter') done = true;   // no line breaks inside a cell
@@ -24498,7 +25134,7 @@ const TableEdit = {
   bind(view, el, src) {
     el.mxSrc = src;
     const lines = src.split('\n').length, rows = this.rows(el);
-    const editable = rows.length > 0 && rows.length === lines - 1;   // the rendering must map row by row onto the source
+    const editable = el.mxEditable = rows.length > 0 && rows.length === lines - 1;   // the rendering must map row by row onto the source
     el.addEventListener('mousedown', e => {
       const cell = e.target.closest?.('td, th');
       if (!cell || !el.contains(cell) || e.button !== 0) return;
@@ -24580,8 +25216,24 @@ const Favorites = {
   async load() {
     const data = State.data.favorites;
     this.data = structuredClone(data && Array.isArray(data.items) ? data : { items: [] });
+    this.data.items = this.clean(this.data.items);
     if (!State.data.favoritesImported && !State.loadFailed) await this.importObsidian(true);   // unreadable state: the marker is unknown
     this.render();
+  },
+
+  // A hand-edited state.json: drop entries that are not bookmarks (they would break every walk); a group's items must be a list.
+  clean(items) {
+    const str = v => v == null || typeof v === 'string';
+    return items.filter(it => it && typeof it === 'object' && !Array.isArray(it) && typeof it.type === 'string' && str(it.title) && str(it.subpath) &&
+      (it.type === 'file' || it.type === 'folder' ? typeof it.path === 'string' : true))
+      .map(it => it.type === 'group' ? { ...it, items: this.clean(Array.isArray(it.items) ? it.items : []) } : this.norm(it));
+  },
+
+  // Obsidian may store `folder\note.md` or `/note.md`; renames, moves and lookups compare vault paths, so keep them as `folder/note.md`.
+  norm(it) {
+    if ((it.type !== 'file' && it.type !== 'folder') || typeof it.path !== 'string') return it;
+    const path = joinPath(it.path.replace(/\\/g, '/'));
+    return path === it.path ? it : { ...it, path };
   },
 
   // Leaf identity ignores titles/ctime so local renames and moves survive imports.
@@ -24637,7 +25289,7 @@ const Favorites = {
               merge(it.items, group.items);
             } else {
               const key = this.key(it);
-              if (!keys.has(key)) { keys.add(key); target.push(structuredClone(it)); added++; }
+              if (!keys.has(key)) { keys.add(key); target.push(this.norm(structuredClone(it))); added++; }
             }
           }
         };
@@ -24957,7 +25609,8 @@ const History = {
     return { keep: n(c.keep, 50, 1, 500), days: n(c.days, 60, 1, 3650) };
   },
   // Entries are newest first: drop the ones beyond the count or age limit. The newest one never ages out.
-  excess(entries, { keep, days }, now = Date.now()) { return entries.filter((e, i) => i >= keep || (i > 0 && now - e.time > days * 86400000)); },
+  // A stamp in the future (the clock was ahead, then corrected) is never removed and does not count, so it cannot push out the snapshot just taken.
+  excess(entries, { keep, days }, now = Date.now()) { return entries.filter(e => !(e.time > now)).filter((e, i) => i >= keep || (i > 0 && now - e.time > days * 86400000)); },
   // Unreadable state.json: the limits are unknown, so no automatic deletion this session.
   async trim(vault, path, entries, now = Date.now()) {
     if (State.loadFailed) return;
@@ -25023,7 +25676,8 @@ const History = {
         times.set(doc.path, entries[0]?.time || 0);
       }
       const now = Date.now();
-      if (!force && now - times.get(doc.path) < this.gap) return 'skipped';
+      const since = now - times.get(doc.path);   // negative: the newest stamp is in the future; never throttle on it
+      if (!force && since >= 0 && since < this.gap) return 'skipped';
       const bytes = new Uint8Array(await (await doc.handle.getFile()).arrayBuffer());
       // A forced snapshot of bytes the newest entry already holds adds nothing.
       const newest = force && (entries || await this.list(vault, doc.path))[0];
@@ -25263,7 +25917,9 @@ const SelMenu = {
     if (view?.hasFocus && r && !r.empty && !view.state.readOnly) {
       const raw = view.state.sliceDoc(r.from, r.to), rect = this.editorRect(view, r);
       const doc = App.docForView(view), state = view.state;
-      const url = raw.match(/\]\(([^)]+)\)|\[\[([^\]|#]+)|https?:\/\/[^\s)]+/i);
+      const url = raw.match(/\]\(\s*(?:<([^<>\n]+)>|((?:[^\s()]|\([^\s()]*\))+))|\[\[([^\]|#]+)|https?:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+/i);   // [a](url "title") and [a](<url>): just the url
+      // A bare or <autolink> address keeps balanced parentheses but not a closing ">" or sentence punctuation after it ("see https://x.com.").
+      if (url && !url[1] && !url[2] && !url[3]) url[0] = url[0].replace(/[.,;:!?'"*_~]+$/, '');
       const actions = [
         ['Bold', () => { toggleWrap(view, '**'); view.focus(); }],
         ['Italic', () => { toggleWrap(view, '*'); view.focus(); }],
@@ -25275,12 +25931,19 @@ const SelMenu = {
           if (App.docForView(view) !== doc || view.state !== state) return;
           if (!URL_RE.test(target)) target = await App.prompt('Make link', 'URL', '', 'Insert');
           if (!target || App.docForView(view) !== doc || view.state !== state || view.state.readOnly) return;
-          edReplace(view, r.from, r.to, `[${raw}](${target})`); view.focus();
+          // A triple-click selects the line break too: "[text\n](url)" is no link, so edge whitespace stays outside it.
+          const lead = raw.length - raw.trimStart().length, label = raw.trim();
+          if (!label) return;
+          edReplace(view, r.from + lead, r.from + lead + label.length, `[${label}](${linkDest(target.trim())})`); view.focus();
         }],
-        ['Copy as plain text', () => copyText(h('div', { html: DOMPurify.sanitize(md.parseInline(raw)) }).textContent)],
+        ['Copy as plain text', () => {   // the Markdown line breaks become <br>: keep them as lines
+          const box = h('div', { html: DOMPurify.sanitize(md.parseInline(raw)) });
+          for (const br of $$('br', box)) br.replaceWith('\n');
+          copyText(box.textContent);
+        }],
         ['Copy as Markdown', () => copyText(raw)],
       ];
-      if (url) actions.push(['Copy URL', () => copyText(url[1] || url[2] || url[0])]);
+      if (url) actions.push(['Copy URL', () => copyText(url[1] || url[2] || url[3] || url[0])]);
       this.show(rect, actions, view); return;
     }
     const sel = getSelection();
@@ -25310,7 +25973,12 @@ const SelMenu = {
       let length = 3;
       for (const m of text.matchAll(/`+/g)) length = Math.max(length, m[0].length + 1);
       const fence = '`'.repeat(length);
-      const actions = [['Plain text', () => replace(plain)], ['Escape Markdown', () => replace(Paste.escape(plain))], ['Put in code block', () => replace(fence + '\n' + text + '\n' + fence)]];
+      // A fence only opens a code block at the start of a line: pasted mid-line, the block goes on lines of its own.
+      const block = () => {
+        const d = view.state.doc, pre = from > d.lineAt(from).from ? '\n' : '', post = to < d.lineAt(to).to ? '\n' : '';
+        return pre + fence + '\n' + text + '\n' + fence + post;
+      };
+      const actions = [['Plain text', () => replace(plain)], ['Escape Markdown', () => replace(Paste.escape(plain))], ['Put in code block', () => replace(block())]];
       if (URL_RE.test(text.trim())) actions.splice(2, 0, ['Autolink', () => replace('<' + text.trim() + '>')]);
       this.show(rect, actions, view);
     });
@@ -25383,39 +26051,73 @@ function hasMultilineCodeLinks(text) {
   return visit(md.lexer(splitFrontmatter(text).body));
 }
 
+// Line numbers of top-level indented code blocks (4 spaces or a tab after a blank line), where a link is just text.
+// Marked decides, so an indented list continuation stays a paragraph. Only read when an indented line holds a link.
+function indentedCodeLines(text) {
+  const lines = new Set();
+  if (!/^(?: {4}| {0,3}\t)[^\n]*(?:\[\[|\]\(|\]:)/m.test(text)) return lines;
+  try {
+    const { body, offset } = splitFrontmatter(text), { tokens, starts, end } = previewTokens(body, { blocksOnly: true });
+    const lineAt = pos => (text.slice(0, offset + pos).match(/\n/g) || []).length;
+    tokens.forEach((t, i) => {
+      if (t.type !== 'code' || t.codeBlockStyle !== 'indented') return;
+      const raw = t.raw.replace(/\n+$/, '');
+      for (let n = lineAt(starts[i]), last = lineAt(end(i, raw.length)); n <= last; n++) lines.add(n);
+    });
+  } catch (e) { console.warn('indented code scan', e); }
+  return lines;
+}
+
 // Rewrite links outside fenced and inline code, preserving aliases and fragments. A link is left alone
 // while it still resolves to the same file after the move; otherwise its style (bare name, vault path,
 // relative path) is kept when that still resolves.
+// "[label]: destination ..." (a footnote "[^1]:" is not one): indent+label, destination, rest of the line.
+const REF_DEF = /^( {0,3}(?:>[ \t]*)*\[(?!\^)[^\]\n]+\]:[ \t]*)(<[^<>\n]+>|(?:[^\s()]|\([^\s()]*\))+)((?:[ \t][^\n]*)?\n?)$/;
 function rewriteMovedLinks(text, note, oldPath, newPath, vault, after = movedVault(vault, oldPath, newPath), moves = new Map([[oldPath, newPath]])) {
   let changes = 0, fence = null;
   const futureNote = moves.get(note) || note;
   const exact = (v, p) => v.byLowerPath.get(p.toLowerCase()) || v.byLowerPath.get((p + '.md').toLowerCase());
   const lands = (p, dest) => Vault.prototype.resolve.call(after, p, futureNote)?.path === dest &&
     (!p.startsWith('.') || exact(after, joinPath(dirname(futureNote), p))?.path === dest);
-  const rewrite = chunk => chunk.replace(/(!?\[\[)([^\]\n]+)(\]\])|(!?\[[^\]\n]*\]\()([^\s)]+)([ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?([ \t]*\))/g, (all, wikiOpen, wikiBody, wikiEnd, mdOpen, mdTarget, mdTitle, mdEnd) => {
-    const wiki = !!wikiOpen, raw = wiki ? wikiBody : mdTarget;
+  const rewrite = chunk => chunk.replace(/(!?\[\[)([^\]\n]+)(\]\])|(!?\[(?:[^[\]\n]|\[[^[\]\n]*\])*\]\()(<[^<>\n]+>|(?:[^\s()]|\([^\s()]*\))+)([ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?([ \t]*\))/g, (all, wikiOpen, wikiBody, wikiEnd, mdOpen, mdTarget, mdTitle, mdEnd) => {
+    // [x](<My note.md>): an angle-bracket destination holds the path unencoded, spaces and all; it stays in that form.
+    const wiki = !!wikiOpen, angle = !wiki && mdTarget.startsWith('<'), raw = wiki ? wikiBody : angle ? mdTarget.slice(1, -1) : mdTarget;
     const separator = wiki ? raw.match(/\\?\|/) : null, at = separator?.index ?? raw.length;
     const link = raw.slice(0, at), suffix = raw.slice(at), hash = link.indexOf('#');
     const path = hash < 0 ? link : link.slice(0, hash), fragment = hash < 0 ? '' : link.slice(hash);
+    // The text may hold [brackets] or a link itself: [![img](a.png)](b.md).
+    if (!wiki && /\]\(/.test(mdOpen.slice(1, -2))) {
+      const inner = mdOpen.slice(0, 1) === '!' ? mdOpen : mdOpen[0] + rewrite(mdOpen.slice(1, -2)) + '](';
+      if (inner !== mdOpen) { mdOpen = inner; all = mdOpen + mdTarget + (mdTitle || '') + mdEnd; }
+    }
     if (!path || /^[a-z][a-z0-9+.-]*:/i.test(path)) return all;
-    const decoded = safeDecode(path), resolved = vault.resolve(decoded, note);
+    // A wiki target is literal ([[A%20B]] is not "A B.md", as in Vault.resolve); markdown destinations are percent-decoded.
+    const decoded = wiki ? path : safeDecode(path), resolved = vault.resolve(decoded, note);
     if (!resolved) return all;
     const dest = moves.get(resolved.path) || resolved.path;
     if (lands(decoded, dest)) return all;
     const relative = dirname(note) && exact(vault, joinPath(dirname(note), decoded))?.path === resolved.path;
-    const short = basename(dest), abs = dest, rel = relativeVaultPath(futureNote, dest);
+    // "./Note.md" keeps its "./" while the target stays in or below the note's folder.
+    let rel = relativeVaultPath(futureNote, dest);
+    if (/^\.\//.test(decoded) && !rel.startsWith('../')) rel = './' + rel;
+    const short = basename(dest), abs = dest;
     const order = !decoded.includes('/') ? [short, abs, rel] : relative || decoded.startsWith('.') ? [rel, abs] : [abs, rel];
     const keepExt = /\.md$/i.test(decoded), shape = p => keepExt ? p : stripMd(p);
     let next = shape(order.find(p => lands(shape(p), dest)) || abs);
-    if (!wiki) next = encodeURI(next).replace(/#/g, '%23').replace(/\?/g, '%3F');
+    // Parentheses are encoded like new links (10-vault.js): a name with one "(" would otherwise end the link early.
+    if (!wiki && !angle) next = encodeURI(next).replace(/[#?()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     if (next === path) return all;
     changes++;
-    return wiki ? wikiOpen + next + fragment + suffix + wikiEnd : mdOpen + next + fragment + (mdTitle || '') + mdEnd;
+    return wiki ? wikiOpen + next + fragment + suffix + wikiEnd : mdOpen + (angle ? '<' + next + fragment + '>' : next + fragment) + (mdTitle || '') + mdEnd;
   });
-  const lines = text.split(/(?<=\n)/).map(line => {
+  const code = indentedCodeLines(text);
+  const lines = text.split(/(?<=\n)/).map((line, n) => {
     const step = linkFence(line, fence); fence = step.fence;
     if (step.marker) return line;
-    if (fence) return line;
+    if (fence || code.has(n)) return line;
+    // A reference definition "[ref]: Note.md" (used by [text][ref]) is rewritten like the link [](Note.md).
+    const def = line.match(REF_DEF);
+    if (def) { const moved = rewrite('[](' + def[2] + ')'); return def[1] + moved.slice(3, -1) + def[3]; }
     return inlineCodeChunks(line).map((part, i) => i % 2 ? part : rewrite(part)).join('');
   });
   return { text: lines.join(''), changes };
@@ -25425,15 +26127,18 @@ function linkedNotePaths(vault, path) {
   const paths = [];
   for (const [note, text] of Search.texts) {
     if (note === path) continue;
-    let fence = null, found = false;
-    for (const line of (App.docs.get(note)?.text ?? text).split('\n')) {
-      const step = linkFence(line, fence); fence = step.fence;
+    let fence = null, found = false, n = -1;
+    const source = App.docs.get(note)?.text ?? text, code = indentedCodeLines(source);
+    for (const line of source.split('\n')) {
+      const step = linkFence(line, fence); fence = step.fence; n++;
       if (step.marker) continue;
-      if (fence) continue;
-      for (const chunk of inlineCodeChunks(line).filter((_, i) => i % 2 === 0)) {
-        const links = chunk.matchAll(/!?\[\[([^\]\n|]+)(?:\\?\|[^\]\n]*)?\]\]|!?\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)/g);
+      if (fence || code.has(n)) continue;
+      const def = line.match(REF_DEF), chunks = def ? ['[](' + def[2] + ')'] : inlineCodeChunks(line).filter((_, i) => i % 2 === 0);
+      for (const chunk of chunks) {   // grows while it runs: link text that holds a link is scanned too
+        const links = chunk.matchAll(/!?\[\[([^\]\n|]+)(?:\\?\|[^\]\n]*)?\]\]|!?\[((?:[^[\]\n]|\[[^[\]\n]*\])*)\]\((?:<([^<>\n]+)>|((?:[^\s()]|\([^\s()]*\))+))(?:\s+[^)]*)?\)/g);
         for (const m of links) {
-          const target = safeDecode((m[1] || m[2]).replace(/\\$/, '').split('#')[0]);
+          if (m[2]?.includes('](')) chunks.push(m[2]);   // [![img](a.md)](b.md): the image counts too
+          const target = safeDecode((m[1] || m[3] || m[4]).replace(/\\$/, '').split('#')[0]);
           if (target && vault.resolve(target, note)?.path === path) { paths.push(note); found = true; break; }
         }
         if (found) break;
@@ -25441,7 +26146,7 @@ function linkedNotePaths(vault, path) {
       if (found) break;
     }
   }
-  return paths.sort((a, b) => a.localeCompare(b));
+  return paths.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));   // "Ref 2" before "Ref 10", like the tree
 }
 function linkedNotes(vault, path) { return linkedNotePaths(vault, path).length; }
 
@@ -25598,7 +26303,12 @@ const Split = {
     this.reconfigure(); this.updateHeader(); this.renderBanner();
     this.setMode(this.tab.mode || 'source', false);
     const s = this.tab.scroll || {};
-    requestAnimationFrame(() => { this.source.scrollTop = s.source || 0; this.reading.scrollTop = s.preview || 0; });
+    requestAnimationFrame(() => {
+      this.source.scrollTop = s.source || 0; this.reading.scrollTop = s.preview || 0;
+      // Pixels alone drift: the new editor only estimates the heights of lines it has not drawn. Back to the same line.
+      const v = this.view;
+      if (v && this.doc === doc && s.anchor != null && s.anchor <= v.state.doc.length) v.dispatch({ effects: EditorView.scrollIntoView(s.anchor, { y: 'start', yMargin: -(s.into || 0) }) });
+    });
     App.persistTabs();
   },
 
@@ -25611,6 +26321,10 @@ const Split = {
     if (!current() || this.doc !== doc) return false;
     if (!force && (this.doc.dirty || this.doc.saving)) { toast('Unsaved changes in ' + this.doc.path, 8000); return false; }
     this.tab.scroll = { source: this.source.scrollTop, preview: this.reading.scrollTop };
+    if (this.view && this.tab.mode === 'source' && this.source.offsetParent) {   // the top line, and how far into it (as in the main pane)
+      const v = this.view, y = this.source.getBoundingClientRect().top - v.documentTop, block = v.lineBlockAtHeight(y);
+      this.tab.scroll.anchor = block.from; this.tab.scroll.into = Math.max(0, y - block.top);
+    }
     Suggest.close();
     this.view?.destroy(); this.view = null;
     this.source.replaceChildren(); this.preview.replaceChildren();
@@ -25633,12 +26347,12 @@ const Split = {
     if (i !== this.index || !this.doc) {
       let doc;
       try { doc = await App.loadDoc(tab.path); }
-      catch (e) { if (!await App.accessLost(e) && current()) toast('Cannot open ' + tab.path + ': ' + e.message); return; }
+      catch (e) { if (await App.accessLost(e)) { if (current()) this.wanted = tab; } else if (current()) toast('Cannot open ' + tab.path + ': ' + e.message); return; }   // wanted: restoreAccess loads this tab
       if (!current() || !await this.unmount(true, current, true) || !current()) return;
       if (!doc.dirty) await App.checkExternal(doc, true);
       if (!current()) return;
       i = this.tabs.indexOf(tab);
-      this.mount(i, doc);
+      this.mount(i, doc); this.wanted = null;
       State.addRecent(doc.path); App.renderRecent();
     }
     if (focus) this.focus();
@@ -25737,13 +26451,15 @@ const Split = {
 
   async restore(saved) {
     const list = Array.isArray(saved?.tabs) ? saved.tabs : saved ? [saved] : [];
+    const want = list[Math.max(0, saved?.active | 0)], wantPath = typeof want === 'string' ? want : want?.path;   // saved index counts entries dropped below
     for (const t of list) {
       const path = typeof t === 'string' ? t : t?.path;
       if (!path || App.vault.files.get(path)?.ext !== 'md' || App.tabs.some(m => m.path === path) || this.has(path)) continue;
       this.tabs.push({ path, mode: t?.mode === 'preview' ? 'preview' : 'source', scroll: {} });
     }
     if (!this.tabs.length) return;
-    try { await this.activateTab(Math.min(Math.max(0, saved?.active | 0), this.tabs.length - 1)); }
+    const at = this.tabs.findIndex(t => t.path === wantPath);
+    try { await this.activateTab(at >= 0 ? at : Math.min(Math.max(0, saved?.active | 0), this.tabs.length - 1)); }
     catch (e) { toast('Could not restore split pane: ' + e.message); }
     if (!this.doc) this.hide();
   },
@@ -25760,26 +26476,30 @@ const Split = {
 
   renderPreview() {
     if (!this.doc) return;
-    this.preview.innerHTML = renderMarkdown(this.doc.text);
+    this.preview.innerHTML = renderMarkdown(this.doc.text, true);   // list item spans, as in the main pane (flashMatch targets the item)
     App.postProcess(this.preview, this.doc.path, 0);
   },
 
+  // Same targets as App.scrollToHeading: a "^id" alone on its line names the block above it (hidden marker in Reading view).
   scrollToHeading(sub) {
     if (!this.doc) return;
+    const block = sub.startsWith('^') && sub.slice(1);
+    if (block !== false && !/^[A-Za-z0-9-]+$/.test(block)) return;
     if (this.tab.mode === 'source') {
-      if (!sub.startsWith('^')) {
-        const heading = findHeading(this.doc.text, sub);
-        if (heading) this.view.dispatch({ selection: { anchor: heading.off }, effects: EditorView.scrollIntoView(heading.off, { y: 'center' }) });
-        return;
+      let off = -1;
+      if (block === false) off = findHeading(this.doc.text, sub)?.off ?? -1;
+      else {
+        const m = this.doc.text.match(new RegExp('(?:^|\\n)(?:[^\\n]* )?\\^' + block + '[ \\t]*(?=\\n|$)'));
+        if (m) off = m.index + (m[0][0] === '\n' ? 1 : 0);
       }
-      let off = 0;
-      for (const line of this.doc.text.split('\n')) {
-        const match = line.trimEnd().endsWith(' ' + sub);
-        if (match) { this.view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'center' }) }); return; }
-        off += line.length + 1;
-      }
+      if (off >= 0) this.view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'center' }) });
     } else {
-      const el = sub.startsWith('^') ? this.preview.querySelector('[data-block-id="' + CSS.escape(sub.slice(1)) + '"]') : findRenderedHeading(this.preview, sub);
+      let el;
+      if (block === false) el = findRenderedHeading(this.preview, sub);
+      else {
+        const marker = $$('[data-block-id]', this.preview).find(x => x.dataset.blockId === block);
+        el = marker?.dataset.alone != null ? marker.closest('[data-off]')?.previousElementSibling : marker?.closest('li, p') || marker?.parentElement;
+      }
       el?.scrollIntoView({ block: 'center' });
     }
   },
@@ -25896,7 +26616,7 @@ const App = {
     const vaults = (first ? [first, ...list.filter(v => v !== first)] : []).map(v => h('div', { class: 'mx-vault-row' },
       h('button', { class: v === first ? 'mod-cta' : '', onclick: () => this.grantVault(v, () => this.openVault(v.handle, v.id)) }, 'Open “' + v.name + '”'),
       h('button', { onclick: () => this.launchVault(v) }, 'Open in new tab'),
-      h('button', { class: 'clickable-icon', title: 'Remove from list', 'aria-label': 'Remove from list', html: icon('x'), onclick: async () => { await forgetVault(list.indexOf(v)); this.showStart(); } })));
+      h('button', { class: 'clickable-icon', title: 'Remove from list', 'aria-label': 'Remove from list', html: icon('x'), onclick: async () => { await forgetVault(v.id); this.showStart(); } })));
     start.replaceChildren(h('div', { class: 'mx-start-card' },
       h('div', { class: 'mx-logo' }, 'Maxidian'),
       h('div', { class: 'mx-sub' }, 'Minimal Obsidian-style editor for a local vault'),
@@ -26155,7 +26875,7 @@ const App = {
     this._filter = null;
     if (match && State.data.filterVault) {
       const rank = p => normalizeTerm(basename(p)).startsWith(normalizeTerm(query)) ? 0 : match(basename(p)) ? 1 : 2;
-      const paths = this.treeFiles().map(f => f.path).filter(match).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+      const paths = this.treeFiles().map(f => f.path).filter(match).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));   // "Note 2" before "Note 10", as in the tree
       if (!paths.length) return this.el.tree.replaceChildren(h('div', { class: 'pane-empty' }, 'No results'));
       this.el.tree.replaceChildren(...paths.map(p => {
         const f = this.vault.files.get(p), note = f.ext === 'md', viewable = this.canOpenOtherFile(f);
@@ -26612,7 +27332,7 @@ const App = {
 
   // Alt+PageDown / Alt+PageUp: next / previous tab of the focused pane (wraps around).
   cycleTab(dir) {
-    const split = Split.active && Split.doc && Split.tabs.length > 1;
+    const split = !!(Split.active && Split.doc);   // a lone split tab has nothing to cycle to: never fall through to the main pane
     const n = split ? Split.tabs.length : this.tabs.length;
     if (n < 2) return;
     const i = ((split ? Split.index : this.active) + dir + n) % n;
@@ -26625,7 +27345,8 @@ const App = {
     await this.activate(this.tabs.length - 1);
   },
 
-  async closeTab(i, discardDeleted = false) {
+  // saveOnly: only save a dirty note (refusing like a close would) and keep the tab (tab menu Close all/others, shown tab).
+  async closeTab(i, discardDeleted = false, saveOnly = false) {
     const t = this.tabs[i];
     if (!t) return false;
     if (i === this.active) this.leaveCurrent();
@@ -26633,12 +27354,16 @@ const App = {
     if (discardDeleted && d?.deleted) { if (d.saving) await d.saving; d.dirty = false; }
     if (t.kind !== 'changes' && (d?.dirty || d?.saving)) await this.save(d);
     if (t.kind !== 'changes' && d && (d.dirty || d.saving)) { toast('Cannot close tab: unsaved changes in ' + d.path, 8000); return false; }
+    if (saveOnly) return true;
     i = this.tabs.indexOf(t);
     if (i < 0) return false;
+    const shown = this.tabs[this.active];
     this.tabs.splice(i, 1);
     if (discardDeleted && d && !this.tabs.some(tab => tab.path === d.path) && !Split.has(d.path)) this.docs.delete(d.path);
     if (!this.tabs.length) this.tabs.push({ path: null, mode: 'preview', scroll: {} });
     this.trimDocs();
+    // A tab that is not shown closes without re-activating (and re-reading) the shown note.
+    if (shown && shown !== t && this.tabs.includes(shown)) { this.active = this.tabs.indexOf(shown); this.persistTabs(); this.renderTabs(); return true; }
     const next = i < this.active ? this.active - 1 : Math.min(this.active, this.tabs.length - 1);
     this.active = -1;
     await this.activate(Math.max(0, next));
@@ -26686,7 +27411,17 @@ const App = {
   // Remember scroll and flush pending save of the doc we are leaving.
   leaveCurrent() {
     const t = this.tabs[this.active];
-    if (t && t.path === this.cur?.path) t.scroll = { preview: this.el.reading.scrollTop, source: this.el.source.scrollTop };
+    if (t && t.path === this.cur?.path) {
+      t.scroll = { preview: this.el.reading.scrollTop, source: this.el.source.scrollTop };
+      // Pixels alone drift on return: the editor re-estimates the heights of lines it has not drawn yet. Keep the top line too.
+      const v = Editor.view;
+      if (this.el.leaf.dataset.mode === 'source' && v && this.el.source.offsetParent) {
+        const top = this.el.source.getBoundingClientRect().top;
+        const y = top - v.documentTop, block = v.lineBlockAtHeight(y);
+        // and how far into it: a tall rendered block (a long code block) may fill the whole screen
+        t.scroll.anchor = block.from; t.scroll.into = Math.max(0, y - block.top);
+      }
+    }
     Suggest.close();
     this.saveLeft(this.cur, this.autosave);
   },
@@ -26705,7 +27440,9 @@ const App = {
       if (!Split.doc) return;
       if (opts.mode) Split.setMode(opts.mode);
       if (opts.heading) Split.scrollToHeading(opts.heading);
-      Split.focus(); return;
+      Split.focus();
+      if (opts.flash || opts.match) this.flashText(opts.flash, opts.match, true);
+      return;
     }
     Split.active = false;
     const file = this.vault.files.get(path), kept = this.docs.get(path);
@@ -26714,7 +27451,7 @@ const App = {
     if (file && file.ext !== 'md') return toast('Only Markdown notes can open in the editor: ' + path);
     let idx = this.tabs.findIndex(t => t.path === path && t.kind !== 'changes');
     if (idx === this.active && idx >= 0) {
-      if (opts.mode) this.setMode(opts.mode);
+      if (opts.mode) this.setMode(opts.mode, { focus: opts.focus });
       if (opts.heading) this.scrollToHeading(opts.heading);
       if (opts.flash || opts.match) this.flashText(opts.flash, opts.match);
       return;
@@ -26851,6 +27588,13 @@ const App = {
     const tab = this.tabs[this.active];
     if (!tab || !this.cur || tab.kind === 'changes') return;
     const prev = this.el.leaf.dataset.mode;
+    // Leaving the editor: remember what is on screen (the caret line if visible, else the top line) before it is hidden.
+    let pin = null;
+    if (mode === 'preview' && prev === 'source') {
+      const v = Editor.view, sr = this.el.source.getBoundingClientRect(), head = v.state.selection.main.head, c = v.coordsAtPos(head);
+      pin = c && c.top >= sr.top && c.bottom <= sr.bottom ? { off: head, y: c.top - sr.top } : { off: v.lineBlockAtHeight(sr.top - v.documentTop).from, y: 0 };
+      this._modeTrip = { doc: v.state.doc, srcTop: this.el.source.scrollTop, head };
+    }
     tab.mode = mode; this.persistTabs();
     this.el.leaf.dataset.mode = mode;
     this.el.leaf.querySelector('.workspace-leaf-content').dataset.mode = mode;
@@ -26860,10 +27604,12 @@ const App = {
       const caretOff = Editor.view.state.selection.main.head;
       this.renderPreview();
       if (opts.restore && opts.restore.preview != null) this.el.reading.scrollTop = opts.restore.preview;
+      else if (fromSource && pin) this.syncPreviewTo(pin.off, pin.y);
       else if (fromSource) this.syncPreviewTo(caretOff);
       else this.el.reading.scrollTop = 0;
       if (opts.heading) this.scrollToHeading(opts.heading);
       if (opts.flash || opts.match) this.flashText(opts.flash, opts.match);
+      if (this._modeTrip) this._modeTrip.readTop = this.el.reading.scrollTop;
       this.keepFocus(this.el.source, this.el.reading);
     } else {
       const v = Editor.view;
@@ -26872,16 +27618,27 @@ const App = {
       } else if (opts.offset != null) {
         const off = Math.min(opts.offset, v.state.doc.length);
         v.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'start', yMargin: 80 }) });
-        v.focus();
+        this.focusEditor(v);
       } else if (opts.restore && opts.restore.source != null) {
         this.el.source.scrollTop = opts.restore.source;
-        v.focus();
-      } else if (prev === 'preview') {
-        v.focus();
+        const a = opts.restore.anchor;
+        if (a != null && a <= v.state.doc.length) v.dispatch({ effects: EditorView.scrollIntoView(a, { y: 'start', yMargin: -(opts.restore.into || 0) }) });
+        this.focusEditor(v);
+      } else if (prev === 'preview' || opts.focus) {   // focus: a new / daily note, opened to write in
+        this.focusEditor(v);
       }
       if (opts.flash || opts.match) this.flashText(opts.flash, opts.match);
     }
     this.updateHeader();
+  },
+
+  // Opening a note can finish after the user moved on (Ctrl+O right after closing a tab): the editor must not pull focus
+  // out of a dialog, menu or another text field, or the typing meant for it would land in the note.
+  focusEditor(v) {
+    const a = document.activeElement;
+    if (a && a !== document.body && !this.el.leaf.contains(a)
+      && (a.closest('.modal-container, .prompt, .menu, .mx-find') || a.matches('input, textarea, select, [contenteditable="true"]'))) return;
+    v.focus();
   },
 
   // Leaving the editor for Reading view would drop focus to <body>; keep it in the pane so arrow/PageUp keys scroll.
@@ -26904,8 +27661,10 @@ const App = {
     const ms = Math.max(250, Math.min(60000, Number(State.data.editor.autosaveMs) || 1000));
     State.data.editor.autosaveMs = ms;
     this.autosave?.cancel(); Split.autosave?.cancel();
-    this.autosave = debounce(() => this.save(this.cur), ms);
-    Split.autosave = debounce(() => { if (Split.doc) this.save(Split.doc); }, ms);
+    // Typing without a pause still saves every few seconds, so a crash or a closed browser loses little.
+    const most = Math.max(2000, ms * 4);
+    this.autosave = debounce(() => this.save(this.cur), ms, most);
+    Split.autosave = debounce(() => { if (Split.doc) this.save(Split.doc); }, ms, most);
     if (this.cur?.dirty) this.autosave();
     if (Split.doc?.dirty) Split.autosave();
   },
@@ -27012,7 +27771,21 @@ const App = {
     await this.moveInto(data.type, data.path, folder);   // the same move as the right-click picker (89-move.js)
   },
 
-  toggleMode() { if (this.cur) this.setMode(this.el.leaf.dataset.mode === 'source' ? 'preview' : 'source', { offset: this.el.leaf.dataset.mode === 'source' ? null : this.firstVisibleOffset() }); },
+  toggleMode() {
+    if (!this.cur) return;
+    if (this.el.leaf.dataset.mode === 'source') return this.setMode('preview');
+    // Back from reading without scrolling there: the editor comes back exactly as it was (scroll and caret), so Ctrl+E twice
+    // changes nothing. After scrolling in reading, the editor follows to what reading showed.
+    const t = this._modeTrip;
+    this._modeTrip = null;
+    if (t && t.doc === Editor.view.state.doc && t.readTop != null && Math.abs(this.el.reading.scrollTop - t.readTop) < 2) {
+      this.setMode('source', { restore: { source: t.srcTop } });
+      if (Editor.view.state.selection.main.head !== t.head) Editor.view.dispatch({ selection: { anchor: t.head } });
+      this.el.source.scrollTop = t.srcTop;
+      return;
+    }
+    this.setMode('source', { offset: this.firstVisibleOffset() });
+  },
 
   firstVisibleOffset(reading = this.el.reading, preview = this.el.preview) {
     const top = reading.getBoundingClientRect().top;
@@ -27020,15 +27793,18 @@ const App = {
     return blk ? +blk.dataset.off : 0;
   },
 
-  previewBlockAt(offset) {
+  previewBlockAt(offset, root = this.el.preview) {
     let best = null;
-    for (const b of $$(':scope > [data-off]', this.el.preview)) { if (+b.dataset.off <= offset) best = b; else break; }
+    for (const b of $$(':scope > [data-off]', root)) { if (+b.dataset.off <= offset) best = b; else break; }
     return best;
   },
 
-  syncPreviewTo(offset) {
+  // y: where the block should sit, in px from the top of the pane (keeps the line at the height it had in the editor).
+  syncPreviewTo(offset, y) {
     const best = this.previewBlockAt(offset);
-    if (best) best.scrollIntoView({ block: 'center' }); else this.el.reading.scrollTop = 0;
+    if (!best) { this.el.reading.scrollTop = 0; return; }
+    if (y == null) { best.scrollIntoView({ block: 'center' }); return; }
+    this.el.reading.scrollTop += best.getBoundingClientRect().top - this.el.reading.getBoundingClientRect().top - y;
   },
 
   renderPreview() {
@@ -27108,6 +27884,7 @@ const App = {
         let text = Search.texts.get(f.path);
         if (text == null) { try { text = (await this.vault.read(f.path)).text; } catch { text = ''; } }
         if (sub) text = sub.startsWith('^') ? blockOf(text, sub.slice(1)) : sectionOf(text, sub);
+        else text = splitFrontmatter(text).body;   // like Obsidian, an embedded note shows no Properties
         const body = h('div', { class: 'markdown-preview-view markdown-rendered', html: renderMarkdown(text) });
         $$('[data-off]', body).forEach(n => n.removeAttribute('data-off'));
         sp.classList.add('markdown-embed', 'inline-embed', 'is-loaded');
@@ -27255,11 +28032,13 @@ const App = {
     }
     if (/\.(?!md$)[a-z0-9]{1,5}$/i.test(lp) && !emailHref(lp)) return toast('Not found: ' + lp);
     const path = this.newNotePath(lp);
+    // A name with characters a file cannot have ([[What now?]]) was created without them: open that note the next time.
+    if (this.vault.files.get(path)?.ext === 'md') return this.openFile(path, { newTab: opts.newTab, forceSameTab: !opts.newTab, heading: sub || null });
     try {
       await this.vault.createNote(path, '');
       Search.update(path, '');
       this.renderTree();
-      await this.openFile(path, { newTab: opts.newTab, mode: 'source' });
+      await this.openFile(path, { newTab: opts.newTab, mode: 'source', focus: true });
       toast('Created ' + path);
     } catch (e) { toast('Could not create ' + path + ': ' + e.message); }
   },
@@ -27271,8 +28050,9 @@ const App = {
     if (!tab[from]?.length) return;
     this.leaveCurrent();
     let entry;
-    do { entry = tab[from].pop(); } while (entry && !this.vault.files.has(entry.path));
-    if (!entry) { this.updateHeader(); return; }
+    // A note open in the split is skipped like a missing one: one note has one view (two editors on one doc lose typing).
+    do { entry = tab[from].pop(); } while (entry && (!this.vault.files.has(entry.path) || Split.has(entry.path)));
+    if (!entry) { this.persistTabs(); this.updateHeader(); return; }
     (tab[to] ||= []).push({ path: tab.path, mode: tab.mode, scroll: tab.scroll });
     if (tab[to].length > 50) tab[to].shift();
     Object.assign(tab, entry);
@@ -27315,10 +28095,13 @@ const App = {
 
   async openDaily() {
     try {
-      const cfg = await this.vault.readJSON('.obsidian/daily-notes.json') || {};
+      // daily-notes.json is hand-editable: a value that is not a non-blank string counts as unset.
+      const raw = await this.vault.readJSON('.obsidian/daily-notes.json'), str = v => typeof v === 'string' ? v.trim() : '';
+      // In Obsidian's file a missing or blank folder is the vault root (it stores only changed keys); a folder of the wrong type counts as unset.
+      const cfg = raw && typeof raw === 'object' && !Array.isArray(raw) ? { format: str(raw.format), folder: raw.folder == null || typeof raw.folder === 'string' ? str(raw.folder) : undefined, template: str(raw.template) } : {};
       const now = new Date(), title = dailyFormat(cfg.format || 'YYYY-MM-DD', now);
-      // Maxidian setting ('/' = vault root), then Obsidian's, else a "Daily notes" folder.
-      const folder = String(State.data.notes.dailyFolder || cfg.folder || 'Daily notes').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      // Maxidian setting ('/' = vault root), then Obsidian's, else (no daily-notes.json) a "Daily notes" folder.
+      const folder = String(str(State.data.notes.dailyFolder) || (cfg.folder ?? 'Daily notes')).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
       const parts = (folder ? folder + '/' : '') + title;
       if (parts.split('/').some(s => !s || s.startsWith('.') || endsBadly(s) || /[\\:*?"<>|]/.test(s))) throw new Error('Invalid daily note path "' + parts + '"' + (parts.split('/').some(endsBadly) ? ': ' + NAME_END : ''));
       const path = parts + (parts.toLowerCase().endsWith('.md') ? '' : '.md');
@@ -27326,17 +28109,19 @@ const App = {
       const find = () => findDailyNote(this.vault.files.values(), cut < 0 ? '' : stem.slice(0, cut), stem.slice(cut + 1));
       let existing = find();
       if (!existing) { await this.vault.scan(); existing = find(); }   // renamed outside Maxidian
-      if (existing) return this.openFile(existing.path, { mode: 'source' });
+      if (existing) return this.openFile(existing.path, { mode: 'source', focus: true });
       let text = '';
       const template = cfg.template && this.vault.resolve(cfg.template);
       if (template?.ext === 'md') {
         const doc = await this.vault.read(template.path);
         if (doc.readOnly) throw new Error('Template is not valid UTF-8');
-        text = doc.text.replace(/\{\{(date|time|title)(?::([^}]+))?\}\}/gi, (_, type, format) => type.toLowerCase() === 'title' ? title : dailyFormat(format || (type.toLowerCase() === 'date' ? 'YYYY-MM-DD' : 'HH:mm'), now));
+        // {{title}} is the note's name, also when the format puts it in subfolders ("YYYY/MM/YYYY-MM-DD").
+        // A bare {{date}} uses the daily-note format, as in Obsidian.
+        text = doc.text.replace(/\{\{(date|time|title)(?::([^}]+))?\}\}/gi, (_, type, format) => type.toLowerCase() === 'title' ? stem.slice(cut + 1) : dailyFormat(format || (type.toLowerCase() === 'date' ? cfg.format || 'YYYY-MM-DD' : 'HH:mm'), now));
       }
       await this.vault.createNote(path, text);
       Search.update(path, text); this.renderTree();
-      await this.openFile(path, { mode: 'source' });
+      await this.openFile(path, { mode: 'source', focus: true });
     } catch (e) { toast('Could not open daily note: ' + e.message, 8000); }
   },
 
@@ -27357,7 +28142,7 @@ const App = {
         const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/avif': 'avif', 'image/svg+xml': 'svg' })[file.type];
         if (!ext) { toast('Unsupported image type: ' + file.type); continue; }
         const now = new Date(), stamp = [now.getFullYear(), ...[now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0'))].join('');
-        const clean = dropped ? file.name.replace(/[\\/:*?"<>|\[\]]/g, '_').replace(/^\.+/, '') : '';
+        const clean = dropped ? file.name.replace(/[\\/:*?"<>|\[\]#^]/g, '_').replace(/^\.+/, '') : '';
         const fileExt = extname(clean), name = clean && (fileExt === ext || (ext === 'jpg' && fileExt === 'jpeg')) ? clean : `Pasted image ${stamp}.${ext}`;
         const suffix = extname(name), stem = name.slice(0, -(suffix.length + 1)), used = new Set();
         for await (const [existing] of dir.entries()) used.add(existing.toLowerCase());
@@ -27607,17 +28392,20 @@ const App = {
       else if (vault.files.has(tempPath) && !vault.files.has(path)) actual.set(path, tempPath);
     }
     const repair = success ? links : await this.planLinkMoves(original, actual, links.notes);
-    await this.applyLinkMoves(vault, repair.plans, actual);
+    const done = await this.applyLinkMoves(vault, repair.plans, actual);
     for (const [from, to] of actual) if (extname(from) === 'md') {
       try { await History.move(vault, from, to); } catch (e) { toast('Could not move history: ' + e.message, 10000); }
     }
     this.renderPreviewIfOpen(); this.renderBacklinks();
     if (!success) toast('Rename incomplete; check ' + temporary + ' and ' + newPath, 12000);
+    else if (!folder) { const skipped = links.skipped + done.skipped; toast(`Renamed. Updated ${done.updated} links in ${done.files} files${skipped ? `; ${skipped} files skipped` : ''}`, 8000); }
     return success;
   },
 
   async renameFolder(oldPath, newPath, inside = false, temporary = false) {
     if (!inside && (this.fileOpsBusy || this.scanning)) { toast('Another file operation is in progress'); return false; }
+    // Lost folder access: no disk work until it is restored (as trashFile). With unsaved notes flushBeforeMove names the one that matters.
+    if (!inside && this.noAccess && ![...this.docs.values()].some(d => d.dirty || d.saving)) { this.showAccessNotice(); return false; }
     if (!inside) this.fileOpsBusy = true;
     const pending = !inside && oldPath && newPath && oldPath !== newPath ? this.markRenaming(oldPath, newPath, true) : null;
     let ok = false;
@@ -27688,6 +28476,8 @@ const App = {
 
   async renameFile(oldPath, newPath, inside = false, batch = false, temporary = false) {
     if (!inside && (this.fileOpsBusy || this.scanning)) { toast('Another file operation is in progress'); return false; }
+    // Lost folder access: no disk work until it is restored (as trashFile). With unsaved notes flushBeforeMove names the one that matters.
+    if (!inside && this.noAccess && ![...this.docs.values()].some(d => d.dirty || d.saving)) { this.showAccessNotice(); return false; }
     if (!inside) this.fileOpsBusy = true;
     this.moving.add(oldPath); this.moving.add(newPath);
     const pending = !inside && oldPath && newPath && oldPath !== newPath ? this.markRenaming(oldPath, newPath, false) : null;
@@ -27727,7 +28517,8 @@ const App = {
       const skipped = links.skipped + failed, codeSkipped = links.codeSkipped;
       if ([...Favorites.walk()].some(it => it.type === 'file' && it.path === oldPath)) await Favorites.modify(data => { for (const it of Favorites.walk(data.items)) if (it.type === 'file' && it.path === oldPath) it.path = newPath; });
       this.persistTabs(); State.save(); this.renderTabs(); this.renderTree(); this.renderRecent(); this.updateHeader(); this.renderPreviewIfOpen(); this.renderBacklinks();
-      toast(`Renamed. Updated ${updated} links in ${files} files${skipped ? `; ${skipped} files skipped${codeSkipped ? ` (${codeSkipped} contain multiline code)` : ''}` : ''}`, 8000);
+      // Inner steps of a folder move or a case-only rename stay quiet: their caller reports once.
+      if (!inside) toast(`Renamed. Updated ${updated} links in ${files} files${skipped ? `; ${skipped} files skipped${codeSkipped ? ` (${codeSkipped} contain multiline code)` : ''}` : ''}`, 8000);
       ok = true; return true;
     } catch (e) { toast('Could not rename file: ' + e.message, 8000); return false; }
     finally { pending?.done(ok, newPath); if (!inside) { this.fileOpsBusy = false; this.releaseSaves(); } this.moving.delete(oldPath); this.moving.delete(newPath); }
@@ -27735,9 +28526,12 @@ const App = {
 
   async trashFile(path) {
     if (this.fileOpsBusy || this.scanning) { toast('Another file operation is in progress'); return; }
+    if (this.noAccess) return void this.showAccessNotice();   // lost folder access: no disk work until it is restored
     this.fileOpsBusy = true;
     const vault = this.vault, file = vault.files.get(path), doc = this.docs.get(path);
-    if (!file) { this.fileOpsBusy = false; return; }
+    // Deleted on disk (Recreate banner): nothing to move; unsaved edits stay in the open tab.
+    const gone = () => toast('"' + path + '" is no longer on disk' + (doc?.dirty ? '; its unsaved edits are kept: use Recreate in its tab to write them back' : ''), 8000);
+    if (!file) { this.fileOpsBusy = false; gone(); return; }
     if (State.data.confirmTrash) {   // Settings > Trash; the dialog runs outside the busy section
       this.fileOpsBusy = false;
       if (!await this.confirm('Move to trash?', '"' + path + '" will be moved to .trash. You can restore it from Settings > Trash.', 'Move to trash') || this.vault !== vault) return;
@@ -27749,7 +28543,8 @@ const App = {
     try {
       this.autosave.cancel(); Split.autosave.cancel();
       if (doc?.dirty || doc?.saving) await this.save(doc);
-      if (doc && (doc.dirty || doc.saving || doc.conflict || doc.deleted || doc.error)) throw new Error('Save or resolve the note conflict first');
+      if (doc?.deleted) return void gone();
+      if (doc && (doc.dirty || doc.saving || doc.conflict || doc.error)) throw new Error('Save or resolve the note conflict first');
       if (doc && await this.diskState(doc)) throw new Error('The note changed on disk');
       const sourceBytes = new Uint8Array(await (await file.handle.getFile()).arrayBuffer());
       if (file.ext === 'md' && await History.snapshot(this.vault, { path, handle: file.handle }, true) === 'failed') throw new Error('could not save a recovery snapshot of the note first');
@@ -27781,6 +28576,7 @@ const App = {
   async untrash(from, path, { vault, wasOpen, recent, wallpaper, favUndo = null }) {
     if (this.vault !== vault) { toast('Open the original vault before restoring this note'); return; }
     if (this.fileOpsBusy || this.scanning) { toast('Another file operation is in progress'); return; }
+    if (this.noAccess) return void this.showAccessNotice();
     this.fileOpsBusy = true;
     try {
       const handle = await this.vault.fileHandle(from);
@@ -27808,11 +28604,12 @@ const App = {
       const id = sub.slice(1);
       if (!/^[A-Za-z0-9-]+$/.test(id)) return;
       if (this.el.leaf.dataset.mode === 'source') {
-        const text = Editor.view.state.doc.toString(), m = text.match(new RegExp('(?:^|\\n)[^\\n]* \\^' + id + '[ \\t]*(?=\\n|$)'));
+        const text = Editor.view.state.doc.toString(), m = text.match(new RegExp('(?:^|\\n)(?:[^\\n]* )?\\^' + id + '[ \\t]*(?=\\n|$)'));
         if (m) Editor.view.dispatch({ selection: { anchor: m.index + (m[0][0] === '\n' ? 1 : 0) }, scrollIntoView: true });
       } else {
         const marker = $$('[data-block-id]', this.el.preview).find(x => x.dataset.blockId === id);
-        const el = marker?.closest('li, p') || marker?.parentElement;
+        // A lone "^id" paragraph is hidden: it names the block above it.
+        const el = marker?.dataset.alone != null ? marker.closest('[data-off]')?.previousElementSibling : marker?.closest('li, p') || marker?.parentElement;
         if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('mx-flash'); setTimeout(() => el.classList.remove('mx-flash'), 1500); }
       }
       return;
@@ -27828,18 +28625,19 @@ const App = {
 
   // Scroll to and briefly mark the first occurrence of a search term in the reading view.
   // `match` ({start, len, text}) selects a source range in the editor or opens its block in Reading.
-  flashText(term, match) {
-    if (match) return this.flashMatch(match);
+  // `split`: the note is shown in the split pane.
+  flashText(term, match, split = false) {
+    if (match) return this.flashMatch(match, split);
     if (!term) return;
-    if (this.el.leaf.dataset.mode === 'source') {
-      const v = Editor.view, text = v.state.doc.toString();
+    if (split ? Split.tab?.mode === 'source' : this.el.leaf.dataset.mode === 'source') {
+      const v = split ? Split.view : Editor.view, text = v.state.doc.toString();
       const [hit] = Rank.literalRanges(Rank.fold(text), text, term, false);
       if (!hit) return;
       v.dispatch({ selection: { anchor: hit[0], head: hit[1] }, scrollIntoView: true });
       v.focus();
       return;
     }
-    this.flashReadingTerm(term);
+    this.flashReadingTerm(term, split ? Split.preview : this.el.preview);
   },
 
   // Highlight one occurrence of `term` in the rendered text of `root`. Text is joined across inline
@@ -27911,9 +28709,9 @@ const App = {
   },
 
   // Use the nearest copy of the range if an unsaved edit moved it.
-  flashMatch(m) {
-    const src = this.el.leaf.dataset.mode === 'source';
-    const text = src ? Editor.view.state.doc.toString() : this.cur?.text || '';
+  flashMatch(m, split = false) {
+    const src = split ? Split.tab?.mode === 'source' : this.el.leaf.dataset.mode === 'source', view = split ? Split.view : Editor.view;
+    const text = src ? view.state.doc.toString() : (split ? Split.doc : this.cur)?.text || '';
     let at = text.substr(m.start, m.len) === m.text ? m.start : -1;
     if (at < 0 && m.text) {
       const before = text.lastIndexOf(m.text, m.start), after = text.indexOf(m.text, m.start);
@@ -27921,12 +28719,11 @@ const App = {
     }
     if (at < 0) return;
     if (src) {
-      const v = Editor.view;
-      v.dispatch({ selection: { anchor: at, head: at + m.text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
-      v.focus();
+      view.dispatch({ selection: { anchor: at, head: at + m.text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
       return;
     }
-    const block = this.previewBlockAt(at);
+    const block = this.previewBlockAt(at, split ? Split.preview : this.el.preview);
     if (!block) return;
     const items = $$('li[data-list-start]', block);
     const target = items.findLast(item => +item.dataset.listStart <= at && at < +item.dataset.listEnd) || block;
@@ -28294,11 +29091,20 @@ const App = {
 
 function blockOf(text, id) {
   if (!/^[A-Za-z0-9-]+$/.test(id)) return '';
-  const lines = splitFrontmatter(text).body.split('\n'), end = new RegExp(' \\^' + id + '[ \\t]*$');
+  const lines = splitFrontmatter(text).body.split('\n'), end = new RegExp(' \\^' + id + '[ \\t]*$'), alone = new RegExp('^\\^' + id + '[ \\t]*$');
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const step = linkFence(lines[i], fence); fence = step.fence;
-    if (step.marker || fence || !end.test(lines[i])) continue;
+    if (step.marker || fence) continue;
+    if (alone.test(lines[i])) {   // "^id" on its own line names the block above it (a table, list or quote)
+      let b = i;
+      while (b > 0 && !lines[b - 1].trim()) b--;
+      let a = b;
+      while (a > 0 && lines[a - 1].trim()) a--;
+      if (a < b) return lines.slice(a, b).join('\n');
+      continue;
+    }
+    if (!end.test(lines[i])) continue;
     const item = lines[i].match(/^(\s*)[-*+]\s|^(\s*)\d+[.)]\s/);
     if (item) {
       const indent = (item[1] || item[2] || '').length; let j = i + 1;
@@ -28689,6 +29495,7 @@ Object.assign(App, {
         helpRow('Paste as plain text', 'Without it, formatted text and tables are pasted as Markdown, and images go to the attachment folder.', ['Ctrl+Shift+V']),
         helpRow('Select word', 'Selects the word under the cursor (Maxidian is single-cursor; also blocks the browser bookmark dialog).', ['Ctrl+D']),
         helpRow('Select line', '', ['Alt+L']),
+        helpRow('Step into a rendered block', 'In Live Preview the arrow keys enter a code block, callout or HTML block next to the cursor and show its source, keeping the column.', ['↑', '↓']),
         helpRow('Move line up / down', 'Moves the current line or the selected lines.', ['Alt+Up', 'Alt+Down']),
         helpRow('Copy line up / down', '', ['Alt+Shift+Up', 'Alt+Shift+Down']),
         helpRow('Delete line', '', ['Ctrl+Shift+K']),
@@ -29090,6 +29897,11 @@ Object.assign(App, {
     await again?.();
   },
 
+  // A version as it is now: a rename or move of the note moves its history (new handles), so look it up by name.
+  async liveEntry(path, entry, entries = null) {
+    return (entries || await History.list(this.vault, path)).find(x => x.name === entry.name) || entry;
+  },
+
   async openChanges(path, entry) {
     this.leaveCurrent();
     let idx = this.tabs.findIndex(t => t.kind === 'changes');
@@ -29099,20 +29911,24 @@ Object.assign(App, {
     await this.activate(idx);
   },
 
+  // Only the latest call draws: a slower earlier render (e.g. before "Compare with previous snapshot") never overwrites it.
   async renderChanges(tab) {
-    const box = $('#changes');
+    const box = $('#changes'), mine = this.changesSeq = (this.changesSeq || 0) + 1, previous = tab.previous;
+    const stale = () => mine !== this.changesSeq || this.tabs[this.active] !== tab;
     if (tab.deleted) { box.textContent = 'This version was deleted.'; return; }
     box.textContent = 'Loading…';
     try {
       const entries = await History.list(this.vault, tab.path);
+      if (stale()) return;
+      tab.entry = await this.liveEntry(tab.path, tab.entry, entries);
       const selected = decodeBytes(new Uint8Array(await (await tab.entry.handle.getFile()).arrayBuffer()));
       let before = selected.text, after = this.cur.text;
       const index = entries.findIndex(x => x.name === tab.entry.name), older = entries[index + 1];
-      if (tab.previous && older) {
+      if (previous && older) {
         before = decodeBytes(new Uint8Array(await (await older.handle.getFile()).arrayBuffer())).text;
         after = selected.text;
       }
-      if (this.tabs[this.active] !== tab) return;
+      if (stale()) return;
       const lines = diffLines(before, after), visible = new Set();
       lines.forEach((line, i) => { if (line.op !== ' ') for (let j = Math.max(0, i - 3); j <= Math.min(lines.length - 1, i + 3); j++) visible.add(j); });
       const nodes = [], gap = () => h('div', { class: 'mx-diff-gap' }, '…');
@@ -29124,7 +29940,7 @@ Object.assign(App, {
         nodes.push(h('div', { class: 'mx-diff-line' + (line.op === '+' ? ' mx-diff-add' : line.op === '-' ? ' mx-diff-del' : '') }, line.op + ' ' + line.text));
       });
       if (skipped) nodes.push(gap());
-      const labels = History.labels(entries), name = x => labels.get(x.name) || x.name, compare = tab.previous && older;
+      const labels = History.labels(entries), name = x => labels.get(x.name) || x.name, compare = previous && older;
       const bold = t => h('strong', null, t);
       const head = h('div', { class: 'mx-changes-head' },
         h('div', null, bold('From: '), compare ? 'previous snapshot ' + name(older) : 'snapshot ' + name(tab.entry) + ' (version saved on disk before a later edit)'),
@@ -29133,15 +29949,16 @@ Object.assign(App, {
       if (!visible.size) nodes.splice(0, nodes.length, h('div', { class: 'mx-diff-gap' }, 'No differences'));
       box.replaceChildren(h('div', { class: 'mx-changes-actions' },
         h('button', { onclick: () => this.restoreHistory(tab.path, tab.entry) }, 'Restore this version'),
-        h('button', { disabled: !older, onclick: () => { tab.previous = !tab.previous; this.renderChanges(tab); } }, tab.previous ? 'Compare with current' : 'Compare with previous snapshot')),
+        h('button', { disabled: !older, onclick: () => { tab.previous = !previous; this.renderChanges(tab); } }, previous ? 'Compare with current' : 'Compare with previous snapshot')),
       head, ...nodes);
-    } catch (e) { if (this.tabs[this.active] === tab) box.textContent = 'Cannot load changes: ' + e.message; }
+    } catch (e) { if (!stale()) box.textContent = 'Cannot load changes: ' + e.message; }
   },
 
   async restoreHistory(path, entry, vault = this.vault) {
     if (this.vault !== vault) return;
     try {
       if (Split.has(path) && !await Split.toMain(Split.tabs.findIndex(t => t.path === path))) return;
+      entry = await this.liveEntry(path, entry);
       const snapshot = decodeBytes(new Uint8Array(await (await entry.handle.getFile()).arrayBuffer()));
       if (this.vault !== vault) return;
       if (snapshot.readOnly) { toast('Cannot restore a non-UTF-8 snapshot'); return; }
@@ -29189,7 +30006,7 @@ Object.assign(App, {
   // After versions were removed in bulk: a Changes tab whose snapshot is gone says so.
   async syncChangesTabs() {
     for (const tab of this.tabs) if (tab.kind === 'changes' && !tab.deleted) {
-      try { await tab.entry.handle.getFile(); } catch { tab.deleted = true; if (this.tabs[this.active] === tab) this.renderChanges(tab); }
+      try { await (await this.liveEntry(tab.path, tab.entry)).handle.getFile(); } catch { tab.deleted = true; if (this.tabs[this.active] === tab) this.renderChanges(tab); }
     }
   },
 
@@ -29252,14 +30069,14 @@ Object.assign(App, {
     const info = h('div', { class: 'prompt-instructions' },
       ['↑↓ navigate', '↵ open', 'Ctrl+↵ new tab', 'Shift+↵ create note', 'Esc close'].map(t => h('div', { class: 'prompt-instruction' }, t)));
     const box = h('div', { class: 'prompt mx-search' }, h('div', { class: 'prompt-input-container' }, input, h('div', { class: 'mx-search-tools' }, Object.values(tools))), status, results, help, scopeBox, info);
-    let items = [], rowEls = [], selectedEl = null, idx = 0, renderedQuery = null, renderedRaw = null, pendingQuery = null, seq = 0, panel = null, shown = null, exactRendered = 0, want = null;   // panel: 'help' | 'scope' replaces the results; want: the row to keep highlighted across a background refresh
+    let items = [], rowEls = [], selectedEl = null, idx = 0, renderedQuery = null, renderedRaw = null, pendingQuery = null, seq = 0, panel = null, shown = null, exactRendered = 0, want = null, queued = null;   // queued: an Enter pressed while its query was still searching; panel: 'help' | 'scope' replaces the results; want: the row to keep highlighted across a background refresh
     const EXACT_CHUNK = 30;
     let sc = SearchScope.effective(null, this.vault), inScope = () => true, scopeTail = '', lastPlan = null;   // sc: the folder scope in force
     const expanded = new Set();   // notes whose "+N more" was opened
     const m = this.modal(box, 'mod-search'), close = m.close;
     clearTimeout(Search.releaseTimer);
     input.focus(); input.select();   // synchronously: letters typed right after Ctrl+O belong to the query, never to the note
-    m.onClose(() => { ++seq; Search.cancelModal?.(); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel(); this.searchModal = null; Search.releaseTimer = setTimeout(() => Search.releaseRank(), 120000); });
+    m.onClose(() => { ++seq; queued = null; Search.cancelModal?.(); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel(); this.searchModal = null; Search.releaseTimer = setTimeout(() => Search.releaseRank(), 120000); });
 
     const tip = (b, t) => { b.title = t; b.setAttribute('aria-label', t); };
     const syncTools = (plan = lastPlan) => {
@@ -29283,16 +30100,28 @@ Object.assign(App, {
       if (was === 'scope' && !name) { refreshLater.cancel(); refreshSoon.cancel(); refresh(true); }
     };
     const tool = key => {
+      queued = null;
       if (key === 'help' || key === 'where') { const want = key === 'help' ? 'help' : 'scope'; setPanel(panel === want ? null : want); return; }
       const c = this.searchCfg();
       this.setSearchCfg({ [key]: key === 'mode' ? (c.mode === 'exact' ? 'fuzzy' : 'exact') : !c[key] });
       syncTools(); refreshLater.cancel(); refreshSoon.cancel(); refresh(true); input.focus();
     };
 
+    const waiting = () => { const raw = input.value, q = raw.trim(); return renderedQuery !== q || (!names && !lastPlan?.exact && renderedRaw !== raw); };
+    // Enter while still searching: remembered, and run on the row that is highlighted once that query's results are drawn.
     const pick = (i, e) => {
-      const raw = input.value, q = raw.trim();
-      if (renderedQuery !== q || (!names && !lastPlan?.exact && renderedRaw !== raw)) { if (pendingQuery !== q) { refreshLater.cancel(); refreshSoon.cancel(); refresh(); } return; }   // still searching: wait
+      queued = null;
+      if (waiting()) {
+        queued = { raw: input.value, ctrlKey: !!(e?.ctrlKey || e?.metaKey) };
+        if (pendingQuery !== input.value.trim()) { refreshLater.cancel(); refreshSoon.cancel(); refresh(); }
+        return;
+      }
       if (items[i]) open(items[i], e);
+    };
+    const landed = () => {   // results of the current query are on screen
+      if (!queued || waiting()) return;
+      const qd = queued; queued = null;
+      if (qd.raw === input.value && m.wrap.isConnected) pick(idx, { ctrlKey: qd.ctrlKey });
     };
     // A click opens the item the user sees, even if a newer query is still pending.
     const open = (it, e) => {
@@ -29330,7 +30159,8 @@ Object.assign(App, {
     const tagged = q => {
       const tag = Search.ready && q.match(/^#([^\s#]+)$/)?.[1].toLowerCase();
       if (!tag) return [];
-      return [...Search.tags].filter(([p, ts]) => inScope(p) && ts.some(t => (t = t.toLowerCase()) === tag || t.startsWith(tag + '/'))).map(([p]) => p).sort((a, b) => noteTitle(a).localeCompare(noteTitle(b)));
+      return [...Search.tags].filter(([p, ts]) => inScope(p) && ts.some(t => (t = t.toLowerCase()) === tag || t.startsWith(tag + '/'))).map(([p]) => p)
+        .sort((a, b) => noteTitle(a).localeCompare(noteTitle(b), undefined, { numeric: true, sensitivity: 'base' }) || a.localeCompare(b, undefined, { numeric: true }));   // "Item 2" before "Item 10", as in the tree
     };
     const plainRows = list => {   // Recent, #tag and Fuzzy: one row per note; approx rows follow a non-selectable separator
       shown = null; exactRendered = 0; items = []; rowEls = []; selectedEl = null;
@@ -29347,6 +30177,7 @@ Object.assign(App, {
       results.replaceChildren(...nodes);
       select(locate());
       if (!list.length) results.append(empty(renderedQuery));
+      landed();
     };
 
     // Exact results: Obsidian's search-pane DOM (title row + match rows), rendered progressively in chunks (~30 notes at a time).
@@ -29384,7 +30215,7 @@ Object.assign(App, {
     });
     const exact = (q, plan, mine) => {
       const label = 'Exact (' + plan.why.join(', ') + ')', p = plan.parsed, c = this.searchCfg();
-      const blank = () => { shown = null; exactRendered = 0; items = []; rowEls = []; selectedEl = null; want = null; results.replaceChildren(); select(0); };
+      const blank = () => { shown = null; exactRendered = 0; items = []; rowEls = []; selectedEl = null; want = null; results.replaceChildren(); select(0); queued = null; };
       const fail = msg => { blank(); say(label + ' · ' + msg, true); };
       if (p.error) return fail(p.error);
       if (!p.alts.length) { blank(); return say(label + ' · type a word or phrase'); }
@@ -29396,6 +30227,7 @@ Object.assign(App, {
         const wi = want ? shown.hits.findIndex(h => h.path === want.path) : -1;
         drawExact(wi >= 0 ? wi + 1 : EXACT_CHUNK);
         select(locate());
+        landed();
       };
       const o = { matchCase: c.matchCase, wholeWord: c.wholeWord, inScope };
       renderedQuery = null; renderedRaw = null; pendingQuery = q;
@@ -29422,7 +30254,8 @@ Object.assign(App, {
     };
     const refresh = (reset = false) => {
       const raw = input.value, q = raw.trim(), mine = ++seq, c = this.searchCfg(), plan = q && !names ? Query.plan(q, c) : null, cur = items[idx];
-      want = !reset && q === renderedQuery && raw === renderedRaw && cur ? { kind: cur.kind, path: cur.path, k: cur.k } : null;
+      // A second refresh while the first is still searching (pendingQuery: no typing since) keeps the row it remembered.
+      want = reset ? null : q === renderedQuery && raw === renderedRaw && cur ? { kind: cur.kind, path: cur.path, k: cur.k } : q === pendingQuery ? want : null;
       syncTools(plan);
       if (q !== renderedQuery && q !== pendingQuery) expanded.clear();
       Search.cancelModal?.(); Query.cancel(); pendingQuery = null; renderedQuery = q; renderedRaw = raw;
@@ -29478,7 +30311,7 @@ Object.assign(App, {
     const refreshLater = debounce(refresh, 8), refreshSoon = debounce(refresh, 100);   // Regex workers and scope toggles wait a little longer
     const later = () => (!names && Query.plan(input.value.trim(), this.searchCfg()).parsed.regex) ? (refreshLater.cancel(), refreshSoon()) : (refreshSoon.cancel(), refreshLater());
     // Esc (82-events.js) calls closePanel first: it closes the help or folder panel, and only a second Esc closes the modal.
-    input.addEventListener('input', () => { Search.cancelModal?.(); Query.cancel(); pendingQuery = null; if (panel) setPanel(null); later(); });
+    input.addEventListener('input', () => { queued = null; Search.cancelModal?.(); Query.cancel(); pendingQuery = null; if (panel) setPanel(null); later(); });
     input.addEventListener('keydown', e => {
       if (e.isComposing) return;
       if (['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
@@ -29488,6 +30321,7 @@ Object.assign(App, {
         if ((renderedQuery !== q || renderedRaw !== raw) && pendingQuery !== q) refresh();
         if (e.key !== 'Enter' && renderedRaw !== raw) { e.preventDefault(); return; }
       }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') queued = null;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (shown && exactRendered < shown.hits.length && idx + 1 >= items.length) renderExactChunk(exactRendered + EXACT_CHUNK);
@@ -29507,7 +30341,7 @@ Object.assign(App, {
     const setNames = on => {   // Ctrl+O / double Ctrl inside the open modal: same input, same query
       if (names === on) return;
       names = on; input.placeholder = on ? PH.names : PH.full; input.setAttribute('aria-label', on ? 'Find a note by name' : 'Search notes');
-      if (panel) setPanel(null); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel();
+      queued = null; if (panel) setPanel(null); refreshLater.cancel(); refreshSoon.cancel(); Query.cancel();
     };
     this.searchModal = { input, refresh, close, setNames, get names() { return names; }, closePanel: () => panel && (setPanel(null), input.focus(), true), get rendered() { return renderedQuery; }, get renderedRaw() { return renderedRaw; } };   // `rendered`: the query whose results are on screen (tests wait for it)
     refresh();
@@ -29772,7 +30606,7 @@ Object.assign(App, {
     await State.flush();
     // A tab switched to during the outage could not load its note: load it now (main pane and split).
     const tab = this.tabs[this.active];
-    const reload = [tab?.path && !this.cur && !this.noAccess && this.activate(this.active), Split.tabs.length && !Split.doc && !this.noAccess && Split.activateTab(Math.max(0, Split.index ?? 0))];
+    const reload = [tab?.path && !this.cur && !this.noAccess && this.activate(this.active), Split.tabs.length && !Split.doc && !this.noAccess && Split.activateTab(Math.max(0, Split.tabs.indexOf(Split.wanted), Split.index ?? 0))];   // the tab it failed to open, not the first
     await Promise.all([...reload, this.checkExternal(this.cur), this.checkExternal(Split.doc)]);
     await this.rescan();
   },
@@ -29836,12 +30670,15 @@ Object.assign(App, {
   },
 
   paneMenu(e, id) {
-    const d = this.dockClean(State.data.dock), side = d.left.includes(id) ? 'left' : 'right', list = d[side], i = list.indexOf(id);
+    const d = this.dockClean(State.data.dock), side = d.left.includes(id) ? 'left' : 'right', list = d[side];
     const other = side === 'left' ? 'right' : 'left';
+    // Up/down step over shown panels only: passing a hidden one (Backlinks while off) changed nothing visible.
+    const shown = list.filter(x => x === id || !this.paneEl(x)?.hidden), i = shown.indexOf(id);
+    const up = shown[i - 1], down = shown[i + 1];
     this.menu(e, [
       { title: 'Move to ' + other + ' sidebar', icon: other === 'left' ? 'arrow-left' : 'arrow-right', fn: () => this.movePane(id, other) },
-      i > 0 && { title: 'Move up', icon: 'chevron-up', fn: () => this.movePane(id, side, list[i - 1]) },
-      i < list.length - 1 && { title: 'Move down', icon: 'chevron-down', fn: () => this.movePane(id, side, list[i + 2] || null) },
+      up && { title: 'Move up', icon: 'chevron-up', fn: () => this.movePane(id, side, up) },
+      down && { title: 'Move down', icon: 'chevron-down', fn: () => this.movePane(id, side, list[list.indexOf(down) + 1] || null) },
       id === 'outline' && { title: 'Outline settings…', icon: 'settings', fn: () => this.openSettings('Appearance', 'outline') },
     ].filter(Boolean));
   },
@@ -30027,6 +30864,7 @@ Object.assign(App, {
       const why = this.noAccess ? 'folder access was lost' : bad.conflict ? 'it changed on disk' : bad.deleted ? 'it was deleted on disk' : bad.readOnly ? 'it is read-only' : bad.error || 'it could not be saved';
       throw new Error(`unsaved changes in "${bad.path}" could not be saved first (${why}); nothing was moved`);
     }
+    if (this.noAccess) { this.showAccessNotice(); throw new Error('folder access was lost; nothing was moved'); }   // only unrelated notes are unsaved
     const hold = this.holdSaves = { timer: setTimeout(() => { if (this.holdSaves === hold) { console.warn('Move still running after ' + this.HOLD_MS + ' ms: saves resume'); this.holdSaves = null; this.flushAll(); } }, this.HOLD_MS) };
   },
   async saveNow(doc) { doc.moveSave = true; try { await this.save(doc); } finally { delete doc.moveSave; } },
@@ -30313,6 +31151,7 @@ const Hotkeys = {
       modal: () => !!App.searchModal && (App.openSearch('', { names: false }), true) },   // names-only -> full search, same query
     { id: 'switcher', label: 'Find a note by name only (switches the open search window too)', keys: ['Ctrl x2'], scope: 'global', run: () => App.openSwitcher(),
       modal: () => { App.openSwitcher(); return !!App.searchModal; } },
+    { id: 'palette', label: 'Command palette', keys: ['Alt+P'], scope: 'global', run: () => App.openPalette() },
     { id: 'mode', label: 'Toggle Reading view / Editing view', keys: ['Ctrl+E'], scope: 'global', run: () => App.toggleReading() },
     { id: 'live', label: 'Toggle Live Preview / Source mode', keys: ['Ctrl+Shift+E'], scope: 'global', run: () => App.toggleLive() },
     { id: 'save', label: 'Save now', keys: ['Ctrl+S'], scope: 'global',
@@ -30344,6 +31183,7 @@ const Hotkeys = {
     { id: 'strike', label: 'Strikethrough', keys: ['Ctrl+Shift+X'], scope: 'editor', edit: true, run: v => { toggleWrap(v, '~~'); } },
     { id: 'link', label: 'Insert link', keys: ['Ctrl+K'], scope: 'editor', edit: true, run: v => { insertLink(v); } },
     { id: 'date', label: 'Insert current date (format in Settings > Editor)', keys: ['Alt+Shift+D'], scope: 'editor', edit: true, run: v => { insertDate(v); } },
+    { id: 'template', label: 'Insert template…', keys: [], scope: 'editor', edit: true, run: v => { App.insertTemplate(v); } },
     { id: 'task', label: 'Toggle checkbox', keys: ['Ctrl+L'], scope: 'editor', edit: true, run: v => { toggleCheckbox(v); } },
     { id: 'redo', label: 'Redo (Ctrl+Y also redoes)', keys: ['Ctrl+Shift+Z'], scope: 'editor', edit: true, run: v => CM.redo(v) },
     { id: 'indent', label: 'Indent / next table cell', keys: ['Tab'], scope: 'editor', edit: true, run: v => { tabCmd(v, false); } },
@@ -30365,10 +31205,17 @@ const Hotkeys = {
   clean(v) {
     const out = {};
     if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    const used = new Set();   // a binding goes to the first action that has it (the one `owner` finds); later ones lose it
     for (const a of this.actions) {
-      if (!Array.isArray(v[a.id])) continue;
-      const keep = [...new Set(v[a.id].filter(b => this.valid(b) && !this.refused(b, a)))].slice(0, 2);
-      if (keep.length || !v[a.id].length) out[a.id] = keep;   // only garbage left: the defaults apply ([] stays "none")
+      let keep = null;
+      if (Array.isArray(v[a.id])) {
+        keep = [...new Set(v[a.id].filter(b => this.valid(b) && !this.refused(b, a)))].slice(0, 2);
+        if (!keep.length && v[a.id].length) keep = null;   // only garbage left: the defaults apply ([] stays "none")
+      }
+      const eff = keep || a.keys, free = eff.filter(b => !used.has(b));
+      free.forEach(b => used.add(b));
+      if (free.length < eff.length) keep = free;   // a hand-edited duplicate: drop it here, keep the rest
+      if (keep) out[a.id] = keep;
     }
     return out;
   },
@@ -30655,11 +31502,140 @@ Object.assign(App, {
   },
 });
 
+/* ===== src/js/93-palette.js ===== */
+/* ---------- command palette (Alt+P; Obsidian's Ctrl+P stays the browser's print) and Insert template ----------
+   Every hotkey action (91-hotkeys.js) plus the note commands of the file menu, fuzzy-filtered, the last used on top.
+   Editor commands run in the editor that had the focus when the palette opened; they are listed only while a note is
+   in Editing view (Find / Replace also from Reading view, which opens Editing view first, like their hotkeys).
+   `App.pickList` is the shared fuzzy list dialog (palette, templates). */
+Object.assign(App, {
+  paletteRecent: [],
+
+  // items: [{id, label, keys?, hint?, run}]; recent: ids shown first when the query is empty. Returns the modal.
+  pickList({ name, placeholder, items, recent = [], empty = 'No match', onRun }) {
+    let shown = [], idx = 0;
+    const input = h('input', { class: 'prompt-input', type: 'text', placeholder, spellcheck: 'false', 'data-autofocus': '',
+      role: 'combobox', 'aria-label': name, 'aria-autocomplete': 'list', 'aria-expanded': 'true', 'aria-controls': 'mx-pick-list' });
+    const results = h('div', { class: 'prompt-results', id: 'mx-pick-list', role: 'listbox', 'aria-label': name });
+    const box = h('div', { class: 'prompt mx-palette' },
+      h('div', { class: 'prompt-input-container' }, input), results,
+      h('div', { class: 'prompt-instructions' }, ['↑↓ navigate', '↵ select', 'Esc close'].map(t => h('div', { class: 'prompt-instruction' }, t))));
+    const m = this.modal(box);
+    box.setAttribute('aria-label', name);
+    const select = i => {
+      idx = Math.max(0, Math.min(shown.length - 1, i));
+      [...results.children].forEach((el, j) => { el.classList.toggle('is-selected', j === idx); el.setAttribute('aria-selected', String(j === idx)); });
+      const el = results.children[idx];
+      if (el?.id) { input.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
+    };
+    const run = c => { if (!c) return; m.close(); onRun?.(c); c.run(); };
+    const draw = () => {
+      const q = input.value.trim();
+      if (q) shown = items.map(c => ({ c, s: Math.max(fuzzyScore(q, c.label), c.hint ? fuzzyScore(q, c.hint) - 50 : -1) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).map(x => x.c);
+      else {
+        const rank = id => { const i = recent.indexOf(id); return i < 0 ? 99 : i; };
+        shown = [...items].sort((a, b) => rank(a.id) - rank(b.id) || a.label.localeCompare(b.label));
+      }
+      results.replaceChildren(...shown.map((c, i) => h('div', { class: 'suggestion-item mod-complex mx-palette-row', role: 'option', id: 'mx-pick-' + i, 'aria-selected': 'false',
+          onclick: () => run(c), onmousemove: () => { if (idx !== i) select(i); } },
+        h('div', { class: 'suggestion-content' }, h('div', { class: 'suggestion-title' }, c.label), c.hint ? h('div', { class: 'suggestion-note' }, c.hint) : null),
+        c.keys?.length ? h('div', { class: 'suggestion-aux' }, ...c.keys.map(k => h('kbd', { class: 'suggestion-hotkey' }, k))) : null)));
+      if (!shown.length) results.append(h('div', { class: 'suggestion-empty' }, empty));
+      select(0);
+    };
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', e => {
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); select(idx + (e.key === 'ArrowDown' ? 1 : -1)); }
+      else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); select(idx + (e.key === 'PageDown' ? 8 : -8)); }
+      else if (e.key === 'Enter') { e.preventDefault(); run(shown[idx]); }
+    });
+    draw();
+    return m;
+  },
+
+  paletteCommands(view) {
+    // Note commands act on the note of the pane the user was in (the split when it is active, like the hotkeys).
+    const right = !!(Split.active && Split.doc), out = [], pane = this.modePane(), p = this.activeDoc()?.path, note = !!(p && pane !== 'changes');
+    for (const a of Hotkeys.actions) {
+      if (a.id === 'palette' || a.id === 'reading') continue;   // Esc only means something inside the editor
+      if (a.scope === 'global') { out.push({ id: a.id, label: a.label, keys: Hotkeys.keys(a.id), run: () => a.run() }); continue; }
+      if (view ? a.edit && view.state.readOnly : !(a.reading && pane === 'preview')) continue;
+      out.push({ id: a.id, label: a.label, keys: Hotkeys.keys(a.id), run: () => {
+        if (view) { view.focus(); a.run(view); } else this.runFromReading(a);
+      } });
+    }
+    if (note) {
+      const fav = Favorites.has(p);
+      out.push(
+        { id: 'note.rename', label: 'Rename this note…', run: () => this.renamePrompt(p) },
+        { id: 'note.move', label: 'Move this note to…', run: () => this.movePicker('file', p) },
+        { id: 'note.delete', label: 'Delete this note (move to .trash)', run: () => this.trashFile(p) },
+        { id: 'note.history', label: 'Version history of this note…', run: () => this.versionHistory(p) },
+        { id: 'note.print', label: 'Print / save as PDF…', run: () => this.printNote() },
+        { id: 'note.rich', label: 'Copy note as rich text', run: () => this.copyRich() },
+        { id: 'note.reveal', label: 'Reveal this note in the file tree', run: () => this.revealFile(p) },
+        { id: 'note.fav', label: fav ? 'Remove this note from favorites' : 'Add this note to favorites', run: () => Favorites.toggle(p) });
+      if (!right) out.push({ id: 'note.right', label: 'Open this note to the right', run: () => Split.openPath(p) });
+    }
+    return out;
+  },
+
+  openPalette() {
+    if (this.modalOpen || this.searchModal) return;
+    // No editor has the focus (e.g. after a dialog): the active pane's editor when it is in Editing view, the split's too.
+    const split = Split.active && Split.doc;
+    const view = focusedEditor() || (split ? (Split.tab.mode === 'source' ? Split.view : null) : this.cur && this.el.leaf.dataset.mode === 'source' ? Editor.view : null);
+    this.pickList({ name: 'Command palette', placeholder: 'Type a command…', items: this.paletteCommands(view), recent: this.paletteRecent,
+      empty: 'No matching command', onRun: c => { this.paletteRecent = [c.id, ...this.paletteRecent.filter(id => id !== c.id)].slice(0, 8); } });
+  },
+
+  // Insert template (Obsidian's Templates core plugin): the notes in the folder of `.obsidian/templates.json`, inserted
+  // at the caret (replacing the selection) with {{title}}, {{date[:format]}} and {{time[:format]}} filled in; its
+  // dateFormat / timeFormat are the defaults. One undo step.
+  async insertTemplate(view) {
+    if (!view || view.state.readOnly || this.modalOpen || this.searchModal) return;
+    const doc = this.docForView(view);
+    if (!doc) return;
+    const cfg = await this.vault.readJSON('.obsidian/templates.json').catch(() => null) || {};
+    const str = v => typeof v === 'string' ? v.trim() : '';   // templates.json is hand-editable: ignore non-string values
+    const folder = str(cfg.folder).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (!folder) return toast('No template folder: set it in Obsidian (Settings > Templates > Template folder location)', 8000);
+    const prefix = folder.toLowerCase() + '/', list = this.vault.notes().filter(f => f.path.toLowerCase().startsWith(prefix));
+    if (!list.length) return toast('No templates in "' + folder + '"', 6000);
+    this.pickList({ name: 'Insert template', placeholder: 'Type a template name…', empty: 'No matching template',
+      items: list.map(f => {
+        const rel = f.path.slice(prefix.length);
+        return { id: f.path, label: basename(f.path).replace(/\.md$/i, ''), hint: rel.includes('/') ? rel : '', run: async () => {
+          // The place is fixed when the template is picked (the picker had the keyboard, so it is where the caret was).
+          // If the note changed while the template was still being read (a slow vault), that place is gone: insert nothing.
+          const picked = view.state;
+          try {
+            const t = await this.vault.read(f.path);
+            if (t.readOnly) throw new Error('the template is not valid UTF-8');
+            if (!view.dom.isConnected || this.docForView(view) !== doc) return;
+            const now = new Date(), title = basename(doc.path).replace(/\.md$/i, '');
+            const text = t.text.replace(/\r\n?/g, '\n').replace(/\{\{(date|time|title)(?::([^}]+))?\}\}/gi, (_, type, format) => {
+              type = type.toLowerCase();
+              return type === 'title' ? title : dailyFormat(format || (type === 'date' ? str(cfg.dateFormat) || 'YYYY-MM-DD' : str(cfg.timeFormat) || 'HH:mm'), now);
+            });
+            if (view.state.doc !== picked.doc) return toast('The note changed while the template was loading: insert it again', 6000);
+            const { from, to } = picked.selection.main;
+            view.focus();
+            view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true, userEvent: 'input.paste' });
+          } catch (e) { toast('Could not insert template: ' + e.message, 8000); }
+        } };
+      }) });
+  },
+});
+
 /* ===== src/js/95-menus.js ===== */
 /* Tab context menu, "Reveal in file tree" and the shared "create a note and open it" path (Alt+N, New note here, Shift+Enter in search). */
 Object.assign(App, {
   // Expand the ancestors, scroll the note's row into view and flash it (like Obsidian's reveal).
+  // A note that is not in the vault (deleted, or a stale tab) only says so: its folders are not added to the expanded state.
   revealFile(p) {
+    if (!p || !this.vault?.files.has(p)) return toast('Not in the file tree: ' + (p || 'no note'), 4000);
     this.revealFolder(dirname(p));
     const find = () => $(`.nav-file-title[data-path="${CSS.escape(p)}"]`);
     let el = find();
@@ -30679,7 +31655,7 @@ Object.assign(App, {
       await this.vault.createNote(path, '');
       Search.update(path, '');
       this.renderTree();
-      await this.openFile(path, { newTab: true, mode: 'source' });
+      await this.openFile(path, { newTab: true, mode: 'source', focus: true });
     } catch (e) { toast('Could not create note: ' + e.message); }
   },
 
@@ -30688,13 +31664,24 @@ Object.assign(App, {
     const list = () => split ? Split.tabs : this.tabs, tab = list()[i];
     if (!tab) return;
     const close = t => { const at = list().indexOf(t); return at < 0 ? true : split ? Split.closeTab(at) : this.closeTab(at); };
-    // Each close re-activates the current note and saves it again: a failing save toasts once per run, not once per tab.
+    // Tabs close in bar order and a refused close stops the run. Tabs that are not shown close without loading their notes;
+    // the shown one is only saved at its place (a failure stops there) and closes last, so only the tab left over (keep, or
+    // a new empty one) is activated. A failing save toasts once per run, not once per tab.
     // Overlapping runs share one set; it is dropped when the last of them ends (a counter, so none survives).
     const closeAll = async keep => {
       this.closeRuns = (this.closeRuns || 0) + 1;
       if (this.closeRuns === 1) this.saveFailShown = new Set();
-      try { for (const t of [...list()]) if (t !== keep && !await close(t)) return; }
-      finally { if (--this.closeRuns === 0) this.saveFailShown = null; }
+      const shown = split ? Split.tab : this.tabs[this.active];
+      try {
+        for (const t of list().filter(t => t !== keep)) {
+          if (t !== shown) { if (!await close(t)) return; continue; }
+          if (!split) { if (!await this.closeTab(this.tabs.indexOf(t), false, true)) return; continue; }
+          const d = t.path && this.docs.get(t.path);
+          if (d && (d.dirty || d.saving)) await this.save(d);
+          if (d && (d.dirty || d.saving)) { toast('Unsaved changes in ' + d.path, 8000); return; }
+        }
+        if (shown && shown !== keep && !await close(shown)) return;
+      } finally { if (--this.closeRuns === 0) this.saveFailShown = null; }
     };
     const p = tab.path;
     this.menu(e, [
@@ -30820,11 +31807,15 @@ const Trash = {
     return now.size === snap.m.size && [...now].every(([k, v]) => snap.m.get(k) === v);
   },
   // A free top-level name in .trash ("x.md", "x 1.md", ...), case-insensitive; also returns the names present.
+  // A name that still has history at .maxidian/history/.trash/<name> (its item left .trash outside Maxidian) is skipped too,
+  // so old versions are never merged into the new item's history; they stay orphans under the usual rules.
   async freeName(vault, name) {
-    const dir = await this.dir(vault, true), used = new Set();
+    const dir = await this.dir(vault, true), used = new Set(), taken = new Set();
     for await (const [n] of dir.entries()) used.add(n.toLowerCase());
+    try { for await (const [n] of (await History.folder(vault, '.trash')).entries()) taken.add(n.toLowerCase()); }
+    catch (e) { if (e.name !== 'NotFoundError') throw e; }
     const ext = extname(name), stem = ext ? name.slice(0, -ext.length - 1) : name;
-    let target = name, n = 0; while (used.has(target.toLowerCase())) target = stem + ' ' + ++n + (ext ? '.' + ext : '');
+    let target = name, n = 0; while (used.has(target.toLowerCase()) || taken.has(target.toLowerCase())) target = stem + ' ' + ++n + (ext ? '.' + ext : '');
     return { target, used };
   },
   // Is a vault path taken (in the scan or on disk, case-insensitive)? Looks only, creates nothing.
@@ -30834,6 +31825,24 @@ const Trash = {
     try { dir = await vault.dirHandle(dirname(path)); } catch (e) { if (e.name === 'NotFoundError') return false; throw e; }
     for await (const [n] of dir.entries()) if (n.toLowerCase() === basename(path).toLowerCase()) return true;
     return false;
+  },
+  // `path` with each existing folder component spelled as on disk ("notes/a.md" -> "Notes/a.md" when "Notes" exists), so a
+  // restore never adds a second, differently cased folder to the tree. With `folder`, the last component is matched as a folder too.
+  async cased(vault, path, folder) {
+    const parts = path.split('/'), out = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (i === parts.length - 1 && !folder) { out.push(parts[i]); break; }
+      let dir, hit = null;
+      try { dir = await vault.dirHandle(out.join('/')); } catch (e) { if (e.name === 'NotFoundError') return out.concat(parts.slice(i)).join('/'); throw e; }
+      for await (const [n, hd] of dir.entries()) {
+        if (hd.kind !== 'directory' || n.toLowerCase() !== parts[i].toLowerCase()) continue;
+        if (n === parts[i]) { hit = n; break; }
+        hit ??= n;
+      }
+      if (hit == null) return out.concat(parts.slice(i)).join('/');
+      out.push(hit);
+    }
+    return out.join('/');
   },
   // Is there a file named exactly `path` (same case) with exactly the bytes of `handle`? Reads both now.
   async identical(vault, path, handle) {
@@ -30886,6 +31895,11 @@ const Trash = {
       return versions;
     });
   },
+  // A trashed folder holding a .obsidian folder (a nested vault) can never be removed completely (Obsidian configuration is
+  // read-only), so it is refused as a whole before anything inside it is deleted.
+  hasObsidian(it) {
+    return it.kind === 'folder' && it.paths.some(p => p.rel.split('/').some(s => s.replace(/[ .]+$/g, '').toLowerCase() === '.obsidian'));
+  },
   // Permanently remove one top-level entry of .trash as confirmed (`snap`): files first, each only while it still has the
   // confirmed size and lastModified, then folders deepest first, each only when empty. Everything through Vault.removeEntry.
   async purge(vault, it, snap) {
@@ -30901,6 +31915,7 @@ const Trash = {
     const remove = async (path, guard) => { try { await vault.removeEntry(path, guard); } catch (e) { throw /^Source changed/.test(e.message) ? changed() : e; } };
     if (it.kind === 'file') return remove(base, async () => await same() && await unchanged(base, '')());
     if (it.paths.some(p => p.rel.endsWith('.crswap'))) throw new Error('A write is in progress inside .trash/' + it.name);
+    if (this.hasObsidian(it)) throw new Error('"' + it.name + '" contains an Obsidian configuration folder; Maxidian never deletes it');
     for (const p of it.paths) if (p.kind === 'file') await remove(base + '/' + p.rel, unchanged(base + '/' + p.rel, p.rel));
     for (const p of it.paths.filter(p => p.kind === 'directory').reverse()) await remove(base + '/' + p.rel, empty(base + '/' + p.rel));
     await remove(base, async () => await same() && await empty(base)());
@@ -31046,9 +32061,11 @@ Object.assign(App, {
     if (it.paths.some(p => p.rel.split('/').some(s => s.startsWith('.') || s.endsWith('.crswap')))) { toast('Cannot restore "' + name + '": it contains hidden or temporary entries. Move it outside Maxidian.', 10000); return false; }
     if (!dest.split('/').every(validVaultComponent) || !it.paths.every(p => p.rel.split('/').every(validVaultComponent))) { toast('Cannot restore "' + name + '": a name is not valid in Maxidian (it cannot start with a dot or contain \\ / : * ? " < > | [ ] # ^). Move it outside Maxidian.', 10000); return false; }
     if (file && extname(dest) !== extname(name)) dest = joinPath(dirname(dest), name);
+    // Existing folders keep their on-disk casing ("notes" goes back into "Notes"), so the tree never shows both spellings.
+    try { dest = await Trash.cased(vault, dest, !file); } catch (e) { toast('Could not restore ' + name + ': ' + e.message, 10000); return false; }
     // Merge: back into the recorded origin; files already there byte-identical (`merge` set) only lose their .trash copy.
     // Only sealed records (with mtime) may merge; legacy records without it always ask for "(1)".
-    const merge = folder == null && !!it.rec && 'mtime' in it.rec && dest === it.rec.from ? await Trash.canMerge(vault, dest, it.paths, file ? it.handle : null) : null;
+    const merge = folder == null && !!it.rec && 'mtime' in it.rec && dest.toLowerCase() === it.rec.from.toLowerCase() ?await Trash.canMerge(vault, dest, it.paths, file ? it.handle : null) : null;
     if (!merge && await Trash.occupied(vault, dest)) {
       const alt = await Trash.freePath(vault, dest, file);
       if (!await this.confirm('Restore as "' + basename(alt) + '"?', '"' + dest + '" already exists and is never overwritten. Restore the trashed ' + (file ? 'file' : 'folder') + ' as "' + alt + '" instead?', 'Restore as ' + basename(alt))) return false;
@@ -31130,7 +32147,7 @@ Object.assign(App, {
     if (this.vault !== vault || this.trashBlocked()) return false;
     this.fileOpsBusy = true;
     let removed = 0, history = 0;
-    const changed = [];
+    const changed = [], kept = [];
     try {
       const now = await Trash.list(vault);
       for (const old of items) {
@@ -31138,11 +32155,13 @@ Object.assign(App, {
         if (!it) continue;
         // Anything added, replaced or rewritten since the dialog: the whole item is refused.
         if (!Trash.same(snaps.get(old.name), it)) { changed.push('"' + old.name + '"'); continue; }
+        if (Trash.hasObsidian(it)) { kept.push('"' + old.name + '"'); continue; }
         await Trash.purge(vault, it, snaps.get(old.name)); removed++;
         history += await Trash.removeHistory(vault, it.name, stamps.get(it.name));
         Trash.forget(it.name);
       }
-      const refused = changed.length ? changed.join(', ') + ' changed since you confirmed; nothing of ' + (changed.length > 1 ? 'them' : 'it') + ' was deleted' : '';
+      const refused = [changed.length ? changed.join(', ') + ' changed since you confirmed; nothing of ' + (changed.length > 1 ? 'them' : 'it') + ' was deleted' : '',
+        kept.length ? kept.join(', ') + (kept.length > 1 ? ' contain' : ' contains') + ' an Obsidian configuration folder (.obsidian) and ' + (kept.length > 1 ? 'were' : 'was') + ' kept; delete ' + (kept.length > 1 ? 'them' : 'it') + ' outside Maxidian' : ''].filter(Boolean).join('. ');
       if (refused && !removed) toast('Nothing deleted: ' + refused, 10000);
       else toast('Deleted ' + plural(removed, 'item') + ' permanently' + (history ? ' and ' + plural(history, 'saved version') : '') + (refused ? '. ' + refused : ''), refused ? 10000 : 3500);
       this.syncChangesTabs?.();
@@ -31270,12 +32289,14 @@ Object.assign(App, {
     const raw = live || internal ? a.dataset.href || '' : a.getAttribute('href') || '';
     const clean = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
     const ext = internal ? null : !live ? clean : a.dataset.wiki ? (SCHEME_RE.test(clean) ? clean : null) : externalUrl(raw);
-    const items = [{ hint: ext || safeDecode(raw) }];
+    // Reading view hrefs are decoded when rendered and a wiki target is literal (Obsidian); only a Live Preview Markdown link decodes here.
+    const href = internal || a.dataset.wiki ? raw : safeDecode(raw);
+    const items = [{ hint: ext || href }];
     if (ext) {
       items.push({ title: 'Copy link', icon: 'link', fn: async () => toast(await copyText(ext) ? 'Copied link' : 'Copy failed') },
         { title: 'Open link', icon: 'arrow-right', fn: () => this.openExternal(ext) });
     } else {
-      const href = safeDecode(raw), [lp, sub] = this.splitLink(href), f = lp ? this.vault.resolve(lp, from) : null;
+      const [lp, sub] = this.splitLink(href), f = lp ? this.vault.resolve(lp, from) : null;
       const wiki = '[[' + (f ? this.vault.linkText(f, from) : lp) + (sub ? '#' + sub : '') + ']]';
       items.push({ title: 'Copy link', icon: 'link', fn: async () => toast(await copyText(wiki) ? 'Copied link' : 'Copy failed') });
       if (f) items.push({ title: 'Copy path', icon: 'link', fn: () => this.copyPath(f.path) });
