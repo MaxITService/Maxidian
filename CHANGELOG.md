@@ -3,6 +3,17 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
+## v1.8.3
+
+### New
+- **Delete current note in the tab menu.** Right-click a note tab (main or split pane) and choose "Delete current note". It always asks first (Cancel is focused), then moves the note to the vault's `.trash` and closes the tab; Settings > Trash restores it.
+- **Setting "Don't create a note when clicking a broken link"** (Settings > Editor, on by default). Clicking a link to a note that does not exist now only shows a message and creates no file. Turn it off to create the note on click, as Obsidian does.
+- **Smooth scrolling for the Outline.** Clicking a heading in the Outline glides to it with an eased motion, in Reading view and in the editor, in both panes. Settings > Editor turns it off or sets the duration (150-1500 ms). Scrolling with the wheel or a key stops it; it is skipped when your system asks for reduced motion.
+- **Continue where you left off.** Maxidian remembers where you last typed in each note. When you open a long note and that spot is out of view, a small card at the bottom right offers to take you back there. It fades after a few seconds, with Esc, or when you start typing. Settings > Editor turns it off and sets what counts as a long note (default 150 lines).
+
+### Fixed
+- **Tabs are as wide as their title.** With the AnuPpuccin theme a tab could look narrower than its text: the close button covered and faded the end of the title on hover and on the current tab, and titles over about 200 px were cut. A tab now fits its whole title plus a fixed strip for the close button, so nothing resizes or is covered when it appears; only titles longer than about 280 px are shortened with an ellipsis. Tabs that do not fit still go to the "… N" menu.
+
 ## v1.8.2
 
 ### New

@@ -267,11 +267,8 @@ input[type=text]:focus, select.dropdown:focus { border-color: var(--interactive-
 .workspace-tab-header-inner { display: flex; align-items: center; gap: var(--size-2-2); min-width: 0; width: 100%; }
 .workspace-tab-header-inner-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .workspace-tab-header-inner-close-button { padding: 1px; opacity: 0; position: absolute; right: var(--size-2-2); top: 50%; transform: translateY(-50%); }
-/* The X floats over the tab's right edge. Nothing is resized when a tab is hovered or becomes active: the title keeps its width
-   and its end only fades out under the X (a mask, no layout change). */
-:is(#tabbar, .mx-split-tabbar) > :is(.workspace-tab-header:hover, .workspace-tab-header.is-active, .workspace-tab-header:focus-within) .workspace-tab-header-inner-title {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 12px)); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 12px));
-}.workspace-tab-header:not(:hover):not(.is-active):not(:focus-within) .workspace-tab-header-inner-close-button { display: none; }
+/* The X floats in a strip on the tab's right that fixes.css reserves permanently (padding), so nothing is resized or covered when it appears. */
+.workspace-tab-header:not(:hover):not(.is-active):not(:focus-within) .workspace-tab-header-inner-close-button { display: none; }
 .workspace-tab-header-inner-close-button .svg-icon { width: 14px; height: 14px; }
 .workspace-tab-header:hover .workspace-tab-header-inner-close-button, .workspace-tab-header.is-active .workspace-tab-header-inner-close-button, .workspace-tab-header:focus-within .workspace-tab-header-inner-close-button { opacity: .7; }
 .workspace-tab-header-new-tab { display: flex; align-items: center; height: calc(100% - 6px); padding: 0 var(--size-2-2); font-size: 18px; }
@@ -1154,6 +1151,25 @@ kbd { font-family: var(--font-monospace); font-size: .85em; background: var(--ba
 /* Outline colors: the theme colors .tree-item-inner of some panels, so the heading color is set on the text itself. */
 body.mx-outline-colors .mx-outline-item .tree-item-inner { color: inherit; }
 .mx-outline-item .tree-item-inner { min-width: 0; }
+
+/* "Continue where you left off" flyer (63-resume.js): floats bottom-right inside .view-content, takes no layout space. */
+.mx-resume {
+  position: absolute; right: 22px; bottom: 18px; z-index: 40; box-sizing: border-box;
+  display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100% - 44px)); padding: 8px 8px 8px 14px;
+  border: 1px solid var(--background-modifier-border); border-radius: 12px;
+  background: color-mix(in srgb, var(--background-primary) 94%, var(--background-secondary));
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .22); color: var(--text-normal); font-size: var(--font-ui-small);
+  opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.mx-resume.is-in { opacity: 1; transform: none; pointer-events: auto; }
+.mx-resume-text { min-width: 0; flex: 1; }
+.mx-resume-title { font-weight: 600; }
+.mx-resume-sub { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-resume-go { flex: none; padding: 4px 12px; background: var(--interactive-accent); color: var(--text-on-accent); border-radius: 8px; cursor: pointer; }
+.mx-resume-go:hover { background: var(--interactive-accent-hover, var(--interactive-accent)); }
+.mx-resume-x { flex: none; }
+@media (prefers-reduced-motion: reduce) { .mx-resume { transition: none; transform: none; } }
 </style>
 <style id="mx-theme">/*===============================================================
                            AnuPpuccin
@@ -14201,12 +14217,14 @@ body #root .workspace-tab-header-container { height: 40px !important; margin: 0 
 /* Card and border layouts frame the pane themselves (the border layout leaves the split pane's line to this border). */
 body.anp-card-layout #root .workspace-tab-header-container, body.anp-border-layout #root .mod-top > .workspace-tab-header-container { border-bottom-color: transparent !important; }
 body :is(#tabbar, .mx-split-tabbar) { flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; max-width: none !important; height: 100% !important; margin: 0 !important; padding: 0 !important; gap: 2px !important; align-items: flex-end !important; justify-content: flex-start !important; }
-body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header { flex: none !important; width: auto !important; min-width: 80px !important; max-width: 200px !important; height: calc(100% - 6px) !important; margin: 0 !important; padding: 0 var(--size-4-2) !important; border: 0 !important; font-weight: 400 !important; letter-spacing: normal !important; }
+body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header { flex: none !important; width: auto !important; min-width: 0 !important; max-width: 280px !important; height: calc(100% - 6px) !important; margin: 0 !important; padding: 0 calc(var(--size-4-2) + 16px) 0 var(--size-4-2) !important; border: 0 !important; font-weight: 400 !important; letter-spacing: normal !important; }
 body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header > .workspace-tab-header-inner { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; gap: var(--size-2-2) !important; font: inherit !important; letter-spacing: inherit !important; background: transparent !important; }
 body :is(#tabbar, .mx-split-tabbar) .workspace-tab-header-inner-title { margin: 0 !important; padding: 0 !important; font: inherit !important; letter-spacing: inherit !important; }
 body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header-new-tab { margin: 0 !important; height: calc(100% - 6px) !important; padding: 0 var(--size-2-2) !important; }
 /* Read a bit larger than the theme's 12px. */
 body :is(#tabbar, .mx-split-tabbar) > :is(.workspace-tab-header, .mx-tab-more) { font-size: 13.5px !important; }
+/* A tab is as wide as its title plus a permanently reserved 16px strip on the right for the close X (which floats there: 4px from the edge, 16px wide),
+   so the title is never covered or faded and nothing resizes when the X appears; only a title longer than the 280px cap gets an ellipsis. */
 /* Hover is shown by the whole tab, in every tab style. */
 body :is(#tabbar, .mx-split-tabbar) > .workspace-tab-header:not(.is-active):hover { background-color: var(--background-modifier-hover) !important; }
 /* Only colors may fade. */
@@ -14393,7 +14411,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.2+3b46fb5</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.3+d70194c</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19881,6 +19899,12 @@ const editorMinWidth = v => {
   return Number.isFinite(n) ? Math.min(1600, Math.max(200, Math.round(n))) : MIN_EDITOR_WIDTH;
 };
 
+// editor.scrollMs (smooth scroll duration) and editor.resumeLines (flyer threshold) from user input or state.json: whole numbers, clamped; garbage -> default.
+const SCROLL_MS = 450, RESUME_LINES = 150;
+const clampInt = (v, min, max, def) => { const n = typeof v === 'string' ? (v.trim() ? Number(v) : NaN) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : def; };
+const scrollMs = v => clampInt(v, 150, 1500, SCROLL_MS);
+const resumeLines = v => clampInt(v, 20, 100000, RESUME_LINES);
+
 const State = {
   vault: null,
   data: null,
@@ -19899,7 +19923,7 @@ const State = {
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
       style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [], themeColor: '', callouts: {}, calloutBg: 0 },   // themeColor: '' = auto; callouts: family -> {color, icon} (20-theme.js); calloutBg 0 = default strength
-      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true, toolbarHidden: [], headingLevels: 8 },
+      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true, toolbarHidden: [], headingLevels: 8, noCreateOnBrokenLink: true, scrollSmooth: true, scrollMs: SCROLL_MS, resume: true, resumeLines: RESUME_LINES },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
@@ -19917,6 +19941,7 @@ const State = {
       favorites: null,            // private copy; Obsidian is only an additive import source
       favoritesImported: false,  // first-launch import runs once per vault, never on each reload
       seenVersion: '',            // build stamp last opened over this vault; drives the green status bar version
+      lastEdits: {},              // note path -> { off, len, at }: caret of its last typed change, for the "Continue where you left off" flyer (63-resume.js); at most 200, newest last
       hotkeys: {},                // overrides of the hotkey table (91-hotkeys.js): { actionId: [bindings] }, [] = none
     };
   },
@@ -19946,6 +19971,11 @@ const State = {
     if (typeof data.editor.saveOnLeave !== 'boolean') data.editor.saveOnLeave = true;
     if (typeof data.editor.findSmooth !== 'boolean') data.editor.findSmooth = true;
     if (typeof data.editor.findAutoClose !== 'boolean') data.editor.findAutoClose = true;
+    if (typeof data.editor.noCreateOnBrokenLink !== 'boolean') data.editor.noCreateOnBrokenLink = true;
+    if (typeof data.editor.scrollSmooth !== 'boolean') data.editor.scrollSmooth = true;
+    if (typeof data.editor.resume !== 'boolean') data.editor.resume = true;
+    data.editor.scrollMs = scrollMs(data.editor.scrollMs); data.editor.resumeLines = resumeLines(data.editor.resumeLines);
+    data.lastEdits = Resume.clean(data.lastEdits);   // 63-resume.js
     if (typeof data.editor.findFuzzy !== 'boolean') data.editor.findFuzzy = false;
     data.editor.toolbarHidden = cleanToolbarHidden(data.editor.toolbarHidden);   // 97-toolbarprefs.js
     { const n = data.editor.headingLevels; if (!Number.isInteger(n) || n < 1 || n > 12) data.editor.headingLevels = 8; }
@@ -23397,7 +23427,7 @@ const Editor = {
     if (!doc || u.state !== u.view.state) return;
     doc.state = u.state;
     if (u.selectionSet || u.docChanged) App.outlineFollowSoon();
-    if (u.docChanged) { doc.text = u.state.doc.toString(); App.markDirty(doc); }
+    if (u.docChanged) { doc.text = u.state.doc.toString(); App.markDirty(doc); Resume.hide(doc === Split.doc ? 'split' : 'main'); Resume.record(doc, u); }
     // Opens only while typing (like Obsidian); a caret moved into an existing link doesn't pop it up.
     if (u.view.hasFocus && (u.docChanged || u.selectionSet && Suggest.isOpen())) Suggest.check(u.view);
     if (u.focusChanged && !u.view.hasFocus) { Suggest.close(); App.onEditorBlur(doc); }
@@ -23842,6 +23872,226 @@ const ListDrag = {
     addEventListener('scroll', scrolled, true);
     addEventListener('dragstart', noNative, true);
     addEventListener('keydown', key, true);
+  },
+};
+
+/* ===== src/js/63-resume.js ===== */
+/* ---------- Resume: "Continue where you left off" flyer (like Word) ----------
+   Remembers per note where the last TYPED edit happened (`State.data.lastEdits[path] = {off, len, at}`, newest last, at most
+   LAST_EDITS notes; scrolling, clicks, undo/redo, table cells, checkbox and other programmatic changes only map it).
+   When a long note is opened (a freshly loaded doc: not a switch back to a note that is already open) and that position is not in
+   view, a small card floats at the bottom-right of the pane (absolute inside `.view-content`: no layout shift, 180 ms fade/slide).
+   It goes away after 10 s, on Esc, on typing, a note switch, or once the position is on screen. Its button glides there with the
+   eased scroll of 63-smoothscroll.js and puts the caret on it (Editing view) or scrolls to it (Reading view).
+   A stored length that differs from the note's current length means it changed since (e.g. outside Maxidian): no flyer. */
+const LAST_EDITS = 200, RESUME_SHOW_MS = 10000;
+
+const Resume = {
+  shown: {},   // 'main' | 'split' -> { el, pane, timer, off, onScroll }
+  stamps: {},  // 'main' | 'split' -> latest pending offer
+
+  clean(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const rows = Object.entries(v).filter(([p, e]) => p && e && typeof e === 'object'
+      && Number.isInteger(e.off) && e.off >= 0 && Number.isInteger(e.len) && e.len >= e.off && Number.isFinite(e.at));
+    rows.sort((a, b) => a[1].at - b[1].at);
+    return Object.fromEntries(rows.slice(-LAST_EDITS).map(([p, e]) => [p, { off: e.off, len: e.len, at: e.at }]));
+  },
+
+  // Editor.onUpdate: only transactions typed, pasted or deleted by the user move the remembered spot; any other change
+  // (table cell, Replace, undo, list drag…) just maps it, so the stored length stays in step with the note.
+  record(doc, u) {
+    if (!doc.path || doc.readOnly) return;
+    const le = State.data.lastEdits, len = u.state.doc.length;
+    if (!u.transactions.some(t => t.docChanged && (t.isUserEvent('input') || t.isUserEvent('delete')) && !t.annotation(notAtCaret))) {
+      const e = le[doc.path];
+      if (!e || e.len !== u.startState.doc.length) return;
+      e.off = Math.min(u.changes.mapPos(e.off), len); e.len = len;
+      State.save();
+      return;
+    }
+    delete le[doc.path];
+    le[doc.path] = { off: Math.min(u.state.selection.main.head, len), len, at: Date.now() };
+    for (const k of Object.keys(le)) { if (Object.keys(le).length <= LAST_EDITS) break; delete le[k]; }
+    State.save();
+  },
+
+  // A renamed note keeps its spot; a trashed or deleted one just ages out of the list.
+  rename(from, to) {
+    const le = State.data.lastEdits;
+    if (le[from] && from !== to) { le[to] = le[from]; delete le[from]; }
+  },
+
+  side(doc) { return doc === Split.doc ? 'split' : 'main'; },
+
+  // What the pane shows right now: Editing view (view) or Reading view (sizer), and the scroller.
+  where(side) {
+    const split = side === 'split', mode = split ? Split.tab?.mode : App.el.leaf.dataset.mode;
+    if (mode === 'source') return { pane: split ? Split.source : App.el.source, view: split ? Split.view : Editor.view };
+    if (mode === 'preview') return { pane: split ? Split.reading : App.el.reading, sizer: split ? Split.preview : App.el.preview };
+    return null;
+  },
+
+  // Vertical position of source offset `off` relative to the top of the pane's visible area (px), or null if it cannot be measured.
+  y(w, off) {
+    if (w.view) {
+      if (!w.view.state.doc.length && off) return null;
+      return w.view.documentTop + w.view.lineBlockAt(Math.min(off, w.view.state.doc.length)).top - w.pane.getBoundingClientRect().top;
+    }
+    const b = SmoothScroll.readingBlock(w.sizer, off);
+    return b ? b.getBoundingClientRect().top - w.pane.getBoundingClientRect().top : null;
+  },
+
+  // In Reading view a tall block (list, code, table) whose top is above the pane but which still covers its top edge counts as in view.
+  inView(w, off) {
+    const y = this.y(w, off);
+    if (y == null) return false;
+    if (y >= 0) return y < w.pane.clientHeight - 40;
+    const b = !w.view && SmoothScroll.readingBlock(w.sizer, off);
+    return !!b && b.getBoundingClientRect().bottom - w.pane.getBoundingClientRect().top > 40;
+  },
+
+  hide(side, instant = false) {
+    for (const s of side ? [side] : Object.keys(this.shown)) {
+      const f = this.shown[s];
+      if (!f) continue;
+      delete this.shown[s];
+      clearTimeout(f.timer); f.pane.removeEventListener('scroll', f.onScroll);
+      f.el.classList.remove('is-in');
+      if (instant) f.el.remove(); else setTimeout(() => f.el.remove(), 220);
+    }
+  },
+
+  // After a note was shown in `side`: show the flyer if this note was just loaded, is long and the spot is off screen.
+  offer(doc, side) {
+    this.hide(side, true);
+    if (!doc.fresh) return;
+    doc.fresh = false;
+    const ed = State.data.editor, e = State.data.lastEdits[doc.path];
+    if (ed.resume === false || !e || e.len !== doc.text.length || doc.text.split('\n').length < ed.resumeLines) return;
+    const stamp = this.stamps[side] = (this.stamps[side] || 0) + 1;
+    // Two frames: the pane has restored its saved scroll position by then.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const w = this.where(side), now = side === 'split' ? Split.doc : App.cur;
+      if (stamp !== this.stamps[side] || now !== doc || !w || !w.pane.offsetParent || this.inView(w, e.off)) return;
+      this.show(doc, side, w, e.off);
+    }));
+  },
+
+  label(doc, off) {
+    const text = doc.text, ls = text.lastIndexOf('\n', off - 1) + 1, le = text.indexOf('\n', off);
+    let line = text.slice(ls, le < 0 ? text.length : le).replace(/^\s*(?:>\s*)*(?:[-*+]\s+(?:\[.\]\s+)?|\d+[.)]\s+|#{1,12}\s+)?/, '').replace(/[*_`~=]|\[\[|\]\]|%%/g, '').trim();
+    if (line.length > 60) line = line.slice(0, 57).trimEnd() + '…';
+    let head = null;
+    try { for (const x of outlineHeadings(text)) { if (x.off > off) break; head = x.text; } } catch { /* a snippet alone is enough */ }
+    return { line, head };
+  },
+
+  show(doc, side, w, off) {
+    const { line, head } = this.label(doc, off), host = w.pane.parentElement;
+    const close = () => this.hide(side);
+    const el = h('div', { class: 'mx-resume', role: 'status', 'aria-live': 'polite' },
+      h('div', { class: 'mx-resume-text' },
+        h('div', { class: 'mx-resume-title' }, 'Continue where you left off'),
+        h('div', { class: 'mx-resume-sub' }, line || head || 'Last edit')),
+      h('button', { type: 'button', class: 'mx-resume-go', onclick: () => this.go(doc, side, off) }, 'Continue'),
+      h('button', { type: 'button', class: 'mx-resume-x clickable-icon', title: 'Dismiss (Esc)', 'aria-label': 'Dismiss', html: icon('x'), onclick: close }));
+    if (head && line && head !== line) el.querySelector('.mx-resume-sub').title = head;
+    host.append(el);
+    // Gone once the user got there by themselves.
+    const onScroll = () => { const w2 = this.where(side); if (w2 && this.inView(w2, off)) this.hide(side); };
+    w.pane.addEventListener('scroll', onScroll, { passive: true });
+    this.shown[side] = { el, pane: w.pane, off, onScroll, timer: setTimeout(close, RESUME_SHOW_MS) };
+    el.getBoundingClientRect();   // commit the start style so the transition runs
+    el.classList.add('is-in');
+  },
+
+  go(doc, side, off) {
+    this.hide(side);
+    const w = this.where(side), now = side === 'split' ? Split.doc : App.cur;
+    if (!w || now !== doc) return;
+    if (w.view) {
+      off = Math.min(off, w.view.state.doc.length);
+      if (side === 'split') { Split.active = true; App.markActivePane(); }
+      if (SmoothScroll.on()) { w.view.dispatch({ selection: { anchor: off } }); SmoothScroll.to(w.pane, SmoothScroll.editorGoal(w.view, w.pane, off, Math.round(w.pane.clientHeight * 0.3))); }
+      else { SmoothScroll.stop(w.pane); w.view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'center' }) }); }
+      w.view.focus();
+    } else {
+      const b = SmoothScroll.readingBlock(w.sizer, off);
+      if (!b) return;
+      if (SmoothScroll.on()) SmoothScroll.to(w.pane, SmoothScroll.readingGoal(w.pane, b, Math.round(w.pane.clientHeight * 0.3)));
+      else { SmoothScroll.stop(w.pane); b.scrollIntoView({ block: 'center' }); }
+    }
+  },
+};
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && Object.keys(Resume.shown).length) Resume.hide(); }, true);
+
+/* ===== src/js/63-smoothscroll.js ===== */
+/* ---------- SmoothScroll: eased scrolling of a note pane (Outline clicks, the "Continue where you left off" flyer) ----------
+   One rAF loop per scroller (`.markdown-source-view` / `.markdown-reading-view`, the outer elements that really scroll):
+   easeInOutCubic from wherever the pane is now to `goal()`. The goal is a function measured again every frame, because
+   CodeMirror draws only the lines near the viewport and re-estimates the heights of the ones it has not drawn: a far target
+   moves while the pane glides, and the last frames settle on its final position. A wheel, touch, key press or a press on the
+   scrollbar stops the glide; a new `to()` on the same scroller retargets it from the current position.
+   Off (Settings > Editor) or `prefers-reduced-motion: reduce`: callers jump instantly as before. Find has its own native smooth scroll (64-find.js). */
+const SmoothScroll = {
+  runs: new WeakMap(),
+
+  on() { return State.data?.editor?.scrollSmooth !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches; },
+  ms() { return scrollMs(State.data?.editor?.scrollMs); },
+  active(el) { return this.runs.has(el); },
+
+  stop(el) {
+    const run = this.runs.get(el);
+    if (!run) return;
+    cancelAnimationFrame(run.raf);
+    for (const t of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.removeEventListener(t, run.cancel);
+    this.runs.delete(el);
+  },
+
+  // Glide `el.scrollTop` to goal() (px, clamped to the scroll range). Returns false when it did not animate (already there).
+  to(el, goal, opts = {}) {
+    this.stop(el);
+    const clamp = v => Math.min(Math.max(0, el.scrollHeight - el.clientHeight), Math.max(0, v));
+    const from = el.scrollTop, first = clamp(goal());
+    if (Math.abs(first - from) < 1) { el.scrollTop = first; return false; }
+    // Short hops are quicker; the setting is the time of a jump of two screens or more.
+    const dur = Math.round(this.ms() * Math.min(1, 0.35 + Math.abs(first - from) / (2 * Math.max(1, el.clientHeight))));
+    const run = { raf: 0, cancel: () => this.stop(el) }, t0 = performance.now();
+    let settle = 0;
+    const tick = now => {
+      if (this.runs.get(el) !== run) return;
+      if (!el.isConnected || !el.offsetParent) return this.stop(el);   // tab switched, pane hidden
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const g = clamp(goal());
+      el.scrollTop = from + (g - from) * e;
+      if (t < 1 || (Math.abs(clamp(goal()) - el.scrollTop) > 1 && ++settle < 20)) run.raf = requestAnimationFrame(tick);
+      else { this.stop(el); opts.done?.(); }
+    };
+    for (const t of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.addEventListener(t, run.cancel, { passive: true });
+    this.runs.set(el, run);
+    run.raf = requestAnimationFrame(tick);
+    return true;
+  },
+
+  // scrollTop that puts the line holding `off` `margin` px below the top edge of `el`.
+  editorGoal(view, el, off, margin) {
+    return () => {
+      const block = view.lineBlockAt(Math.min(Math.max(0, off), view.state.doc.length));
+      return el.scrollTop + (view.documentTop - el.getBoundingClientRect().top) + block.top - margin;
+    };
+  },
+
+  // Last top-level block of the rendered note starting at or before source offset `off` (Reading view).
+  readingBlock(sizer, off) {
+    let best = null;
+    for (const b of $$(':scope > [data-off]', sizer)) { if (+b.dataset.off <= off) best = b; else break; }
+    return best;
+  },
+
+  readingGoal(el, block, margin = 0) {
+    return () => el.scrollTop + block.getBoundingClientRect().top - el.getBoundingClientRect().top - margin;
   },
 };
 
@@ -27300,6 +27550,7 @@ const Split = {
       // Pixels alone drift: the new editor only estimates the heights of lines it has not drawn. Back to the same line.
       const v = this.view;
       if (v && this.doc === doc && s.anchor != null && s.anchor <= v.state.doc.length) v.dispatch({ effects: EditorView.scrollIntoView(s.anchor, { y: 'start', yMargin: -(s.into || 0) }) });
+      Resume.offer(doc, 'split');
     });
     App.persistTabs();
   },
@@ -27307,7 +27558,7 @@ const Split = {
   // Detach the active tab from the view, saving it first; false if it still has unsaved edits.
   async unmount(force = false, current = () => true, leaving = false) {
     if (!this.doc) return true;
-    const doc = this.doc; SelMenu.hide();
+    const doc = this.doc; SelMenu.hide(); Resume.hide('split', true);
     if (leaving) App.saveLeft(doc, this.autosave);   // a tab switch; closing a tab always saves
     else { this.autosave.cancel(); if (doc.dirty || doc.saving) await App.save(doc); }
     if (!current() || this.doc !== doc) return false;
@@ -28092,15 +28343,18 @@ const App = {
     const doc = this.activeDoc();
     if (!doc) return;
     const split = doc === Split.doc, mode = split ? Split.tab.mode : this.el.leaf.dataset.mode;
+    // Smooth (default): an eased glide from wherever the pane is (63-smoothscroll.js); off or reduced motion: the instant jump.
     if (mode === 'source') {
-      const view = split ? Split.view : Editor.view;
+      const view = split ? Split.view : Editor.view, pane = split ? Split.source : this.el.source;
       off = Math.min(off, view.state.doc.length);
-      view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'start', yMargin: 24 }) });
+      if (SmoothScroll.on()) { view.dispatch({ selection: { anchor: off } }); SmoothScroll.to(pane, SmoothScroll.editorGoal(view, pane, off, 24)); }
+      else { SmoothScroll.stop(pane); view.dispatch({ selection: { anchor: off }, effects: EditorView.scrollIntoView(off, { y: 'start', yMargin: 24 }) }); }
       view.focus();
     } else if (mode === 'preview') {
-      let best = null;
-      for (const b of $$(':scope > [data-off]', split ? Split.preview : this.el.preview)) { if (+b.dataset.off <= off) best = b; else break; }
-      best?.scrollIntoView({ block: 'start' });
+      const pane = split ? Split.reading : this.el.reading, best = SmoothScroll.readingBlock(split ? Split.preview : this.el.preview, off);
+      if (!best) return;
+      if (SmoothScroll.on()) SmoothScroll.to(pane, SmoothScroll.readingGoal(pane, best));
+      else { SmoothScroll.stop(pane); best.scrollIntoView({ block: 'start' }); }
     }
   },
 
@@ -28480,7 +28734,7 @@ const App = {
     if (vault !== this.vault) throw new Error('Vault changed while opening note');
     if (this.docs.has(path)) return this.docs.get(path);
     if (this.moving.has(path)) throw new Error('Note is being moved\u2026');   // the move started while we read it
-    d = { path, ...r, savedText: r.text, dirty: false, conflict: null };
+    d = { path, ...r, savedText: r.text, dirty: false, conflict: null, fresh: true };
     this.docs.set(path, d);
     this.trimDocs();
     return d;
@@ -28517,6 +28771,7 @@ const App = {
 
   showDoc(opts = {}) {
     const doc = this.cur, tab = this.tabs[this.active];
+    Resume.hide('main', true);
     for (const cls of [...this.el.leaf.classList]) if (cls.startsWith('mx-wp-')) this.el.leaf.classList.remove(cls);
     const wallpaper = doc && State.data.wallpapers?.[doc.path];
     if (['dots', 'grid', 'lines', 'paper', 'blue', 'pink', 'green', 'coffee'].includes(wallpaper)) this.el.leaf.classList.add('mx-wp-' + wallpaper);
@@ -28543,6 +28798,7 @@ const App = {
     }
     this.setMode(tab.mode, { restore: tab.scroll, ...opts });
     this.updateHeader(); this.updateStatus();
+    Resume.offer(doc, 'main');
   },
 
   renderEmpty() {
@@ -29031,6 +29287,8 @@ const App = {
     const path = this.newNotePath(lp);
     // A name with characters a file cannot have ([[What now?]]) was created without them: open that note the next time.
     if (this.vault.files.get(path)?.ext === 'md') return this.openFile(path, { newTab: opts.newTab, forceSameTab: !opts.newTab, heading: sub || null });
+    // Settings > Editor (on by default): a broken link only says so; every click path (Reading, Live Preview, split, new tab) ends here.
+    if (State.data.editor.noCreateOnBrokenLink !== false) return toast('Note “' + lp + '” doesn’t exist — clicking a broken link creates nothing (Settings > Editor)', 5000);
     try {
       await this.vault.createNote(path, '');
       Search.update(path, '');
@@ -29509,6 +29767,7 @@ const App = {
       Split.renderTabs(); Split.updateHeader();
       State.data.recent = State.data.recent.map(p => p === oldPath ? newPath : p);
       if (State.data.wallpapers[oldPath]) { State.data.wallpapers[newPath] = State.data.wallpapers[oldPath]; delete State.data.wallpapers[oldPath]; }
+      Resume.rename(oldPath, newPath);
       Search.remove(oldPath);
       if (file.ext === 'md') { const movedText = doc?.text ?? decodeBytes(sourceBytes).text; Search.update(newPath, movedText); }
       const { updated, files, skipped: failed } = await this.applyLinkMoves(vault, links.plans, moves);
@@ -29522,7 +29781,8 @@ const App = {
     finally { pending?.done(ok, newPath); if (!inside) { this.fileOpsBusy = false; this.releaseSaves(); } this.moving.delete(oldPath); this.moving.delete(newPath); }
   },
 
-  async trashFile(path) {
+  // ask = always confirm first (tab menu 'Delete current note'); otherwise only with Settings > Trash > Confirm before moving to trash.
+  async trashFile(path, ask = false) {
     if (this.fileOpsBusy || this.scanning) { toast('Another file operation is in progress'); return; }
     if (this.noAccess) return void this.showAccessNotice();   // lost folder access: no disk work until it is restored
     this.fileOpsBusy = true;
@@ -29530,7 +29790,7 @@ const App = {
     // Deleted on disk (Recreate banner): nothing to move; unsaved edits stay in the open tab.
     const gone = () => toast('"' + path + '" is no longer on disk' + (doc?.dirty ? '; its unsaved edits are kept: use Recreate in its tab to write them back' : ''), 8000);
     if (!file) { this.fileOpsBusy = false; gone(); return; }
-    if (State.data.confirmTrash) {   // Settings > Trash; the dialog runs outside the busy section
+    if (ask || State.data.confirmTrash) {   // Settings > Trash; the dialog runs outside the busy section
       this.fileOpsBusy = false;
       if (!await this.confirm('Move to trash?', '"' + path + '" will be moved to .trash. You can restore it from Settings > Trash.', 'Move to trash') || this.vault !== vault) return;
       if (this.fileOpsBusy || this.scanning || vault.files.get(path) !== file) { toast('"' + path + '" was not moved to trash: it changed or another file operation ran while the dialog was open', 8000); return; }
@@ -30260,6 +30520,15 @@ Object.assign(App, {
     const lineWidth = h('input', { type: 'number', min: '300', max: '4000', step: '50', placeholder: 'theme', 'aria-label': 'Maximum text width in pixels' });
     lineWidth.value = State.data.editor.lineWidth || '';
     lineWidth.addEventListener('change', () => { State.data.editor.lineWidth = Number(lineWidth.value); this.applyLineWidth(); lineWidth.value = State.data.editor.lineWidth || ''; State.save(); });
+    // Outline smooth scrolling and the "Continue where you left off" flyer: numbers are clamped on change (State.read clamps them again on load).
+    const clampedInput = (key, clamp, min, max, step, label) => {
+      const input = h('input', { type: 'number', min, max, step, 'aria-label': label });
+      input.value = State.data.editor[key];
+      input.addEventListener('change', () => { State.data.editor[key] = clamp(input.value); input.value = State.data.editor[key]; State.save(); });
+      return input;
+    };
+    const scrollDuration = clampedInput('scrollMs', scrollMs, '150', '1500', '50', 'Scroll duration in milliseconds');
+    const resumeLength = clampedInput('resumeLines', resumeLines, '20', '100000', '10', 'Minimum note length in lines');
     const dateFormat = h('input', { type: 'text', placeholder: DATE_FORMAT, spellcheck: 'false', 'aria-label': 'Date format' });
     dateFormat.value = State.data.editor.dateFormat || '';
     const dateHint = () => 'Inserted by the toolbar date button' + (this.keyLabel('date') ? ' and ' + this.keyLabel('date') : '') + '. Tokens: YYYY YY MMMM MMM MM M DD D Do dddd ddd HH mm ss; [text] is literal. Now: '
@@ -30388,6 +30657,7 @@ Object.assign(App, {
         + (this.keyLabel('live') ? ' Hotkey: ' + this.keyLabel('live') + '.' : ''),
         sel(State.data.editor.live !== false ? 'live' : 'source', [['live', 'Live Preview'], ['source', 'Source mode']], v => this.setEditorOpt('live', v === 'live'))),
       row('Double-click to edit', 'Double-clicking text in Reading view switches that note to Editing view with the cursor on the clicked word.', toggle(State.data.editor.dblEdit !== false, v => { State.data.editor.dblEdit = v; State.save(); })),
+      row('Don’t create a note when clicking a broken link', 'Clicking a link to a note that does not exist only shows a message. Turn off to create the note, as Obsidian does.', toggle(State.data.editor.noCreateOnBrokenLink !== false, v => { State.data.editor.noCreateOnBrokenLink = v; State.save(); })),
       headingLevelsRow,
       row('Spellcheck', 'Underline misspelled words while editing; right-click one for suggestions. Uses the browser’s spellchecker and languages. Also on the toolbar.', toggle(!!State.data.editor.spell, v => this.setEditorOpt('spell', v))),
       row('Date format', dateHint(), dateFormat),
@@ -30402,6 +30672,10 @@ Object.assign(App, {
       row('Find highlight color', 'Highlight color for on-page Ctrl+F matches and the focused match ring.', findColorControl),
       row('Close find when typing', 'Typing in the note closes the Ctrl+F panel.', toggle(Find.autoClose(), v => { State.data.editor.findAutoClose = v; State.save(); })),
       row('Smooth scroll to find matches', 'Smoothly glide to each match when stepping through Ctrl+F results.', toggle(Find.smooth(), v => Find.setSmooth(v))),
+      row('Smooth scroll for the Outline', 'Glide to a heading you click in the Outline instead of jumping. Turned off by the system setting that reduces motion.', toggle(State.data.editor.scrollSmooth !== false, v => { State.data.editor.scrollSmooth = v; State.save(); })),
+      row('Scroll duration (ms)', 'Time of a long glide, 150–1500 ms; short hops are quicker.', scrollDuration),
+      row('Offer to continue where you left off', 'When you open a long note, show a small card that takes you back to your last typed edit if it is out of view.', toggle(State.data.editor.resume !== false, v => { State.data.editor.resume = v; if (!v) Resume.hide(); State.save(); })),
+      row('Long note from (lines)', 'Shortest note that gets the continue card, 20–100000 lines.', resumeLength),
       this.toolbarGroup(row, toggle),
       h('details', { class: 'mx-group' }, h('summary', null, 'Heading sizes'),
         ...[1, 2, 3, 4, 5, 6].map(n => row('H' + n + ' size (em)', n === 1 ? 'Blank uses the theme size. Applies to Reading view and Editing view.' : null, headingSize(n))))
@@ -33070,6 +33344,8 @@ Object.assign(App, {
       ...(p ? [
         { title: 'Copy path', icon: 'link', fn: () => this.copyPath(p) },
         { title: 'Reveal in file tree', icon: 'folder-open', fn: () => this.revealFile(p) }] : []),
+      // Always asks first (even with Settings > Trash > Confirm off); then the same trashFile as the tree's Delete. Not for Changes tabs.
+      ...(p && tab.kind !== 'changes' ? [{ title: 'Delete current note', icon: 'x', fn: () => this.trashFile(p, true) }] : []),
     ]);
   },
 });
