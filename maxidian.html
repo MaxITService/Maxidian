@@ -560,6 +560,14 @@ input[type=text]:focus, select.dropdown:focus { border-color: var(--interactive-
 .cm-header { font-weight: var(--h1-weight, 700); color: var(--h1-color, inherit); }
 .cm-header-1 { font-size: var(--h1-size, 2em); } .cm-header-2 { font-size: var(--h2-size, 1.6em); } .cm-header-3 { font-size: var(--h3-size, 1.37em); }
 .cm-header-4 { font-size: var(--h4-size, 1.25em); } .cm-header-5 { font-size: var(--h5-size, 1.12em); } .cm-header-6 { font-size: var(--h6-size, 1.12em); }
+/* Heading levels 7-12 (a Maxidian extension): the H6 look, getting smaller down to .8em. */
+.cm-header-7, .cm-header-8, .cm-header-9, .cm-header-10, .cm-header-11, .cm-header-12 { font-weight: var(--h6-weight); color: var(--h6-color, inherit); }
+.cm-header-7, .markdown-rendered h6.mx-h7 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .95)); }
+.cm-header-8, .markdown-rendered h6.mx-h8 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .9)); }
+.cm-header-9, .markdown-rendered h6.mx-h9 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .85)); }
+.cm-header-10, .markdown-rendered h6.mx-h10 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .8)); }
+.cm-header-11, .markdown-rendered h6.mx-h11 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .75)); }
+.cm-header-12, .markdown-rendered h6.mx-h12 { font-size: max(.8em, calc(var(--h6-size, 1.12em) * .7)); }
 .cm-line .list-bullet { display: inline-block; width: 1.1em; text-align: center; }
 .cm-line .list-bullet::after { content: "\2022"; color: var(--list-marker-color, var(--text-faint)); }
 .cm-line .task-list-item-checkbox { margin: 0 .35em 0 0; vertical-align: middle; cursor: pointer; }
@@ -573,10 +581,18 @@ body.mx-checked-no-strike .is-live-preview .mx-task-done { text-decoration: none
 .mx-after-caret { height: 1.5em; pointer-events: none; }
 .mx-after-caret::before { content: ''; display: block; height: 1.2em; border-left: 2px solid var(--text-accent); animation: mx-caret-blink 1.1s step-end infinite; }
 @keyframes mx-caret-blink { 50% { opacity: 0; } }
-.cm-content:has(.mx-after-caret) { caret-color: transparent; }
+.cm-content:has(.mx-after-caret, .mx-before-caret) { caret-color: transparent; }
+.mx-before-caret { height: 0; position: relative; pointer-events: none; }
+.cm-focused .mx-before-caret::before { content: ''; position: absolute; left: -6px; top: 4px; height: 1.2em; border-left: 2px solid var(--text-accent); animation: mx-caret-blink 1.1s step-end infinite; }
 .mx-live-block { white-space: normal; cursor: text; padding: 2px 0; }
 .mx-live-block .el-table :is(td, th) { cursor: text; }
-.mx-live-block .el-table :is(td, th).mx-cell-edit { outline: 2px solid var(--interactive-accent); outline-offset: -2px; white-space: pre-wrap; }
+.mx-live-block .el-table :is(td, th).mx-cell-edit { outline: 2px solid var(--interactive-accent); outline-offset: -2px; white-space: pre-wrap; caret-color: var(--text-normal); }
+.mx-live-block { position: relative; }
+.mx-live-block > .mx-table-source { position: absolute; top: 3px; right: 0; z-index: 1; display: flex; padding: 3px 5px; height: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s, 4px); background: var(--background-primary); color: var(--text-muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.16s ease; }
+.mx-live-block > .mx-table-source svg { width: 14px; height: 14px; }
+.mx-live-block:is(:hover, :focus-within) > .mx-table-source { opacity: 1; pointer-events: auto; }
+.mx-live-block > .mx-table-source:hover { color: var(--text-normal); }
+@media (prefers-reduced-motion: reduce) { .mx-live-block > .mx-table-source { transition: none; } }
 .mx-live-block > div > :first-child { margin-top: 0; } .mx-live-block > div > :last-child { margin-bottom: 0; }
 .mx-live-hr { display: inline-block; width: 100%; vertical-align: middle; border: 0; border-top: 1px solid var(--hr-color, var(--background-modifier-border)); margin: 0; }
 .mx-live-inline img { max-width: 100%; }
@@ -785,7 +801,7 @@ body.mx-pane-dragging .mx-dock.is-empty { min-height: 36px; outline: 2px dashed 
 .mx-dock.mx-drop-end { box-shadow: inset 0 0 0 2px var(--interactive-accent); }
 /* Outline: page heading colors, a small size step per level (State.data.outline), fold chevrons on hover only.
    Only a few px stay after the ellipsis so one or two more letters fit. */
-.mx-outline-item { font-size: calc(var(--font-ui-small) + (6 - var(--mx-ol-level, 6)) * var(--mx-outline-step, .5px)); padding-inline-end: 0; }
+.mx-outline-item { font-size: calc(var(--font-ui-small) + max(0, 6 - var(--mx-ol-level, 6)) * var(--mx-outline-step, .5px)); padding-inline-end: 0; }
 .mx-outline-item[data-level="1"] { font-size: calc(var(--font-ui-small) + 5 * var(--mx-outline-step, .5px) + var(--mx-outline-h1, 1px)); }
 body.mx-outline-bold-1 .mx-outline-item[data-level="1"] .tree-item-inner, body.mx-outline-bold-2 .mx-outline-item[data-level="2"] .tree-item-inner,
 body.mx-outline-bold-3 .mx-outline-item[data-level="3"] .tree-item-inner, body.mx-outline-bold-4 .mx-outline-item[data-level="4"] .tree-item-inner,
@@ -796,7 +812,7 @@ body.mx-outline-colors .mx-outline-item[data-level="2"] { color: var(--h2-color,
 body.mx-outline-colors .mx-outline-item[data-level="3"] { color: var(--h3-color, inherit); }
 body.mx-outline-colors .mx-outline-item[data-level="4"] { color: var(--h4-color, inherit); }
 body.mx-outline-colors .mx-outline-item[data-level="5"] { color: var(--h5-color, inherit); }
-body.mx-outline-colors .mx-outline-item[data-level="6"] { color: var(--h6-color, inherit); }
+body.mx-outline-colors .mx-outline-item:is([data-level="6"], [data-level="7"], [data-level="8"], [data-level="9"], [data-level="10"], [data-level="11"], [data-level="12"]) { color: var(--h6-color, inherit); }
 .mx-outline-item { position: relative; }
 .mx-outline-fold { position: absolute; inset-inline-start: calc(var(--mx-ol-indent, 16px) - 16px); top: 50%; transform: translateY(-50%); display: flex; padding: 2px; border-radius: var(--radius-s); color: var(--icon-color); opacity: 0; transition: opacity .12s; }
 .mx-outline-fold .svg-icon { width: min(12px, calc(1lh - 4px)); height: min(12px, calc(1lh - 4px)); transform: rotate(90deg); transition: transform .12s; }
@@ -14161,7 +14177,7 @@ body :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible 
   .markdown-rendered .callout-content { display: block !important; }
   .markdown-rendered pre { white-space: pre-wrap; }
   .markdown-rendered pre, .markdown-rendered table, .markdown-rendered .callout { break-inside: avoid; }
-  .copy-code-button, .mx-inline-copy, .mx-code-tools { display: none !important; }
+  .copy-code-button, .mx-inline-copy, .mx-code-tools, .mx-table-source { display: none !important; }
   .markdown-rendered pre.mx-code-clipped { box-shadow: none; }
 }
 /* Keep the entire vault-relative note path visible above its actions. */
@@ -14171,6 +14187,7 @@ body :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible 
 #root .view-header-title input { width: 100%; }
 /* Back/forward and every toolbar button flow as one row that wraps from the left edge. */
 #root .view-header { row-gap: 2px; column-gap: 1px; }
+#root .mx-toolbar .mx-tb-off { display: none !important; }   /* Settings > Editor > Toolbar (97-toolbarprefs.js) */
 #root .view-header-nav-buttons, #root .view-header > .view-actions, #root .view-actions > .mx-toolbar { display: contents; }
 #root .view-header-nav-buttons::after { content: ''; width: 1px; height: 18px; background: var(--background-modifier-border); margin: 0 var(--size-2-3); }
 /* Nothing to separate or to show changes for while no note is open. */
@@ -14376,7 +14393,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.1+e1b8a5a</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.2+3b46fb5</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19882,12 +19899,12 @@ const State = {
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
       style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [], themeColor: '', callouts: {}, calloutBg: 0 },   // themeColor: '' = auto; callouts: family -> {color, icon} (20-theme.js); calloutBg 0 = default strength
-      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true },
+      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true, toolbarHidden: [], headingLevels: 8 },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
       files: { showOther: false, expandOnMove: false, mode: 'include', extensions: ['pdf', 'txt', 'csv', 'tsv', 'json', 'yaml', 'yml', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico', 'mp3', 'm4a', 'wav', 'mp4', 'webm', 'docx', 'xlsx', 'pptx', 'zip'] },
-      history: { keep: 50, days: 60 },   // recovery snapshots per note / maximum age in days
+      history: { keep: 50, days: 60, gapMin: 1440, maxMB: 100 },   // recovery snapshots per note / maximum age in days / minutes between snapshots of a note / total size cap in MB (75-history.js)
       search: { mode: 'fuzzy', matchCase: false, wholeWord: false, regex: false, scope: null },   // search modal: engine, toggles, folder scope {root, folders, exclude} (null = whole vault)
       backlinks: false,
       panes: { favorites: true, outline: true, tags: true, backlinks: true },   // sidebar panels: expanded?
@@ -19922,11 +19939,16 @@ const State = {
     if (d.recent) d.recent = strings(d.recent);
     if (d.expanded) d.expanded = strings(d.expanded);
     const data = { ...def, ...d, left: { ...def.left, ...d.left }, right: { ...def.right, ...d.right }, style: { ...def.style, ...d.style }, editor: { ...def.editor, ...d.editor }, notes: { ...def.notes, ...d.notes }, files: { ...def.files, ...d.files }, panes: { ...def.panes, ...d.panes }, outline: { ...def.outline, ...d.outline }, history: { ...def.history, ...d.history }, search: { ...def.search, ...(d.search && typeof d.search === 'object' ? d.search : {}) } };
+    // A state.json from before the size cap: the first sweep raises the cap to the history already kept instead of deleting it.
+    const capRaise = !failed && !!bytes && !(d.history && typeof d.history === 'object' && 'maxMB' in d.history);
+    data.history = History.clean(data.history);   // keys an older build never wrote (gapMin, maxMB) are the defaults; saved values stay
     data.editor.minWidth = editorMinWidth(data.editor.minWidth);
     if (typeof data.editor.saveOnLeave !== 'boolean') data.editor.saveOnLeave = true;
     if (typeof data.editor.findSmooth !== 'boolean') data.editor.findSmooth = true;
     if (typeof data.editor.findAutoClose !== 'boolean') data.editor.findAutoClose = true;
     if (typeof data.editor.findFuzzy !== 'boolean') data.editor.findFuzzy = false;
+    data.editor.toolbarHidden = cleanToolbarHidden(data.editor.toolbarHidden);   // 97-toolbarprefs.js
+    { const n = data.editor.headingLevels; if (!Number.isInteger(n) || n < 1 || n > 12) data.editor.headingLevels = 8; }
     { const s = data.style;
       if (typeof s.themeColor !== 'string' || (s.themeColor && !/^#[0-9a-f]{6}$/i.test(s.themeColor))) s.themeColor = '';
       if (!s.callouts || typeof s.callouts !== 'object' || Array.isArray(s.callouts)) s.callouts = {};
@@ -19943,12 +19965,12 @@ const State = {
     data.hotkeys = Hotkeys.clean(data.hotkeys);   // unknown actions and invalid bindings are dropped
     data.trash = Trash.clean(data.trash);
     delete data.editor.alwaysShowCodeCopy;   // replaced by codeCopyVisible; a saved false was only the old default
-    return { data, fresh: !failed && !Object.keys(d).length, failed, bad };
+    return { data, fresh: !failed && !Object.keys(d).length, failed, bad, capRaise };
   },
   async load(vault, prepared = null) {
     const next = prepared || await this.read(vault);
     this.vault = vault; this.data = next.data; this.fresh = next.fresh;
-    this.error = this.blocked = null; this.loadFailed = next.failed || null;
+    this.error = this.blocked = null; this.loadFailed = next.failed || null; this.capRaise = !!next.capRaise;
     this.notice?.remove(); this.notice = null;
     if (!next.failed) return;
     console.warn('state.json could not be read', next.failed);
@@ -20146,11 +20168,23 @@ md.use({
       name: 'heading',
       renderer(t) { this.parser.textRenderer.br = () => ' '; headingText = inlineTokenText(t.tokens).trim(); return false; },
     },
+    { // Heading levels 7-12 (a Maxidian extension, 59-headings.js); `start` lets such a line end the paragraph above.
+      name: 'deepHeading', level: 'block',
+      start(src) { return /\n {0,3}#{7,12}(?=[ \t\n]|$)/.exec(src)?.index; },
+      tokenizer(src) {
+        const m = /^ {0,3}(#{7,12})(?=[ \t\n]|$)([^\n]*)(?:\n+|$)/.exec(src);
+        if (!m) return;
+        const text = m[2].trim().replace(/(^|[ \t])#+$/, '').trim();
+        return { type: 'heading', raw: m[0], depth: m[1].length, text, tokens: this.lexer.inline(text) };
+      },
+    },
   ],
   renderer: {
     heading(text, level, raw) {
       raw = headingText ?? raw; headingText = null;
-      return `<h${level} data-heading="${escapeHtml(raw)}" dir="auto">${text}</h${level}>\n`;
+      // HTML stops at h6: levels 7-12 (a Maxidian extension) are an h6 carrying their real level.
+      const tag = Math.min(level, 6), deep = level > 6 ? ` class="mx-h${level}" aria-level="${level}"` : '';
+      return `<h${tag}${deep} data-heading="${escapeHtml(raw)}" dir="auto">${text}</h${tag}>\n`;
     },
     listitem: renderListItem,
     checkbox(checked) {
@@ -20478,7 +20512,7 @@ function commentEnd(body, at, line, cx) {
 
 // Headings used by [[Note# autocomplete and #heading navigation.
 // An ATX heading may be indented by up to 3 spaces (4 would make it a code block).
-const ATX_HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
+const ATX_HEADING = /^ {0,3}(#{1,12})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 function extractHeadings(text) {
   const out = [];
   let fence = null, skip = -1, off = 0;
@@ -20630,7 +20664,7 @@ function findRenderedHeading(root, sub, partial = false, text = null) {
   const same = (i, w) => names[i].includes(w) || names[i].includes(headingKey(w));
   // GitHub anchors count the note's own rendered headings (nested ones too, like the source's), not embedded notes' ones.
   const own = headings.map((h, i) => h.closest('.markdown-embed') ? -1 : i).filter(i => i >= 0);
-  const levels = headings.map(h => Number(h.tagName.slice(1)) || 7);
+  const levels = headings.map(h => Number(h.getAttribute('aria-level') || h.tagName.slice(1)) || 7);
   const ownHit = headingMatch(own.map(i => levels[i]), (i, w) => same(own[i], w), want, () => gfmSlugs(own.map(i => headings[i].dataset.heading)));
   if (ownHit) return headings[own[ownHit.at]];
   const hit = own.length !== headings.length && headingMatch(levels, same, want);
@@ -20896,7 +20930,7 @@ function createRank(readBlocks, readHeading) {
     return yaml ? yaml[0].length : 0;
   }
   // Keep the search index numeric. Passage objects and field strings are materialized only for candidates.
-  const headingLine = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/d;
+  const headingLine = /^ {0,3}#{1,12}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/d;
   const setextLine = /^ {0,3}(?:=+|-+)[ \t]*$/;
   const thematicBreak = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|(?:-[ \t]*){3,})$/;
   function setextSpans(text, offset) {
@@ -22559,6 +22593,46 @@ function findDailyNote(files, folder, title) {
   return best;
 }
 
+/* ===== src/js/59-headings.js ===== */
+/* ---------- heading levels 7-12 in the editor: a Maxidian extension (Markdown, Obsidian and HTML stop at 6) ----------
+   Parser nodes ATXHeading7..12 (part of MdExt, 65-live.js) and their folding. Reading view: 40-markdown.js. */
+
+const DEEP_TAGS = Array.from({ length: 6 }, () => CM.Tag.define());   // highlight tags of levels 7..12
+const DEEP_START = /^#{7,12}(?=[ \t]|$)/;
+const headingNodeLevel = name => +(/^(?:ATX|Setext)Heading(\d+)$/.exec(name)?.[1] || 0);
+
+const DeepHeadings = {
+  defineNodes: DEEP_TAGS.map((_, i) => ({ name: 'ATXHeading' + (i + 7), block: true })),
+  parseBlock: [{
+    name: 'DeepHeading', after: 'ATXHeading',
+    parse(cx, line) {
+      const text = line.text.slice(line.pos), level = DEEP_START.exec(text)?.[0].length;
+      if (!level) return false;
+      const from = cx.lineStart + line.pos, close = /[ \t](#+)[ \t]*$/.exec(text.slice(level));
+      const stop = close ? level + close.index : text.length, start = Math.min(level + 1, stop);
+      const kids = [cx.elt('HeaderMark', from, from + level), ...cx.parser.parseInline(text.slice(start, stop), from + start)];
+      if (close) kids.push(cx.elt('HeaderMark', from + stop + 1, from + stop + 1 + close[1].length));
+      cx.addElement(cx.elt('ATXHeading' + level, from, from + text.length, kids));
+      cx.nextLine();
+      return true;
+    },
+    endLeaf: (cx, line) => DEEP_START.test(line.text.slice(line.pos)),
+  }],
+  props: [CM.styleTags(Object.fromEntries(DEEP_TAGS.map((tag, i) => [`ATXHeading${i + 7}/...`, tag])))],
+};
+
+// CodeMirror's markdown folding knows h1-h6 only: a deeper section ends before the next heading of its level or higher.
+const deepHeadingFold = CM.foldService.of((state, from, to) => {
+  for (let node = CM.syntaxTree(state).resolveInner(to, -1); node && node.from >= from; node = node.parent) {
+    const level = headingNodeLevel(node.name);
+    if (level < 7) continue;
+    let last = node;
+    for (let next; (next = last.nextSibling) && !(headingNodeLevel(next.name) && headingNodeLevel(next.name) <= level);) last = next;
+    return last.to > to ? { from: to, to: last.to } : null;
+  }
+  return null;
+});
+
 /* ===== src/js/60-editor.js ===== */
 /* ---------- source editor: CodeMirror 6 with Obsidian-like editing commands ----------
    One EditorView; every open doc keeps its own EditorState, so undo history
@@ -22641,7 +22715,7 @@ function toggleWrap(view, before, after = before) {
 
 // A selection over several lines is wrapped line by line, like Obsidian: markers across a blank line or a list,
 // quote or heading marker do not render. Line prefixes and edge spaces stay outside; all wrapped lines toggle off.
-const LINE_PREFIX = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?)?/;
+const LINE_PREFIX = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,12}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[.\][ \t]+)?)?/;
 function wrapLines(view, s, e, before, after) {
   const doc = view.state.doc, parts = [];
   for (let l = doc.lineAt(s); ; l = doc.line(l.number + 1)) {
@@ -22705,12 +22779,13 @@ function toggleQuote(view) {
   });
 }
 
-function cycleHeading(view) {
+function cycleHeading(view) {   // paragraph -> H1 -> ... -> H<editor.headingLevels> -> paragraph
+  const max = State.data.editor.headingLevels;
   editLines(view, line => {
     const q = QUOTE_PRE.exec(line)?.[0] || '', l = line.slice(q.length), p = q && !q.endsWith(' ') ? q + ' ' : q;   // in a quote: after its ">"
-    const m = l.match(/^( {0,3})(#{1,6})[ \t]/);   // a heading may be indented by up to 3 spaces
+    const m = l.match(/^( {0,3})(#{1,12})[ \t]/);   // a heading may be indented by up to 3 spaces
     if (!m) return p + '# ' + l;
-    return p + (m[2].length >= 6 ? m[1] + l.slice(m[0].length) : m[1] + '#' + l.slice(m[1].length));
+    return p + (m[2].length >= max ? m[1] + l.slice(m[0].length) : m[1] + '#' + l.slice(m[1].length));
   });
 }
 
@@ -22806,6 +22881,7 @@ function formatTable(lines) {
 function tableCmd(view, kind) {
   const st = view.state, r = st.selection.main;
   if (st.selection.ranges.length > 1 || (kind === 'row' && !r.empty)) return false;
+  if (st.facet(liveFacet) && !r.head && st.field(tableSource, false) !== 0) return false;   // before a rendered table
   const t = tableAt(st, r.head);
   if (!t) return false;
   const ln = st.doc.lineAt(r.head), lines = t.lines.slice();
@@ -23082,13 +23158,14 @@ class FoldMarker extends CM.GutterMarker {
 }
 const foldOpen = new FoldMarker(false), foldShut = new FoldMarker(true);
 function headingFold(state, line) {
-  if (!/^ {0,3}#{1,6}[ \t]/.test(line.text)) return null;
+  if (!/^ {0,3}#{1,12}[ \t]/.test(line.text)) return null;
   let folded = null;
   CM.foldedRanges(state).between(line.to, line.to, (from, to) => { if (from === line.to) folded = { from, to }; });
   return folded ? { ...folded, folded: true } : CM.foldable(state, line.from, line.to);
 }
 const headingFolding = [
   CM.codeFolding({ placeholderText: '…' }),
+  deepHeadingFold,
   // Not sticky: a sticky gutter would sit on top of the text in a narrow pane.
   CM.gutters({ fixed: false }),
   CM.gutter({
@@ -23302,7 +23379,7 @@ const Editor = {
       EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '`'] } }]),
       findExt,
       headingFolding,
-      afterBlockExt, appKeys, wrapInput, refLinks, liveField, liveHandlers,
+      afterBlockExt, tableExt, appKeys, wrapInput, refLinks, liveField, liveHandlers,
       keymap.of([...blockEdgeKeys, ...CM.closeBracketsKeymap, { key: 'Backspace', run: v => v.state.readOnly || CM.deleteMarkupBackward(v) }, { key: 'Enter', run: enterCmd },
         ...enterRenderedKeys, ...CM.defaultKeymap, ...CM.historyKeymap, ...CM.foldKeymap,
         ...CM.searchKeymap.filter(b => b.key === 'Mod-d' || b.key === 'Mod-Alt-g')]),
@@ -24567,7 +24644,7 @@ const FRONT_RE = /^---[ \t]*\n(?:[\s\S]*?\n)?(?:---|\.\.\.)[ \t]*(?:\n|$)/;
 // lezer pairs delimiters by object identity, so the type must be one shared object.
 const HighlightDelim = { resolve: 'Highlight', mark: 'HighlightMark' };
 
-const MdExt = {
+const MdExt = [DeepHeadings, {
   defineNodes: ['WikiLink', 'WikiEmbed', 'WikiMark', 'WikiTarget', 'Highlight', 'HighlightMark', 'Hashtag', 'MdComment', 'BlockId', { name: 'Frontmatter', block: true }],
   parseInline: [
     {
@@ -24640,11 +24717,11 @@ const MdExt = {
     Highlight: MX_TAGS.highlight, Hashtag: MX_TAGS.hashtag, MdComment: CM.tags.comment, Frontmatter: MX_TAGS.frontmatter,
     'Link Image': CM.tags.link,
   })],
-};
+}];
 
 const T = CM.tags;
 const mdHighlight = CM.HighlightStyle.define([
-  ...[T.heading1, T.heading2, T.heading3, T.heading4, T.heading5, T.heading6].map((tag, i) => ({ tag, class: `cm-header cm-header-${i + 1}` })),
+  ...[T.heading1, T.heading2, T.heading3, T.heading4, T.heading5, T.heading6, ...DEEP_TAGS].map((tag, i) => ({ tag, class: `cm-header cm-header-${i + 1}` })),
   { tag: T.strong, class: 'cm-strong' }, { tag: T.emphasis, class: 'cm-em' }, { tag: T.strikethrough, class: 'cm-strikethrough' },
   { tag: T.link, class: 'cm-link' }, { tag: T.url, class: 'cm-url' }, { tag: T.monospace, class: 'cm-inline-code' },
   { tag: T.processingInstruction, class: 'cm-formatting' }, { tag: T.quote, class: 'cm-quote' }, { tag: T.comment, class: 'cm-comment' },
@@ -24733,7 +24810,7 @@ class SimpleW extends WidgetType {
   eq(o) { return o.kind === this.kind && o.pos === this.pos; }
   toDOM(view) {
     if (this.kind === 'hr') return h('hr', { class: 'mx-live-hr' });
-    if (this.kind === 'caret') return h('div', { class: 'mx-after-caret' });
+    if (this.kind === 'caret' || this.kind === 'before') return h('div', { class: this.kind === 'caret' ? 'mx-after-caret' : 'mx-before-caret' });
     const bullet = h('span', { class: 'list-bullet' });
     bullet.addEventListener('mousedown', e => ListDrag.start(view, this.pos, e));
     return bullet;
@@ -24828,7 +24905,9 @@ function buildLive(state) {
   if (!state.facet(liveFacet)) return codeLines(state);
   const doc = state.doc, out = [];
   // A caret parked after the final block (see afterBlock) does not reveal that block.
-  const parked = parkedAfterBlock(state), held = heldRanges(state), ranges = held || (parked ? [] : state.selection.ranges);
+  // A selection that ends at column 0 (triple-click, line-wise drag) does not select that line, so it does not reveal it.
+  const parked = parkedAfterBlock(state), held = heldRanges(state);
+  const ranges = (held || (parked ? [] : state.selection.ranges)).map(r => r.to > r.from && doc.lineAt(r.to).from === r.to ? { from: r.from, to: r.to - 1 } : r);
   const act = ranges.map(r => ({ from: doc.lineAt(r.from).from, to: doc.lineAt(r.to).to }));
   const isActive = (from, to) => {
     const a = doc.lineAt(from).from, b = doc.lineAt(Math.max(from, to - 1)).to;
@@ -24843,6 +24922,9 @@ function buildLive(state) {
   const findIn = (from, to) => !!(findCur && findCur.from < to && findCur.to > from);
   const findInBlock = (from, to) => !!findCur && findIn(doc.lineAt(from).from, doc.lineAt(Math.max(from, to - 1)).to);
   const touches = (from, to) => ranges.some(r => r.from <= to && r.to >= from);
+  // List bullets and checkboxes: only a caret or selection END at the marker turns it into source; a selection that merely
+  // covers the item (select a paragraph, press "Bullet list") keeps every bullet rendered.
+  const edgeAt = (from, to) => ranges.some(r => (r.from >= from && r.from <= to) || (r.to >= from && r.to <= to));
   const hide = (from, to) => { if (to > from && !findIn(from, to)) out.push(Decoration.replace({}).range(from, to)); };
   const lineCls = (pos, cls, attributes) => out.push(Decoration.line({ class: cls, attributes }).range(doc.lineAt(pos).from));
   const mark = (from, to, cls, attributes) => { if (to > from) out.push(Decoration.mark({ class: cls, attributes }).range(from, to)); };
@@ -24857,7 +24939,7 @@ function buildLive(state) {
     enter(n) {
       const name = n.name, node = n.node;
       const parent = node.parent, pActive = parent ? touches(parent.from, parent.to) : true;
-      const m = name.match(/^ATXHeading(\d)$/);
+      const m = name.match(/^ATXHeading(\d+)$/);
       if (m) { lineCls(n.from, `HyperMD-header HyperMD-header-${m[1]}`); return; }
       switch (name) {
         case 'InlineCode': {
@@ -24930,14 +25012,14 @@ function buildLive(state) {
           const task = node.nextSibling?.name === 'Task' ? node.nextSibling.getChild('TaskMarker') : null;
           lineCls(n.from, 'HyperMD-list-line' + (task ? ' HyperMD-task-line' : ''), task ? { 'data-task': doc.sliceString(task.from + 1, task.from + 2) } : undefined);
           // The bullet / checkbox stays rendered while typing in the item; it turns into source only at the marker.
-          if (touches(n.from, task ? task.to : n.to)) return;
+          if (edgeAt(n.from, task ? task.to : n.to)) return;
           if (task) hide(n.from, task.from);
           else if (!findIn(n.from, n.to) && /^[-*+]$/.test(doc.sliceString(n.from, n.to))) out.push(Decoration.replace({ widget: new SimpleW('bullet', n.from) }).range(n.from, n.to));
           return;
         }
         case 'TaskMarker': {
           const done = /[xX]/.test(doc.sliceString(n.from + 1, n.from + 2));
-          if (!touches(n.from, n.to) && !findIn(n.from, n.to)) out.push(Decoration.replace({ widget: new CheckW(doc.sliceString(n.from + 1, n.from + 2) !== ' ', n.from) }).range(n.from, n.to));
+          if (!edgeAt(n.from, n.to) && !findIn(n.from, n.to)) out.push(Decoration.replace({ widget: new CheckW(doc.sliceString(n.from + 1, n.from + 2) !== ' ', n.from) }).range(n.from, n.to));
           // Strike only the item text, not the indent or checkbox of nested items.
           if (done) mark(doc.sliceString(n.to, n.to + 1) === ' ' ? n.to + 1 : n.to, doc.lineAt(n.to).to, 'mx-task-done');
           return;
@@ -24958,7 +25040,7 @@ function buildLive(state) {
           return;
         case 'CodeBlock': case 'FencedCode': case 'Table': case 'Frontmatter':
           // an unclosed fence owns the blank lines after its last text: the caret there shows the source
-          if (name !== 'CodeBlock' && !isActive(n.from, openFence(node) ? doc.length + 1 : n.to) && !findInBlock(n.from, n.to) && !hasAncestor(node, ['Blockquote', 'ListItem'])) { block(n.from, n.to, name === 'Table' ? TableW : RenderW); return false; }
+          if (name !== 'CodeBlock' && (name === 'Table' ? !tableShown(state, doc.lineAt(n.from).from, doc.lineAt(n.to - 1).to) : !isActive(n.from, openFence(node) ? doc.length + 1 : n.to) && !findInBlock(n.from, n.to)) && !hasAncestor(node, ['Blockquote', 'ListItem'])) { block(n.from, n.to, name === 'Table' ? TableW : RenderW); return false; }
           if (name === 'FencedCode' || name === 'CodeBlock') {
             for (let l = doc.lineAt(n.from); ; l = doc.line(l.number + 1)) {
               lineCls(l.from, 'HyperMD-codeblock');
@@ -24986,6 +25068,9 @@ function buildLive(state) {
     },
   });
   if (parked) out.push(Decoration.widget({ widget: new SimpleW('caret'), side: 1, block: true }).range(doc.length));
+  // The caret before a table that starts the note has no line of its own: it is drawn.
+  const main = state.selection.main;
+  if (main.empty && !main.head && out.some(d => !d.from && d.value.spec.widget instanceof TableW)) out.push(Decoration.widget({ widget: new SimpleW('before'), side: -1, block: true }).range(0));
   return Decoration.set(out, true);
 }
 
@@ -25092,8 +25177,9 @@ const afterBlockFilter = EditorState.transactionFilter.of(tr => {
   const len = st.doc.length, event = tr.annotation(Transaction.userEvent) || '';
   let n = 0, ins = null;
   tr.changes.iterChanges((a, b, fb, tb, text) => { n++; ins = a === len && b === len ? text.toString() : null; });
-  // A drop goes where the pointer is, not to the caret. Anything else would edit hidden lines: reveal them instead.
-  if (n !== 1 || !ins || !PARKED_INSERT.test(event)) return event === 'input.drop' ? tr : { selection: { anchor: len }, scrollIntoView: true };
+  // A drop goes where the pointer is, not to the caret. Anything else would edit hidden lines: reveal them instead
+  // (a table never leaves table mode, so there the change is just dropped).
+  if (n !== 1 || !ins || !PARKED_INSERT.test(event)) return event === 'input.drop' ? tr : lastNode(st)?.name === 'Table' ? [] : { selection: { anchor: len }, scrollIntoView: true };
   const need = gap - /^\n*/.exec(ins)[0].length;
   if (need <= 0) return tr;
   const shift = p => p >= len ? p + need : p;
@@ -25112,10 +25198,12 @@ const afterBlockStays = EditorState.transactionExtender.of(tr => tr.docChanged &
   && tr.newSelection.main.head === tr.newDoc.length && parkedGap(tr.startState) ? { effects: afterBlockEffect.of(true) } : null);
 // Highest precedence and listed before appKeys, whose Enter runs the table command. Backspace would delete a hidden
 // fence backtick or table pipe, so it only un-parks (the block reveals its source; the next Backspace edits normally).
+// After a table it edits the last cell.
 const afterBlockKeys = Prec.highest(EditorView.domEventHandlers({
   keydown(e, view) {
     if (e.key === 'Backspace' && !e.isComposing && parkedAfterBlock(view.state)) {
       e.preventDefault();
+      if (lastNode(view.state)?.name === 'Table' && TableEdit.enter(view, view.lineBlockAt(view.state.doc.length).from, true)) return true;
       view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
       return true;
     }
@@ -25209,6 +25297,7 @@ const enterRendered = forward => view => {
   const parked = !forward && parkedAfterBlock(st);
   if (parked && lastNode(st)?.name === 'Table')
     return TableEdit.enter(view, view.lineBlockAt(st.doc.length).from, true, left());   // the drawn caret is at the line start
+  if (forward && startsBeforeTable(st)) return TableEdit.enter(view, 0, false, left() + goal);
   const a = st.doc.lineAt(s.head).number;
   let next = st.doc.line(a);
   if (!parked) {
@@ -25257,6 +25346,7 @@ const blockDelete = view => {
   const st = view.state, s = st.selection.main;
   if (!st.facet(liveFacet) || !s.empty || st.selection.ranges.length > 1 || st.readOnly) return false;
   const line = st.doc.lineAt(s.head);
+  if (startsBeforeTable(st)) return TableEdit.enter(view, 0, false) || true;
   if (s.head !== line.to || !line.length || line.number === st.doc.lines) return false;
   const next = st.doc.line(line.number + 1), blk = blockAt(view, next);
   if (!blk || blk.from !== next.from) return false;
@@ -25350,12 +25440,14 @@ const liveHandlers = EditorView.domEventHandlers({
 });
 
 /* ===== src/js/66-table.js ===== */
-/* ---------- Live Preview tables: edit one cell in place ----------
-   A click in a cell of a rendered table turns just that cell into a plain-text field holding the cell's Markdown;
-   the table stays rendered (like Obsidian). Every keystroke is a normal CodeMirror change of that cell's source
+/* ---------- Live Preview tables: always a table, edit one cell in place ----------
+   A top-level table stays rendered wherever the caret or selection goes; its source shows only through the "Edit as
+   Markdown" button (until the caret leaves it), in Source mode, or while a Find match is inside it.
+   A click in a cell turns just that cell into a plain-text field holding the cell's Markdown. Every keystroke is a normal CodeMirror change of that cell's source
    (undo, autosave), and the widget keeps its DOM while `el.mxSrc` equals its source, so the field keeps focus.
-   Tab/Shift+Tab, Enter and the arrow keys move between cells (Enter on the last row adds a row); Escape, or an
-   arrow out of the table, returns to the editor. Pipes typed in a cell are escaped. */
+   Tab/Shift+Tab, Enter and the arrow keys move between cells (Enter on the last row adds a row, Ctrl+Enter adds one
+   below the current row, Ctrl+Shift+Enter above it); Escape, or an arrow out of the table, returns to the editor.
+   Pipes typed in a cell are escaped. */
 const TableEdit = {
   // Cell content ranges of one table line (relative to it) and whether the line ends with a pipe.
   cells(line) {
@@ -25457,14 +25549,51 @@ const TableEdit = {
   },
   // After a change that re-renders the table (new row, undo): edit cell (r, c) of the table now at pos.
   refocus(view, pos, r, c) {
-    const el = [...view.contentDOM.querySelectorAll(':scope > .mx-live-block')].find(b => b.mxSrc != null && view.posAtDOM(b) === pos);
+    const el = this.block(view, pos);
     const rows = el ? this.rows(el) : [], row = rows[Math.max(0, Math.min(r, rows.length - 1))], cell = row?.children[Math.min(c, row.children.length - 1)];
     if (cell) this.start(view, el, cell); else view.focus();
+  },
+  block: (view, pos) => [...view.contentDOM.querySelectorAll(':scope > .mx-live-block')].find(b => b.mxSrc != null && view.posAtDOM(b) === pos),
+  // A new empty row after source line `li` of the table (its own undo step), editing column c of DOM row r.
+  addRow(view, el, li, r, c) {
+    const pos = this.posOf(view, el);
+    if (pos < 0 || view.state.readOnly) return;
+    const lines = el.mxSrc.split('\n'), indent = /^[ \t]*/.exec(lines.at(-1))[0], row = '\n' + indent + '|' + '  |'.repeat(this.rows(el)[0].children.length);
+    const keep = parkedAfterBlock(view.state) ? { anchor: view.state.doc.length + row.length } : undefined;
+    view.dispatch({ changes: { from: pos + lines.slice(0, li + 1).join('\n').length, insert: row }, selection: keep, userEvent: 'input', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] });
+    this.refocus(view, pos, r, c);
+  },
+  // "Edit as Markdown": the source shows, caret in the first header cell, until the caret leaves the table.
+  showSource(view, el) {
+    const pos = this.posOf(view, el);
+    if (pos < 0) return;
+    const cell = this.cells(el.mxSrc.split('\n')[0]).cells[0], text = el.mxSrc.slice(cell.from, cell.to);
+    document.activeElement?.blur?.();
+    view.focus();
+    view.dispatch({ selection: { anchor: pos + cell.from + /^\s*/.exec(text)[0].length }, effects: tableSourceEffect.of(pos), scrollIntoView: true });
+  },
+  // A search jump into a rendered table marks the cell (selecting its source would be invisible). False otherwise.
+  flash(view, at) {
+    const t = view.state.facet(liveFacet) && liveTableAt(view.state, at);
+    if (!t || tableShown(view.state, t.from, t.to)) return false;
+    view.dispatch({ selection: { anchor: Math.max(0, t.from - 1) }, effects: EditorView.scrollIntoView(t.from, { y: 'center' }) });
+    requestAnimationFrame(() => {
+      const el = this.block(view, t.from);
+      if (!el) return;
+      const before = view.state.sliceDoc(t.from, at).split('\n'), li = before.length - 1, line = view.state.doc.lineAt(at).text;
+      const cells = this.cells(line).cells, c = cells.findIndex(x => before[li].length <= x.to);
+      const cell = this.rows(el)[li > 1 ? li - 1 : 0]?.children[c < 0 ? cells.length - 1 : c];
+      if (!cell) return;
+      cell.scrollIntoView({ block: 'center', inline: 'nearest' });
+      cell.classList.add('mx-flash');
+      setTimeout(() => cell.classList.remove('mx-flash'), 1500);
+    });
+    return true;
   },
   // Arrow or Backspace/Delete from the line next to a table: edit its first (or last) row, in the column under x
   // (else the first, or last, cell). False when the table at `from` cannot be edited (the caller decides instead).
   enter(view, from, last, x = null) {
-    const el = [...view.contentDOM.querySelectorAll(':scope > .mx-live-block')].find(b => b.mxSrc != null && view.posAtDOM(b) === from);
+    const el = this.block(view, from);
     if (!el?.mxEditable || view.state.readOnly) return false;
     const rows = this.rows(el), row = rows[last ? rows.length - 1 : 0], cells = [...row.children];
     const dist = c => { const r = c.getBoundingClientRect(); return x < r.left ? r.left - x : x >= r.right ? x - r.right + 1 : 0; };
@@ -25492,21 +25621,15 @@ const TableEdit = {
       (e.code === 'KeyY' || e.shiftKey ? CM.redo : CM.undo)(view);
       if (this.posOf(view, el) < 0) this.refocus(view, pos, r, c);
       else { const raw = this.rawOf(el.mxSrc, r, c); if (cell.textContent !== raw) { cell.textContent = raw; this.caret(cell, raw.length); } }
+    } else if (mod && !e.altKey && k === 'Enter') {   // a row below, or (Shift) above; never above the header
+      if (!e.shiftKey) this.addRow(view, el, r + 1, r + 1, c); else if (r > 0) this.addRow(view, el, r, r, c);
     } else if (mod || e.altKey) done = false;
     else if (k === 'Tab') {
       const n = rows[r].children.length;
       if (!e.shiftKey) { if (c + 1 < n) go(r, c + 1); else if (r + 1 < rows.length) go(r + 1, 0); else this.leave(view, el, cell, true); }
       else if (c > 0) go(r, c - 1); else if (r > 0) go(r - 1, rows[r - 1].children.length - 1); else this.leave(view, el, cell, false);
     } else if (k === 'Enter' && !e.shiftKey) {
-      if (r + 1 < rows.length) go(r + 1, c);
-      else {   // last row: a new empty row below, same column
-        const pos = this.posOf(view, el);
-        if (pos < 0 || view.state.readOnly) return;
-        const cols = rows[0].children.length, end = pos + el.mxSrc.length, indent = /^[ \t]*/.exec(el.mxSrc.split('\n').at(-1))[0];
-        const row = '\n' + indent + '|' + '  |'.repeat(cols), keep = parkedAfterBlock(view.state) ? { anchor: view.state.doc.length + row.length } : undefined;
-        view.dispatch({ changes: { from: end, insert: row }, selection: keep, userEvent: 'input', annotations: [CM.isolateHistory.of('full'), notAtCaret.of(true)] });   // its own undo step
-        this.refocus(view, pos, r + 1, c);
-      }
+      if (r + 1 < rows.length) go(r + 1, c); else this.addRow(view, el, r + 1, r + 1, c);   // last row: a new one below
     } else if (k === 'Enter') done = true;   // no line breaks inside a cell
     else if (k === 'ArrowUp' && !e.shiftKey) { if (r > 0) go(r - 1, c); else this.leave(view, el, cell, false); }
     else if (k === 'ArrowDown' && !e.shiftKey) { if (r + 1 < rows.length) go(r + 1, c); else this.leave(view, el, cell, true); }
@@ -25520,11 +25643,20 @@ const TableEdit = {
     el.mxSrc = src;
     const lines = src.split('\n').length, rows = this.rows(el);
     const editable = el.mxEditable = rows.length > 0 && rows.length === lines - 1;   // the rendering must map row by row onto the source
+    const source = h('button', { class: 'mx-table-source', type: 'button', title: 'Edit as Markdown', 'aria-label': 'Edit as Markdown', html: icon('code') });
+    source.addEventListener('click', () => this.showSource(view, el));
+    el.append(source);
     el.addEventListener('mousedown', e => {
+      // Links, images and copy buttons keep their own handling (RenderW). Everything else stays in the table: the
+      // generic handler would put the caret into its source. A press on the scrollbar must keep its default (scroll).
+      if (e.button > 1 || e.target.closest?.('a, img, .mx-copyable, .mx-inline-copy, .copy-code-button, .mx-code-tools')) return;
+      e.stopImmediatePropagation();
       const cell = e.target.closest?.('td, th');
-      if (!cell || !el.contains(cell) || e.button !== 0) return;
-      if (cell.isContentEditable) { e.stopImmediatePropagation(); return; }   // the browser places the caret
-      if (!editable || view.state.readOnly || e.target.closest('a, img, input, button, .mx-copyable, .mx-inline-copy')) return;
+      if (cell?.isContentEditable) return;   // the browser places the caret
+      const box = e.target.classList?.contains('el-table') ? e.target : null;
+      if (box && e.offsetY >= box.clientHeight) return;
+      e.preventDefault();
+      if (!cell || !editable || view.state.readOnly || e.button !== 0) return;
       const { r, c } = this.addr(cell), raw = this.rawOf(el.mxSrc, r, c), hit = document.caretRangeFromPoint?.(e.clientX, e.clientY);
       let at = raw.length;
       if (hit && cell.contains(hit.startContainer)) {
@@ -25532,7 +25664,6 @@ const TableEdit = {
         pre.selectNodeContents(cell); pre.setEnd(hit.startContainer, hit.startOffset);
         at = this.align(raw, pre.toString());
       }
-      e.preventDefault(); e.stopImmediatePropagation();
       this.start(view, el, cell, at);
     }, true);
     el.addEventListener('input', e => { const cell = e.target.closest?.('.mx-cell-edit'); if (cell) this.input(view, el, cell); });
@@ -25547,6 +25678,169 @@ class TableW extends RenderW {
   // Our own cell edits already show in this DOM: keep it (and the focused cell).
   updateDOM(dom) { return dom.mxSrc === this.src; }
 }
+
+/* ---------- keeping tables rendered ----------
+   The caret never rests inside a rendered table (the filter moves it past), except offset 0 of a note that starts
+   with one: that is the position before the table (drawn caret). Edits that would reach a hidden table line get the
+   newline they need to stay outside it, or are dropped and show the source instead. */
+// Line range of the top-level table holding pos (parsed: for the field below, which Live Preview itself depends on).
+function liveTableAt(state, pos) {
+  const doc = state.doc, end = doc.lineAt(pos).to;
+  for (let n = (CM.ensureSyntaxTree(state, end, 25) || CM.syntaxTree(state)).topNode.firstChild; n && n.from <= end; n = n.nextSibling) {
+    if (n.name !== 'Table') continue;
+    const from = doc.lineAt(n.from).from, to = doc.lineAt(Math.max(n.from, n.to - 1)).to;
+    if (pos >= from && pos <= to) return { from, to };
+  }
+  return null;
+}
+const tableSourceEffect = CM.StateEffect.define();   // value: start of the table shown as source
+const tableSource = StateField.define({
+  create: () => null,
+  update(v, tr) {
+    if (!tr.state.facet(liveFacet)) return null;
+    for (const e of tr.effects) if (e.is(tableSourceEffect)) return e.value;
+    // Typing or undo that leaves the caret on a table line (a table just typed, a new row): that line stays visible.
+    const typed = tr.docChanged && !tr.annotation(notAtCaret);
+    if ((!tr.docChanged && !tr.selection) || (v == null && !typed) || parkedAfterBlock(tr.state)) return tr.selection || tr.docChanged ? null : v;
+    const head = tr.state.selection.main.head;
+    if (typed && tr.state.doc.lineAt(head).text.includes('|')) { const t = liveTableAt(tr.state, head); if (t && head > t.from) return t.from; }
+    const t = v == null ? null : liveTableAt(tr.state, tr.changes.mapPos(v));
+    return t && tr.state.selection.ranges.some(r => r.from <= t.to && r.to >= t.from) ? t.from : null;
+  },
+});
+// Whether the table on lines from..to shows its source (a Find match inside does too, see buildLive).
+function tableShown(state, from, to) {
+  const v = state.field(tableSource, false), m = findActiveMatch(state);
+  return (v != null && v >= from && v <= to) || !!(m && m.from < to && m.to > from);
+}
+// The tables Live Preview shows rendered, read from its decorations: no second parse on every cursor move.
+function hiddenTables(state) {
+  const out = [], deco = state.field(liveField, false);
+  for (const it = deco?.iter(); it?.value; it.next()) if (it.value.spec.widget instanceof TableW) out.push({ from: it.from, to: it.to });
+  return out;
+}
+// The caret before a rendered table that starts the note. (Its drawn caret merges into that line block, so
+// view.lineBlockAt(0).widget does not name the table then.)
+const startsBeforeTable = state => !state.selection.main.head && hiddenTables(state).some(t => !t.from);
+// A selection must not end inside a rendered table: an empty one moves past it in its direction of travel.
+function keepOutOfTables(tr) {
+  const st = tr.state, tables = hiddenTables(st), len = st.doc.length, old = Math.min(tr.startState.selection.main.head, len);
+  if (!tables.length) return tr;
+  let moved = false, park = false;
+  // The end of a note that ends with a table (Ctrl+End) is the parked caret below it.
+  const past = (t, head) => t.to === len && (head === len || old <= t.from) ? (park = true, len) : old <= t.from ? t.to + 1 : Math.max(0, t.from - 1);
+  const ranges = st.selection.ranges.map(r => {
+    const within = tables.find(t => r.from >= t.from && r.to <= t.to && !(r.from === t.from && r.to === t.to && !r.empty));
+    if (within) {
+      if (r.empty && r.head === 0) return r;
+      moved = true;
+      return EditorSelection.cursor(past(within, r.head));
+    }
+    const inside = p => tables.find(t => p > t.from && p < t.to);
+    const a = inside(r.anchor), b = inside(r.head);
+    if (!a && !b) return r;
+    moved = true;
+    return EditorSelection.range(a ? (r.anchor > r.head ? a.to : a.from) : r.anchor,
+      b ? (old <= b.from ? b.to : old >= b.to ? b.from : r.head > r.anchor ? b.to : b.from) : r.head);
+  });
+  if (!moved) return tr;
+  return [tr, { selection: EditorSelection.create(ranges, st.selection.mainIndex), effects: park && ranges.length === 1 ? afterBlockEffect.of(true) : [], sequential: true }];
+}
+const tableFilter = EditorState.transactionFilter.of(tr => {
+  const st = tr.startState;
+  if (!tr.docChanged) {
+    if (!(tr.selection || tr.reconfigured) || tr.effects.some(e => e.is(tableSourceEffect) || (e.is(afterBlockEffect) && e.value))) return tr;
+    return tr.state.facet(liveFacet) ? keepOutOfTables(tr) : tr;
+  }
+  if (!st.facet(liveFacet) || st.readOnly || tr.annotation(notAtCaret) || tr.isUserEvent('undo') || tr.isUserEvent('redo') || tr.isUserEvent('input.drop') || parkedGap(st)) return tr;
+  const tables = hiddenTables(st), extra = [];
+  let reveal = null;
+  if (tables.length) tr.changes.iterChanges((f, g, fb, tb, text) => {
+    const ins = text.toString(), doc = st.doc;
+    for (const t of tables) {
+      if (f === g) {
+        if (f === 0 && t.from === 0) {   // before a table that starts the note: keep a blank line between
+          if (ins.replace(/\n/g, '')) extra.push({ from: tb, insert: '\n'.repeat(Math.max(0, 2 - /\n*$/.exec(ins)[0].length)) });
+        } else if (f >= t.from && f <= t.to) reveal = { t, at: f };
+      } else if (f <= t.from && g >= t.to) continue;   // the whole table goes
+      else if (f < t.to && g > t.from) reveal = { t, at: Math.max(f, t.from) };
+      else if (g === t.from) { if (ins ? !ins.endsWith('\n') : doc.lineAt(f).from !== f) extra.push({ from: tb, insert: '\n' }); }
+    }
+  });
+  if (tables.length && !reveal && !tr.isUserEvent('input.type.compose')) extra.push(...belowTables(tr, tables));
+  if (reveal) return { selection: { anchor: Math.min(reveal.at, reveal.t.to) }, effects: tableSourceEffect.of(reveal.t.from), scrollIntoView: true };
+  if (extra.length) {
+    const set = CM.ChangeSet.of(extra, tr.newDoc.length);
+    return [tr, { changes: set, selection: tr.newSelection.map(set, -1), sequential: true }];
+  }
+  // Enter before a table at the top, or deleting the blank line above one, leaves the caret on its first line.
+  const r = tr.newSelection.main;
+  if (!r.empty || !r.head) return tr;
+  return hiddenTables(tr.state).some(t => t.from === r.head) ? [tr, { selection: { anchor: r.head - 1 }, sequential: true }] : tr;
+});
+// Text a change leaves directly under a rendered table would become a row of it (typed on the empty line below, a
+// Backspace/Delete that removed the blank line, a selection from the table end replaced): put a blank line between.
+// A line starting with "|" asks for a row and stays. Only where this change touched; positions are in the new doc.
+function belowTables(tr, tables) {
+  const nd = tr.newDoc, out = [];
+  for (const t of tables) {
+    if (tr.changes.touchesRange(t.from, t.to) === 'cover') continue;
+    const end = tr.changes.mapPos(t.to, -1), line = nd.lineAt(end);
+    const next = end < line.to || end >= nd.length ? null : nd.lineAt(end + 1);
+    const stop = next ? next.to : line.to;
+    let near = false;
+    tr.changes.iterChangedRanges((f, g, fb, tb) => { if (fb <= stop && tb >= end) near = true; });
+    if (!near) continue;
+    if (end < line.to) { const rest = nd.sliceString(end, line.to); if (rest.trim()) out.push({ from: end, insert: /^[ \t]*\|/.test(rest) ? '\n' : '\n\n' }); }
+    else if (next && next.text.trim() && !/^[ \t]*\|/.test(next.text)) out.push({ from: next.from, insert: '\n' });
+  }
+  return out;
+}
+// The rendered table next to the caret in the direction of an arrow or Delete key: edit its first or last cell.
+const tableStep = forward => view => {
+  const st = view.state, r = st.selection.main;
+  if (!st.facet(liveFacet) || !r.empty || st.selection.ranges.length > 1 || parkedAfterBlock(st) && forward) return false;
+  if (parkedAfterBlock(st) && lastNode(st)?.name === 'Table') return TableEdit.enter(view, view.lineBlockAt(st.doc.length).from, true);
+  const line = st.doc.lineAt(r.head);
+  const t = hiddenTables(st).find(x => forward ? (x.from === 0 && r.head === 0) || (r.head === line.to && x.from === line.to + 1)
+    : r.head === line.from && x.to === line.from - 1);
+  return !!t && TableEdit.enter(view, t.from, !forward);
+};
+// The browser has no caret position before a block widget: native typing would land below a table that starts the
+// note. So the key that starts typing there first opens a real line above it (IME and dead keys included).
+const tableTopKeys = Prec.highest(EditorView.domEventHandlers({
+  keydown(e, view) {
+    const st = view.state, r = st.selection.main;
+    const types = e.key === 'Dead' || e.key === 'Process' || (e.key.length === 1 && (e.getModifierState('AltGraph') || !(e.ctrlKey || e.metaKey || e.altKey)));
+    if (!types || e.target !== view.contentDOM || !r.empty || !st.facet(liveFacet) || st.readOnly) return false;
+    const ime = e.key === 'Dead' || e.key === 'Process';
+    let pre = null;
+    if (startsBeforeTable(st)) pre = { from: 0, insert: '\n\n', anchor: 0 };
+    // An IME or dead key on the empty line right under a table: the blank line goes in first, so no composition is cut.
+    else if (ime) {
+      const line = st.doc.lineAt(r.head);
+      if (!line.length && hiddenTables(st).some(t => t.to + 1 === line.from)) pre = { from: line.from, insert: '\n', anchor: line.from + 1 };
+    }
+    if (pre) {
+      view.dispatch({ changes: { from: pre.from, insert: pre.insert }, selection: { anchor: pre.anchor }, userEvent: 'input.type' });
+      if (ime) tablePre.set(view, { from: pre.from, len: pre.insert.length, back: r.head, doc: view.state.doc });
+    }
+    return false;
+  },
+  // A cancelled composition or dead key leaves only the pre-inserted newlines: take them back, also out of the history.
+  compositionend(e, view) {
+    const rec = tablePre.get(view);
+    tablePre.delete(view);
+    if (rec) setTimeout(() => {
+      if (view.destroyed || view.composing || !view.state.doc.eq(rec.doc)) return;
+      view.dispatch({ changes: { from: rec.from, to: rec.from + rec.len }, selection: { anchor: rec.back }, annotations: [Transaction.addToHistory.of(false), notAtCaret.of(true)] });
+    });
+    return false;
+  },
+  blur(e, view) { tablePre.delete(view); return false; },
+}));
+const tablePre = new WeakMap();
+const tableExt = [tableSource, tableFilter, tableTopKeys, Prec.high(CM.keymap.of([{ key: 'ArrowRight', run: tableStep(true) }, { key: 'ArrowLeft', run: tableStep(false) }]))];
 
 /* ===== src/js/67-codewrap.js ===== */
 /* Code block tools: the Word wrap toggle under the Copy button (Reading view and Live Preview) and the red right edge
@@ -25964,7 +26258,9 @@ const Favorites = {
 /* ---------- local recovery snapshots ---------- */
 const History = {
   last: new WeakMap(),
-  gap: 10 * 60 * 1000,
+  gap: null,                  // test override in ms; null = the Settings value (limits().gapMin)
+  usage: new WeakMap(),       // vault -> { total }: bytes of all stamp files below .maxidian/history (cache, rebuilt by a walk when missing)
+  GAPS: [5, 30, 60, 240, 1440],   // allowed "minimum minutes between snapshots of one note"
   warned: false,
   chain: Promise.resolve(),   // snapshots, moves, removals and sweeps never interleave
   stampRe: /^\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-\d{3}\.md$/,
@@ -25988,25 +26284,79 @@ const History = {
     this.chain = run.catch(() => {});
     return run;
   },
-  // Retention from the Maxidian settings (State.data.history), clamped.
-  limits() {
-    const c = State.data?.history || {}, n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || d));
-    return { keep: n(c.keep, 50, 1, 500), days: n(c.days, 60, 1, 3650) };
+  // Settings > History (State.data.history), clamped. Missing keys (state.json written by an older build) get the defaults.
+  clean(c) {
+    c = c && typeof c === 'object' ? c : {};
+    const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || d));
+    return { keep: n(c.keep, 50, 1, 500), days: n(c.days, 60, 1, 3650), gapMin: this.GAPS.includes(Number(c.gapMin)) ? Number(c.gapMin) : 1440, maxMB: n(c.maxMB, 100, 10, 10000) };
   },
+  limits() { return this.clean(State.data?.history); },
+  minGap() { return this.gap ?? this.limits().gapMin * 60000; },
   // Entries are newest first: drop the ones beyond the count or age limit. The newest one never ages out.
   // A stamp in the future (the clock was ahead, then corrected) is never removed and does not count, so it cannot push out the snapshot just taken.
   excess(entries, { keep, days }, now = Date.now()) { return entries.filter(e => !(e.time > now)).filter((e, i) => i >= keep || (i > 0 && now - e.time > days * 86400000)); },
   // Unreadable state.json: the limits are unknown, so no automatic deletion this session.
   async trim(vault, path, entries, now = Date.now()) {
     if (State.loadFailed) return;
-    for (const e of this.excess(entries, this.limits(), now)) await vault.removeEntry('.maxidian/history/' + path + '/' + e.name);
+    for (const e of this.excess(entries, this.limits(), now)) {
+      const size = e.size ?? await e.handle.getFile().then(f => f.size, () => 0);
+      await vault.removeEntry('.maxidian/history/' + path + '/' + e.name);
+      this.used(vault, -size);
+    }
+  },
+  // Keep the cached total in step with what this code adds or removes (no cache yet: the next cap check walks).
+  used(vault, delta) { const u = this.usage.get(vault); if (u) u.total = Math.max(0, u.total + delta); },
+  // Entries to delete, oldest first: [{ path, e }]. A note's newest entry (and future stamps) never go.
+  // Retention (keep/days) first, then, while the rest is over maxMB, the oldest versions vault-wide down to 95% of the cap.
+  // `folders` come from walk(vault, true) (entries carry size); nothing is deleted here.
+  doomed(folders, limits, now = Date.now()) {
+    const out = [], rest = [];
+    for (const { path, entries } of folders) {
+      const gone = new Set(this.excess(entries, limits, now));
+      for (const e of gone) out.push({ path, e });
+      rest.push({ path, entries: entries.filter(e => !gone.has(e)) });
+    }
+    const max = limits.maxMB * 1048576;
+    let total = rest.reduce((n, f) => f.entries.reduce((m, e) => m + e.size, n), 0);
+    if (total > max) {
+      const old = [];
+      for (const { path, entries } of rest) for (const e of entries.filter(x => !(x.time > now)).slice(1)) old.push({ path, e });
+      old.sort((a, b) => a.e.time - b.e.time || a.e.name.localeCompare(b.e.name));
+      for (const x of old) { if (total <= max * 0.95) break; out.push(x); total -= x.e.size; }
+    }
+    return out;
   },
   // What a sweep with these limits would delete: { versions, notes }. Deletes nothing.
   plan(vault, limits) {
     return this.serial(async () => {
-      let versions = 0, notes = 0;
-      for (const { entries } of await this.walk(vault)) { const n = this.excess(entries, limits).length; versions += n; if (n) notes++; }
-      return { versions, notes };
+      const gone = this.doomed(await this.walk(vault, true), limits);
+      return { versions: gone.length, notes: new Set(gone.map(x => x.path)).size };
+    });
+  },
+  // Size cap after a snapshot: cheap while the cached total is under the cap, one walk when it is (or the cache is missing).
+  async cap(vault) {
+    if (State.loadFailed || State.capRaise) return 0;   // capRaise: the open-time sweep decides first
+    const limits = this.limits(), u = this.usage.get(vault);
+    if (u && u.total <= limits.maxMB * 1048576) return 0;
+    return this.apply(vault, await this.walk(vault, true), limits, true);
+  },
+  // Delete what doomed() lists (retention too unless capOnly), refresh the cached total from the walked sizes. Returns the count.
+  async apply(vault, folders, limits, capOnly = false) {
+    const now = Date.now();
+    let gone = this.doomed(folders, capOnly ? { ...limits, keep: 1e9, days: 1e9 } : limits, now), freed = 0;
+    this.usage.delete(vault);
+    for (const { path, e } of gone) { await vault.removeEntry('.maxidian/history/' + path + '/' + e.name); freed += e.size; }
+    this.usage.set(vault, { total: folders.reduce((n, f) => f.entries.reduce((m, e) => m + e.size, n), 0) - freed });
+    return gone.length;
+  },
+  // Current usage in bytes for Settings: the cache, else one walk (serialized, so it never races a snapshot).
+  measure(vault) {
+    return this.serial(async () => {
+      const u = this.usage.get(vault);
+      if (u) return u.total;
+      const folders = await this.walk(vault, true), total = folders.reduce((n, f) => f.entries.reduce((m, e) => m + e.size, n), 0);
+      this.usage.set(vault, { total });
+      return total;
     });
   },
 
@@ -26062,20 +26412,26 @@ const History = {
       }
       const now = Date.now();
       const since = now - times.get(doc.path);   // negative: the newest stamp is in the future; never throttle on it
-      if (!force && since >= 0 && since < this.gap) return 'skipped';
+      if (!force && since >= 0 && since < this.minGap()) return 'skipped';
       const bytes = new Uint8Array(await (await doc.handle.getFile()).arrayBuffer());
       // A forced snapshot of bytes the newest entry already holds adds nothing.
       const newest = force && (entries || await this.list(vault, doc.path))[0];
       if (newest && bytesEqual(bytes, new Uint8Array(await (await newest.handle.getFile()).arrayBuffer()))) return 'skipped';
       await this.writeEntry(vault, doc.path, bytes, now);
       times.set(doc.path, now);
+      this.used(vault, bytes.length);
       await this.trim(vault, doc.path, await this.list(vault, doc.path), now);
+      await this.capSafe(vault);
       return 'created';
     } catch (e) {
       console.warn('Snapshot failed', e);
       if (!this.warned) { this.warned = true; toast('Could not create recovery snapshot; saving will continue', 8000); }
       return 'failed';
     }
+  },
+  // A failed cap check never turns a written snapshot into a failure: it is retried at the next snapshot or sweep.
+  async capSafe(vault) {
+    try { await this.cap(vault); } catch (e) { this.usage.delete(vault); console.warn('History size cap failed', e); }
   },
   // Keep given bytes (e.g. editor text about to be replaced by the disk version) as a history entry of path.
   snapshotBytes(vault, path, bytes) {
@@ -26084,7 +26440,9 @@ const History = {
         const now = Date.now();
         await this.writeEntry(vault, path, bytes, now);
         this.times(vault).set(path, now);
+        this.used(vault, bytes.length);
         await this.trim(vault, path, await this.list(vault, path), now);
+        await this.capSafe(vault);
         return 'created';
       } catch (e) { console.warn('Snapshot failed', e); return 'failed'; }
     });
@@ -26142,7 +26500,9 @@ const History = {
   remove(vault, path, entry) {
     if (!this.stampRe.test(entry.name)) throw new Error('Not a history entry: ' + entry.name);
     return this.serial(async () => {
+      const size = entry.handle ? await entry.handle.getFile().then(f => f.size, () => 0) : 0;
       await vault.removeEntry('.maxidian/history/' + path + '/' + entry.name);
+      this.used(vault, -size);
       this.last.get(vault)?.delete(path);
       await this.prune(vault, path);
     });
@@ -26150,7 +26510,7 @@ const History = {
 
   /* Every note folder under .maxidian/history: [{ path, entries }] (entries newest first).
      Folders left empty are removed, so only stamp-named files are ever looked at or deleted. */
-  async walk(vault, prune = true) {
+  async walk(vault, sizes = false) {
     const out = [];
     const visit = async (dir, path) => {
       const subs = [], files = [];
@@ -26161,6 +26521,7 @@ const History = {
       for (const [name, handle] of subs) await visit(handle, path ? path + '/' + name : name);
       const entries = [];
       for (const [name, handle] of files) if (this.stampRe.test(name)) entries.push({ name, handle, time: await this.entryTime(name, handle) });
+      if (sizes) await Promise.all(entries.map(async e => { e.size = (await e.handle.getFile()).size; }));
       if (entries.length) out.push({ path, entries: entries.sort((a, b) => b.name.localeCompare(a.name)) });
     };
     let root;
@@ -26168,18 +26529,27 @@ const History = {
     await visit(root, '');
     return out;
   },
-  // Apply the retention limits to every note folder and drop emptied folders (also leftovers of old renames).
+  // Apply the retention limits and the size cap to every note folder and drop emptied folders (also leftovers of old renames).
+  // Returns the number of versions removed; a toast says so when the size cap did part of it.
   sweep(vault) {
     return this.serial(async () => {
-      let removed = 0;
-      if (State.loadFailed) return removed;
-      for (const { path, entries } of await this.walk(vault)) {
-        const before = (await this.list(vault, path)).length;
-        await this.trim(vault, path, entries);
-        removed += before - (await this.list(vault, path)).length;
-        await this.prune(vault, path);
+      if (State.loadFailed) return 0;
+      const folders = await this.walk(vault, true);
+      if (State.capRaise) {   // first open after the update: never delete older history just because the new default cap is lower
+        State.capRaise = false;
+        const total = folders.reduce((n, f) => f.entries.reduce((m, e) => m + e.size, n), 0), mb = this.limits().maxMB;
+        if (total > mb * 1048576) {
+          State.data.history = this.clean({ ...State.data.history, maxMB: Math.ceil(total / 1048576 / 0.95 / 10) * 10 });
+          State.save();
+          toast('Recovery history uses ' + Math.round(total / 1048576) + ' MB: its size limit was set to ' + State.data.history.maxMB + ' MB (Settings > History)', 8000);
+        }
       }
+      const limits = this.limits();
+      const byRetention = this.doomed(folders, { ...limits, maxMB: 1e9 }).length;
+      const removed = await this.apply(vault, folders, limits);
+      for (const { path } of folders) await this.prune(vault, path);
       await this.pruneEmpty(vault);
+      if (removed > byRetention) toast('Recovery history was over its ' + limits.maxMB + ' MB limit: ' + (removed - byRetention) + (removed - byRetention === 1 ? ' oldest version' : ' oldest versions') + ' removed (Settings > History)', 8000);
       return removed;
     });
   },
@@ -26223,6 +26593,7 @@ const History = {
         if (!old.length) continue;
         folders++; versions += old.length;
         if (dryRun) continue;
+        this.usage.delete(vault);
         for (const e of old) await vault.removeEntry('.maxidian/history/' + path + '/' + e.name);
         this.last.get(vault)?.delete(path);
         await this.prune(vault, path);
@@ -26235,6 +26606,7 @@ const History = {
       let folders = 0, versions = 0;
       for (const { path, entries } of await this.walk(vault)) {
         if (!this.isOrphan(vault, path) || await this.onDisk(vault, path)) continue;
+        this.usage.delete(vault);
         for (const e of entries) { await vault.removeEntry('.maxidian/history/' + path + '/' + e.name); versions++; }
         this.last.get(vault)?.delete(path); folders++;
         await this.prune(vault, path);
@@ -26313,9 +26685,9 @@ const SelMenu = {
       // A bare or <autolink> address keeps balanced parentheses but not a closing ">" or sentence punctuation after it ("see https://x.com.").
       if (url && !url[1] && !url[2] && !url[3]) url[0] = url[0].replace(/[.,;:!?'"*_~]+$/, '');
       const actions = [
-        ['Bold', () => { toggleWrap(view, '**'); view.focus(); }],
-        ['Italic', () => { toggleWrap(view, '*'); view.focus(); }],
-        ['Code', () => { toggleWrap(view, '`'); view.focus(); }],
+        ['Bold', () => { toggleWrap(view, '**'); view.focus(); }, { icon: 'bold', hk: 'bold' }],
+        ['Italic', () => { toggleWrap(view, '*'); view.focus(); }, { icon: 'italic', hk: 'italic' }],
+        ['Code', () => { toggleWrap(view, '`'); view.focus(); }, { icon: 'code' }],
         ['Bullet list', () => { toggleBulletList(view); view.focus(); }, { icon: 'list', hk: 'bulletList' }],
         ['Numbered list', () => { toggleNumberedList(view); view.focus(); }, { icon: 'list-ordered', hk: 'numberedList' }],
         ['Callout…', () => { if (App.docForView(view) === doc && view.state === state) App.chooseCallout(view); }],
@@ -26552,7 +26924,7 @@ const HeadLinks = {
   // the underline). { from, to, raw, setext, end } where end is the end of the last line that belongs to the heading.
   range(text, head) {
     const eol = i => { const n = text.indexOf('\n', i); return n < 0 ? text.length : n; };
-    const lineEnd = eol(head.off), first = text.slice(head.off, lineEnd), atx = first.match(/^( {0,3}#{1,6}[ \t]+)(.*?)((?:[ \t]+#+)?[ \t]*)$/);
+    const lineEnd = eol(head.off), first = text.slice(head.off, lineEnd), atx = first.match(/^( {0,3}#{1,12}[ \t]+)(.*?)((?:[ \t]+#+)?[ \t]*)$/);
     if (atx && atx[2]) return { from: head.off + atx[1].length, to: head.off + atx[1].length + atx[2].length, raw: atx[2], setext: false, end: lineEnd };
     let at = head.off, last = lineEnd;
     for (;;) {
@@ -26577,7 +26949,7 @@ const HeadLinks = {
   clean(name, setext) {
     let s = name.replace(/\s*[\r\n]+\s*/g, ' ').trim();
     if (!setext) s = s.replace(/(^|[ \t])(#+)$/, '$1\\$2');
-    else s = s.replace(/^(#{1,6}(?:[ \t]|$)|[-+*>][ \t]|=+$|-+$|\d+[.)][ \t])/, '\\$1');
+    else s = s.replace(/^(#{1,12}(?:[ \t]|$)|[-+*>][ \t]|=+$|-+$|\d+[.)][ \t])/, '\\$1');
     return s;
   },
   // The heading edit as one change ({ from, to, insert }), or null when the text stays the same.
@@ -26717,7 +27089,7 @@ const HeadLinks = {
         for (const m of text.slice(n.from, n.to).matchAll(/<!--[\s\S]*?(?:-->|$)/g)) hidden.push([n.from + m.index, n.from + m.index + m[0].length]);
         return false;
       }
-      if (/^(ATX|Setext)Heading\d$/.test(n.name) && n.node.parent?.name !== 'Document') nested.push({ from: n.from, to: n.to, setext: n.name[0] === 'S' });
+      if (/^(ATX|Setext)Heading\d+$/.test(n.name) && n.node.parent?.name !== 'Document') nested.push({ from: n.from, to: n.to, setext: n.name[0] === 'S' });
       if (/^(Link|Image|LinkReference)$/.test(n.name)) {
         const u = n.node.getChild('URL');
         if (u && text.slice(n.from, u.to).includes('\n')) urls.push({ start: n.from, from: u.from, to: u.to });
@@ -27307,6 +27679,7 @@ const App = {
     this.markNewBuild();
     this.configureAutosave();
     this.applyCodeCopySetting();
+    this.applyToolbar();   // buttons turned off in Settings > Editor > Toolbar (97-toolbarprefs.js)
     CodeWrap.apply();
     this.applyChecklistSetting();
     this.applyLineWidth();
@@ -27335,7 +27708,7 @@ const App = {
     else { this.tabs = [{ path: null, mode: 'preview', scroll: {} }]; await this.activate(0); }
     await Split.restore(savedSplit);
     this.status('save', '');
-    this.indexAll().then(() => { const v = this.vault; if (v) return History.sweep(v); }).catch(e => console.warn('History sweep failed', e));
+    this.indexAll().then(() => { const v = this.vault; if (v) return History.sweep(v).then(() => this.syncChangesTabs()); }).catch(e => console.warn('History sweep failed', e));
   },
 
   // The status bar version turns green on the first launch of this build over this vault.
@@ -27700,7 +28073,8 @@ const App = {
       if (!hidden) hideBelow = Infinity;
       const kids = hs[i + 1] && hs[i + 1].level > x.level, folded = !flt && kids && set.has(keys[i]);
       if (!hidden && folded) hideBelow = x.level;
-      const indent = `calc(var(--size-4-4) + ${x.level - min} * var(--size-4-4))`;
+      const d = x.level - min, steps = Math.min(d, 5) + Math.max(0, d - 5) / 2;   // half steps past h6 depth keep h12 readable
+      const indent = `calc(var(--size-4-4) + ${steps} * var(--size-4-4))`;
       const fold = kids && !flt && h('div', { class: 'mx-outline-fold' + (folded ? ' is-collapsed' : ''), role: 'button', tabindex: '0',
         title: folded ? 'Expand' : 'Collapse', 'aria-label': folded ? 'Expand' : 'Collapse', html: icon('chevron-right'),
         onclick: e => { e.stopPropagation(); set.has(keys[i]) ? set.delete(keys[i]) : set.add(keys[i]); this.renderOutline(true); },
@@ -27941,7 +28315,7 @@ const App = {
       }, h('div', { class: 'workspace-tab-header-inner' },
         h('div', { class: 'workspace-tab-header-inner-title' }, t.kind === 'changes' ? 'Changes: ' + noteTitle(t.path) : t.path ? noteTitle(t.path) : 'New tab'),
         h('div', { class: 'workspace-tab-header-inner-close-button clickable-icon', ...this.hkAttrs('Close', 'closeTab'), 'aria-label': 'Close tab', html: icon('x'),
-          onclick: e => { e.stopPropagation(); this.closeTab(i); } })));
+          onclick: e => { e.stopPropagation(); t.kind === 'changes' ? this.closeChanges(t) : this.closeTab(i); } })));
     }), h('div', { class: 'workspace-tab-header-new-tab' }, h('span', { class: 'clickable-icon', role: 'button', tabindex: '0', title: 'New tab', 'aria-label': 'New tab', html: '+', onclick: () => this.newTab(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.newTab(); } } })));
     this.fitTabs(this.el.tabbar, this.active, i => this.switchTab(i), i => this.closeTab(i));
     this.markActivePane();
@@ -29257,7 +29631,7 @@ const App = {
       const v = split ? Split.view : Editor.view, text = v.state.doc.toString();
       const [hit] = Rank.literalRanges(Rank.fold(text), text, term, false);
       if (!hit) return;
-      v.dispatch({ selection: { anchor: hit[0], head: hit[1] }, scrollIntoView: true });
+      if (!TableEdit.flash(v, hit[0])) v.dispatch({ selection: { anchor: hit[0], head: hit[1] }, scrollIntoView: true });
       v.focus();
       return;
     }
@@ -29343,7 +29717,7 @@ const App = {
     }
     if (at < 0) return;
     if (src) {
-      view.dispatch({ selection: { anchor: at, head: at + m.text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      if (!TableEdit.flash(view, at)) view.dispatch({ selection: { anchor: at, head: at + m.text.length }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
       view.focus();
       return;
     }
@@ -29736,8 +30110,8 @@ function blockOf(text, id) {
       return lines.slice(i, j).join('\n');
     }
     let a = i, b = i + 1;
-    while (a > 0 && lines[a - 1].trim() && !/^\s*([-*+]\s|\d+[.)]\s|#{1,6}\s)/.test(lines[a - 1])) a--;
-    while (b < lines.length && lines[b].trim() && !/^\s*([-*+]\s|\d+[.)]\s|#{1,6}\s)/.test(lines[b])) b++;
+    while (a > 0 && lines[a - 1].trim() && !/^\s*([-*+]\s|\d+[.)]\s|#{1,12}\s)/.test(lines[a - 1])) a--;
+    while (b < lines.length && lines[b].trim() && !/^\s*([-*+]\s|\d+[.)]\s|#{1,12}\s)/.test(lines[b])) b++;
     return lines.slice(a, b).join('\n');
   }
   return '';
@@ -29828,18 +30202,31 @@ Object.assign(App, {
         if (next[key] === old[key]) return;
         if (State.loadFailed) { input.value = old[key]; return toast('Settings cannot be saved this session (.maxidian/state.json could not be read)', 8000); }
         try {
-          const plan = (next.keep < old.keep || next.days < old.days) ? await History.plan(vault, next) : { versions: 0, notes: 0 };
+          const plan = (next.keep < old.keep || next.days < old.days || next.maxMB < old.maxMB) ? await History.plan(vault, next) : { versions: 0, notes: 0 };
           if (plan.versions && !await this.confirm('Delete older versions?', 'This will permanently delete ' + plan.versions + (plan.versions === 1 ? ' version' : ' versions') + ' in ' + plan.notes + (plan.notes === 1 ? ' note' : ' notes') + '. This cannot be undone.', 'Delete')) { input.value = old[key]; return this.openSettings(); }
           if (this.vault !== vault) return;
-          State.data.history = { keep: next.keep, days: next.days }; State.save();
-          const n = await History.sweep(vault); this.syncChangesTabs();
+          State.data.history = next; State.capRaise = false; State.save();   // a confirmed choice replaces the migration raise
+          const n = await History.sweep(vault); this.syncChangesTabs(); showUsage();
           if (n) toast('Deleted ' + n + (n === 1 ? ' old version' : ' old versions'));
         } catch (e) { toast('Could not apply history limits: ' + e.message, 8000); }
         if (!document.querySelector('.mx-settings')) this.openSettings();
       });
       return input;
     };
-    const keepInput = limitInput('keep', 'Versions to keep per note', 1, 500), daysInput = limitInput('days', 'Delete versions older than (days)', 1, 3650);
+    const keepInput = limitInput('keep', 'Versions to keep per note', 1, 500), daysInput = limitInput('days', 'Delete versions older than (days)', 1, 3650), maxMBInput = limitInput('maxMB', 'Total history size limit (MB)', 10, 10000);
+    const gapLabel = m => m < 60 ? m + ' minutes' : m === 60 ? '1 hour' : m < 1440 ? m / 60 + ' hours' : '1 day';
+    const gapSelect = h('select', { 'aria-label': 'Minimum time between snapshots of a note' }, History.GAPS.map(m => h('option', { value: String(m) }, gapLabel(m))));
+    gapSelect.value = String(History.limits().gapMin);
+    gapSelect.addEventListener('change', () => {
+      if (State.loadFailed) { gapSelect.value = String(History.limits().gapMin); return toast('Settings cannot be saved this session (.maxidian/state.json could not be read)', 8000); }
+      State.data.history = { ...History.limits(), gapMin: Number(gapSelect.value) }; State.save();
+    });
+    const usageText = h('span', { class: 'mx-history-usage' });
+    const showUsage = () => {
+      const vault = this.vault; usageText.textContent = 'Currently using …';
+      History.measure(vault).then(b => { if (this.vault === vault) usageText.textContent = 'Currently using ' + (b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB') + '.'; }, () => { usageText.textContent = ''; });
+    };
+    showUsage();
     // Needs a complete picture of the vault: a live note must never look orphaned.
     const cleanOrphans = async () => {
       const vault = this.vault;
@@ -29990,6 +30377,9 @@ Object.assign(App, {
       });
       return h('label', null, cb, 'H' + n);
     }));
+    // Levels of the Heading button; 7-12 render everywhere regardless (59-headings.js).
+    const headingLevelsRow = row('Heading levels', 'The Heading button cycles through this many levels. Markdown and Obsidian support only 6 heading levels; Maxidian also shows levels 7–12 as headings, but other apps show them as plain text.',
+      sel(String(State.data.editor.headingLevels), Array.from({ length: 12 }, (_, i) => [String(i + 1), String(i + 1)]), v => { State.data.editor.headingLevels = Number(v); State.save(); }));
     const panelRows = {
       Editor: [
       row('Default view for new tabs', 'Follow Obsidian uses .obsidian/app.json (Editing view unless set to Reading view). Notes opened in the same tab keep that tab\'s view.',
@@ -29998,6 +30388,7 @@ Object.assign(App, {
         + (this.keyLabel('live') ? ' Hotkey: ' + this.keyLabel('live') + '.' : ''),
         sel(State.data.editor.live !== false ? 'live' : 'source', [['live', 'Live Preview'], ['source', 'Source mode']], v => this.setEditorOpt('live', v === 'live'))),
       row('Double-click to edit', 'Double-clicking text in Reading view switches that note to Editing view with the cursor on the clicked word.', toggle(State.data.editor.dblEdit !== false, v => { State.data.editor.dblEdit = v; State.save(); })),
+      headingLevelsRow,
       row('Spellcheck', 'Underline misspelled words while editing; right-click one for suggestions. Uses the browser’s spellchecker and languages. Also on the toolbar.', toggle(!!State.data.editor.spell, v => this.setEditorOpt('spell', v))),
       row('Date format', dateHint(), dateFormat),
       row('Autosave delay (ms)', 'Wait after typing before saving. 250–60000 ms.', saveDelay),
@@ -30011,6 +30402,7 @@ Object.assign(App, {
       row('Find highlight color', 'Highlight color for on-page Ctrl+F matches and the focused match ring.', findColorControl),
       row('Close find when typing', 'Typing in the note closes the Ctrl+F panel.', toggle(Find.autoClose(), v => { State.data.editor.findAutoClose = v; State.save(); })),
       row('Smooth scroll to find matches', 'Smoothly glide to each match when stepping through Ctrl+F results.', toggle(Find.smooth(), v => Find.setSmooth(v))),
+      this.toolbarGroup(row, toggle),
       h('details', { class: 'mx-group' }, h('summary', null, 'Heading sizes'),
         ...[1, 2, 3, 4, 5, 6].map(n => row('H' + n + ' size (em)', n === 1 ? 'Blank uses the theme size. Applies to Reading view and Editing view.' : null, headingSize(n))))
       ],
@@ -30202,6 +30594,8 @@ Object.assign(App, {
       ['Files & links', panelRows['Files & links']],
       ['Vault', panelRows.Vault],
       ['History', [
+        row('Minimum time between snapshots of a note', 'Saves within this time of the last snapshot add none, so a day of small edits stays one version. Restore, trash, rename and conflict snapshots always happen. Default 1 day.', gapSelect),
+        row('Total history size limit (MB)', ['When all snapshots together exceed this, the oldest versions of any note go first; each note keeps its newest one. 10–10000, default 100. ', usageText], maxMBInput),
         row('Versions to keep per note', 'Recovery snapshots are kept per note, newest first. 1–500, default 50.', keepInput),
         row('Delete versions older than (days)', 'Older snapshots are removed when a note is saved and when the vault opens. 1–3650, default 60.', daysInput),
         row('Delete all orphaned history entries', 'Removes the versions of notes that no longer exist. Trashed notes still in .trash keep their history. Otherwise they disappear with the age limit.', h('button', { onclick: cleanOrphans }, 'Delete…')),
@@ -30429,6 +30823,8 @@ Object.assign(App, {
           : (this.cur && this.el.leaf.dataset.mode === 'source' ? Editor.view : null);
         if (Find.isOpen(fv)) { e.preventDefault(); e.stopPropagation(); Find.close(fv); return; }
       }
+      // Esc in the Changes view returns to editing the note (the legend and the Back to note button say so).
+      if (e.key === 'Escape' && !mod && !e.altKey && !e.shiftKey && !Split.active && this.tabs[this.active]?.kind === 'changes' && !Suggest.isOpen() && !e.target.closest?.('input, textarea, select, [contenteditable="true"]')) { e.preventDefault(); this.closeChanges(); return; }
       const action = Hotkeys.match(e, 'global');
       if (action) { e.preventDefault(); action.run(); return; }
       const ed = Hotkeys.match(e, 'editor');   // Find / Replace from Reading view (92-modes.js)
@@ -30531,17 +30927,33 @@ Object.assign(App, {
   async openChanges(path, entry) {
     this.leaveCurrent();
     let idx = this.tabs.findIndex(t => t.kind === 'changes');
-    const tab = { kind: 'changes', path, entry, mode: 'preview', scroll: {}, previous: false };
+    const shown = this.tabs[this.active], from = shown?.kind === 'changes' ? shown.from : shown;   // the note tab Back to note returns to
+    const tab = { kind: 'changes', path, entry, mode: 'preview', scroll: {}, previous: false, from };
     if (idx < 0) { this.tabs.push(tab); idx = this.tabs.length - 1; }
     else this.tabs[idx] = tab;
     await this.activate(idx);
   },
 
+  // Leave the Changes view: back to the note it came from, in Editing view (Back to note button, Esc, the tab's X).
+  async closeChanges(tab = this.tabs[this.active]) {
+    const i = this.tabs.indexOf(tab);
+    if (tab?.kind !== 'changes' || i < 0) return;
+    if (i !== this.active) return this.closeTab(i);
+    const to = this.tabs.includes(tab.from) && tab.from.path === tab.path ? tab.from : this.tabs.find(t => t.path === tab.path && t.kind !== 'changes');
+    this.leaveCurrent();
+    if (to) { to.mode = 'source'; this.tabs.splice(i, 1); }
+    else this.tabs[i] = { path: tab.path, mode: 'source', scroll: {} };
+    this.active = -1;
+    await this.activate(to ? this.tabs.indexOf(to) : i, { focus: true });
+  },
+
+  backButton(tab) { return h('button', { class: 'mod-cta mx-changes-back', title: 'Return to the note (Esc)', onclick: () => this.closeChanges(tab) }, '\u2190 Back to note'); },
+
   // Only the latest call draws: a slower earlier render (e.g. before "Compare with previous snapshot") never overwrites it.
   async renderChanges(tab) {
     const box = $('#changes'), mine = this.changesSeq = (this.changesSeq || 0) + 1, previous = tab.previous;
     const stale = () => mine !== this.changesSeq || this.tabs[this.active] !== tab;
-    if (tab.deleted) { box.textContent = 'This version was deleted.'; return; }
+    if (tab.deleted) { box.replaceChildren(h('div', { class: 'mx-changes-actions' }, this.backButton(tab)), h('div', { class: 'mx-diff-gap' }, 'This version was deleted.')); return; }
     box.textContent = 'Loading…';
     try {
       const entries = await History.list(this.vault, tab.path);
@@ -30571,9 +30983,11 @@ Object.assign(App, {
       const head = h('div', { class: 'mx-changes-head' },
         h('div', null, bold('From: '), compare ? 'previous snapshot ' + name(older) : 'snapshot ' + name(tab.entry) + ' (version saved on disk before a later edit)'),
         h('div', null, bold('To: '), compare ? 'snapshot ' + name(tab.entry) : 'current note text'),
-        h('div', { class: 'mx-changes-legend' }, h('span', { class: 'mx-legend-del' }, '\u2212 only in From'), ' ', h('span', { class: 'mx-legend-add' }, '+ only in To')));
+        h('div', { class: 'mx-changes-legend' }, h('span', { class: 'mx-legend-del' }, '\u2212 only in From'), ' ', h('span', { class: 'mx-legend-add' }, '+ only in To')),
+        h('div', { class: 'mx-changes-legend' }, 'To go back to editing the note, click Back to note or press Esc.'));
       if (!visible.size) nodes.splice(0, nodes.length, h('div', { class: 'mx-diff-gap' }, 'No differences'));
       box.replaceChildren(h('div', { class: 'mx-changes-actions' },
+        this.backButton(tab),
         h('button', { onclick: () => this.restoreHistory(tab.path, tab.entry) }, 'Restore this version'),
         h('button', { disabled: !older, onclick: () => { tab.previous = !previous; this.renderChanges(tab); } }, previous ? 'Compare with current' : 'Compare with previous snapshot')),
       head, ...nodes);
@@ -32078,7 +32492,7 @@ Object.assign(App, {
     const m = this.el.leaf.dataset.mode;
     return this.tabs[this.active]?.kind === 'changes' || m === 'changes' ? 'changes' : m === 'source' ? 'source' : 'preview';
   },
-  noEditingMode() { toast('The Changes view has no Reading or Editing view: nothing to switch', 3000); },
+  noEditingMode() { toast('The Changes view has no Reading or Editing view: press Esc or click Back to note to return to editing', 3000); },
   editingName() { return State.data.editor.live !== false ? 'Live Preview' : 'Source mode'; },
 
   // Ctrl+E: Reading view <-> Editing view of the active pane.
@@ -33227,6 +33641,52 @@ Object.assign(App, {
     };
     more.addEventListener('click', open);
     more.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } });
+  },
+});
+
+/* ===== src/js/97-toolbarprefs.js ===== */
+/* Editing toolbar visibility (Settings > Editor > Toolbar). `State.data.editor.toolbarHidden` lists the button ids that are
+   turned off (default none); main and split toolbars follow at once. A separator shows only between two visible groups. */
+const TOOLBAR_BUTTONS = [
+  ['bold', 'Bold'], ['italic', 'Italic'], ['strike', 'Strikethrough'], ['mark', 'Highlight'], ['code', 'Inline code'],
+  ['heading', 'Heading'], ['ul', 'Bullet list'], ['ol', 'Numbered list'], ['task', 'Checkbox'], ['quote', 'Quote'], ['callout', 'Callout'],
+  ['wikilink', 'Wiki link'], ['link', 'Link'], ['date', 'Insert current date'], ['spell', 'Spellcheck'],
+];
+// The id of a toolbar button: its data-action, or 'spell' for the spellcheck button.
+const toolbarId = b => b.dataset.action || (b.classList.contains('mx-act-spell') ? 'spell' : '');
+// Saved list -> unique known ids (garbage and unknown ids dropped).
+const cleanToolbarHidden = v => Array.isArray(v) ? [...new Set(v.filter(x => TOOLBAR_BUTTONS.some(b => b[0] === x)))] : [];
+
+Object.assign(App, {
+  // Show/hide the buttons of every toolbar (main and split), then the separators with nothing visible on a side.
+  applyToolbar() {
+    const hidden = new Set(State.data?.editor?.toolbarHidden || []);
+    for (const bar of $$('.mx-toolbar')) {
+      let seen = false, last = null;   // a visible button since the last shown separator / that separator
+      for (const el of bar.children) {
+        if (el.classList.contains('mx-sep')) {
+          el.classList.toggle('mx-tb-off', !seen);   // nothing visible before it, or it would double the previous separator
+          if (seen) { last = el; seen = false; }
+          continue;
+        }
+        const off = hidden.has(toolbarId(el));
+        el.classList.toggle('mx-tb-off', off);
+        if (!off) seen = true;
+      }
+      if (last && !seen) last.classList.add('mx-tb-off');   // nothing visible after the last separator
+    }
+  },
+  // Rows of the Settings > Editor "Toolbar" group: one switch per button. `row` and `toggle` are openSettings' helpers.
+  toolbarGroup(row, toggle) {
+    const set = (id, on) => {
+      const s = new Set(State.data.editor.toolbarHidden || []);
+      if (on) s.delete(id); else s.add(id);
+      State.data.editor.toolbarHidden = TOOLBAR_BUTTONS.map(b => b[0]).filter(x => s.has(x));
+      this.applyToolbar(); State.save();
+    };
+    const off = new Set(State.data.editor.toolbarHidden || []);
+    return h('details', { class: 'mx-group mx-toolbar-group' }, h('summary', null, 'Toolbar'),
+      ...TOOLBAR_BUTTONS.map(([id, label]) => row(label, null, toggle(!off.has(id), on => set(id, on)))));
   },
 });
 
