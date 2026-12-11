@@ -3,6 +3,11 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
+## v1.8.4
+
+### New
+- **Markdown syntax appears smoothly in Live Preview.** When the caret enters or leaves bold text, a link, a heading, a quote, a callout, a code block or any other element, its Markdown syntax fades in or out, the words glide to their new places and the lines below slide instead of jumping. Typing is never delayed: it ends the animation at once. Settings > Editor turns it off, sets the speed (300, 180 or 120 ms) and how a word moves to another line (Conveyor, Fade or Diagonal). It is skipped when your system asks for reduced motion.
+
 ## v1.8.3
 
 ### New
