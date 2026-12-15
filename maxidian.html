@@ -604,7 +604,8 @@ body.mx-checked-no-strike .is-live-preview .mx-task-done { text-decoration: none
 /* List numbers follow the hidden text's fill and ::marker cannot change it, so they are drawn again. */
 .mx-rv-ghost ol > li:not(.task-list-item)::before { content: counter(list-item) '.\00a0'; position: absolute; transform: translateX(-100%); color: var(--list-marker-color, currentColor); -webkit-text-fill-color: currentColor !important; }
 .mx-reveal-hide { opacity: 0 !important; transition: none !important; }
-.mx-reveal-on > .cm-content { isolation: isolate; caret-color: transparent !important; }
+.mx-reveal-on > .cm-content { isolation: isolate; }
+.mx-reveal-on > .cm-content > .cm-line { caret-color: transparent !important; }
 #act-spell.is-active { color: var(--text-accent); }
 #st-mode { cursor: pointer; }
 /* Invisible copies of the longest labels keep the mode button one width, so toggling never shifts the footer. */
@@ -14400,11 +14401,11 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
         <div class="workspace-tabs mod-top mod-top-right-space">
           <div class="workspace-tab-header-container">
             <div tabindex="-1" class="workspace-tab-header-container-inner">
-              <div class="workspace-tab-header is-active mod-active"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title" id="right-title">Favorites</div></div></div>
+              <div class="workspace-tab-header is-active mod-active" id="dock-tab-header" role="tab" tabindex="0" aria-selected="true"><div class="workspace-tab-header-inner"><div class="workspace-tab-header-inner-title" id="right-title">Favorites</div></div></div>
             </div>
           </div>
           <div class="workspace-tab-container">
-            <div class="workspace-leaf mod-active">
+            <div class="workspace-leaf mod-active" id="dock-leaf">
               <div class="workspace-leaf-content" data-type="bookmarks">
                 <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div></div><div class="mx-side-body"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div><div class="mx-ol-actions"><button type="button" class="clickable-icon" id="outline-filter-btn" aria-label="Filter headings" title="Filter headings" aria-pressed="false"></button><button type="button" class="clickable-icon" id="outline-follow-btn" aria-label="Highlight current heading" title="Highlight current heading" aria-pressed="false"></button></div></div><div class="mx-tree-filter-row mx-ol-filter-row is-closed" id="outline-filter-row"><div class="search-input-container"><input class="mx-tree-filter" id="outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" autocomplete="off"><div class="search-input-clear-button" id="outline-filter-clear" role="button" aria-label="Clear filter"></div></div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
               </div>
@@ -14423,7 +14424,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.4+073354a</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.5+45ae73c</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19198,6 +19199,11 @@ const ICONS = {
   'calendar-plus': '<path d="M16 3v4M8 3v4M3 10h18"/><path d="M21 13V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8"/><path d="M16 19h6M19 16v6"/>',
   'spell-check': '<path d="m6 16 6-12 6 12"/><path d="M8 12h8"/><path d="m16 20 2 2 4-4"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'plus': '<path d="M5 12h14M12 5v14"/>',
+  'arrow-up': '<path d="m5 12 7-7 7 7M12 19V5"/>',
+  'square': '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  'trash': '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
   'chevron-up': '<path d="m18 15-6-6-6 6"/>',
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
   'panel-left': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
@@ -19967,6 +19973,7 @@ const State = {
       seenVersion: '',            // build stamp last opened over this vault; drives the green status bar version
       lastEdits: {},              // note path -> { off, len, at }: caret of its last typed change, for the "Continue where you left off" flyer (63-resume.js); at most 200, newest last
       hotkeys: {},                // overrides of the hotkey table (91-hotkeys.js): { actionId: [bindings] }, [] = none
+      ai: { prompt: null, language: 'en' },   // Local AI settings (72-ai-engine.js): prompt null = default, BCP-47 language
     };
   },
   // Only a missing file means "no settings yet". Any other read error or invalid JSON is a failure:
@@ -19987,7 +19994,7 @@ const State = {
     if (d.tabs) d.tabs = d.tabs.filter(t => kind(t) === 'object');
     if (d.recent) d.recent = strings(d.recent);
     if (d.expanded) d.expanded = strings(d.expanded);
-    const data = { ...def, ...d, left: { ...def.left, ...d.left }, right: { ...def.right, ...d.right }, style: { ...def.style, ...d.style }, editor: { ...def.editor, ...d.editor }, notes: { ...def.notes, ...d.notes }, files: { ...def.files, ...d.files }, panes: { ...def.panes, ...d.panes }, outline: { ...def.outline, ...d.outline }, history: { ...def.history, ...d.history }, search: { ...def.search, ...(d.search && typeof d.search === 'object' ? d.search : {}) } };
+    const data = { ...def, ...d, left: { ...def.left, ...d.left }, right: { ...def.right, ...d.right }, style: { ...def.style, ...d.style }, editor: { ...def.editor, ...d.editor }, notes: { ...def.notes, ...d.notes }, files: { ...def.files, ...d.files }, panes: { ...def.panes, ...d.panes }, outline: { ...def.outline, ...d.outline }, history: { ...def.history, ...d.history }, search: { ...def.search, ...(d.search && typeof d.search === 'object' ? d.search : {}) }, ai: { ...def.ai, ...(d.ai && typeof d.ai === 'object' && !Array.isArray(d.ai) ? d.ai : {}) } };
     // A state.json from before the size cap: the first sweep raises the cap to the history already kept instead of deleting it.
     const capRaise = !failed && !!bytes && !(d.history && typeof d.history === 'object' && 'maxMB' in d.history);
     data.history = History.clean(data.history);   // keys an older build never wrote (gapMin, maxMB) are the defaults; saved values stay
@@ -20019,6 +20026,9 @@ const State = {
     if (data.hideFirst !== 'left') data.hideFirst = 'right';
     data.hotkeys = Hotkeys.clean(data.hotkeys);   // unknown actions and invalid bindings are dropped
     data.trash = Trash.clean(data.trash);
+    { const a = data.ai;
+      a.prompt = typeof a.prompt === 'string' && a.prompt.trim() ? a.prompt.slice(0, 8000) : null;
+      a.language = typeof a.language === 'string' && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(a.language.trim()) ? a.language.trim() : 'en'; }
     delete data.editor.alwaysShowCodeCopy;   // replaced by codeCopyVisible; a saved false was only the old default
     return { data, fresh: !failed && !Object.keys(d).length, failed, bad, capRaise };
   },
@@ -20027,6 +20037,7 @@ const State = {
     this.vault = vault; this.data = next.data; this.fresh = next.fresh;
     this.error = this.blocked = null; this.loadFailed = next.failed || null; this.capRaise = !!next.capRaise;
     this.notice?.remove(); this.notice = null;
+    if (typeof AI !== 'undefined' && AI.onVaultLoad) AI.onVaultLoad(vault);
     if (!next.failed) return;
     console.warn('state.json could not be read', next.failed);
     toast('Could not read .maxidian/state.json \u2014 settings will not be saved this session; reopen the vault to retry', 0);
@@ -20071,15 +20082,16 @@ const State = {
   save: debounce(() => State.persist(), 600),
   async flush() {
     if (!this.vault) return false;
-    if (this.loadFailed) { this.save.cancel(); return true; }
+    const chatsOk = typeof AIChats !== 'undefined' && AIChats.flush ? await AIChats.flush(this.vault) : true;
+    if (this.loadFailed) { this.save.cancel(); return chatsOk; }
     let saved = true;
     while (true) {
       if (this.save.pending()) { this.save.cancel(); this.persist(); }
       else if (!this.writing && (this.error || this.blocked) && !App.noAccess) this.persist();
       const tail = this.writing;
-      if (!tail) return saved && !this.blocked;
+      if (!tail) return saved && !this.blocked && chatsOk;
       saved = await tail;
-      if (!this.save.pending() && (!this.writing || this.writing === tail)) return saved;
+      if (!this.save.pending() && (!this.writing || this.writing === tail)) return saved && chatsOk;
     }
   },
   addRecent(path) {
@@ -23434,7 +23446,7 @@ const Editor = {
       EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['(', '[', '{', '`'] } }]),
       findExt,
       headingFolding,
-      afterBlockExt, tableExt, appKeys, wrapInput, refLinks, liveField, liveHandlers, revealAnim,
+      afterBlockExt, tableExt, ...(typeof AITools !== 'undefined' ? [AITools.anchorsField] : []), appKeys, wrapInput, refLinks, liveField, liveHandlers, revealAnim,
       keymap.of([...blockEdgeKeys, ...CM.closeBracketsKeymap, { key: 'Backspace', run: v => v.state.readOnly || CM.deleteMarkupBackward(v) }, { key: 'Enter', run: enterCmd },
         ...enterRenderedKeys, ...CM.defaultKeymap, ...CM.historyKeymap, ...CM.foldKeymap,
         ...CM.searchKeymap.filter(b => b.key === 'Mod-d' || b.key === 'Mod-Alt-g')]),
@@ -24059,7 +24071,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && Object.key
    CodeMirror draws only the lines near the viewport and re-estimates the heights of the ones it has not drawn: a far target
    moves while the pane glides, and the last frames settle on its final position. A wheel, touch, key press or a press on the
    scrollbar stops the glide; a new `to()` on the same scroller retargets it from the current position.
-   Off (Settings > Editor) or `prefers-reduced-motion: reduce`: callers jump instantly as before. Find has its own native smooth scroll (64-find.js). */
+   Off (Settings > Editor) or `prefers-reduced-motion: reduce`: callers jump instantly as before. Find has its own scroll setting and match framing (64-find.js). */
 const SmoothScroll = {
   runs: new WeakMap(),
 
@@ -24414,7 +24426,7 @@ const Find = {
 
   cancelScroll(view) {
     const tok = this.scrollRafs.get(view);
-    if (tok) { cancelAnimationFrame(tok.id); this.scrollRafs.delete(view); }
+    if (tok) { cancelAnimationFrame(tok.id); tok.listeners.abort(); this.scrollRafs.delete(view); }
   },
 
   // Close the floating Find panel; returns focus to the editor and moves the caret to the active match,
@@ -24505,12 +24517,16 @@ const Find = {
     this.cancelScroll(view);
     const doc = view.state.doc;
     const useSmooth = this.smooth() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const token = { id: 0 };
-    const run = () => {
-      if (this.scrollRafs.get(view) === token) this.scrollRafs.delete(view);
-      if (!view.dom.isConnected || view.state.doc !== doc || match.from > doc.length) return;
+    const token = { id: 0, listeners: new AbortController() };
+    const stop = () => this.cancelScroll(view);
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      scroller.addEventListener(event, stop, { capture: true, passive: true, signal: token.listeners.signal });
+    }
+    let frames = 0, settled = 0, previousTime;
+    const run = now => {
       const cur = findActiveMatch(view.state);
-      if (!cur || cur.from !== match.from || cur.to !== match.to) return;
+      if (!view.dom.isConnected || view.state.doc !== doc || !cur || cur.from !== match.from || cur.to !== match.to) return stop();
+      view.plugin(revealAnim)?.anim?.shiftBelow(false);   // measure where the match ends up, not where the animation draws it
       const scrollerRect = scroller.getBoundingClientRect();
       let coords = null;
       try { coords = view.coordsAtPos(match.from); } catch {}
@@ -24520,7 +24536,7 @@ const Find = {
         matchBottom = scroller.scrollTop + (coords.bottom - scrollerRect.top);
       } else {
         let block;
-        try { block = view.lineBlockAt(match.from); } catch { return; }
+        try { block = view.lineBlockAt(match.from); } catch { return stop(); }
         const contentTop = scroller.scrollTop + (view.contentDOM.getBoundingClientRect().top - scrollerRect.top);
         matchTop = contentTop + block.top;
         matchBottom = matchTop + block.height;
@@ -24528,23 +24544,18 @@ const Find = {
       const panelEl = view.dom.querySelector('.cm-search.mx-find');
       const topClearance = (panelEl ? panelEl.offsetHeight : 64) + 28;
       const inView = top => matchTop >= top + topClearance && matchBottom <= top + scroller.clientHeight - 40;
-      const settled = scroller.mxFindTarget;
-      // Skip only when the match is visible both now and at any in-flight smooth-scroll destination
-      // (a cancelled scroll can leave mxFindTarget stale; an active scroll can carry a passing match off screen).
-      if (opts.onlyIfOffscreen && inView(scroller.scrollTop) && (settled === undefined || inView(settled))) return;
+      if (!frames && opts.onlyIfOffscreen && coords && inView(scroller.scrollTop)) return stop();
       const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
       const target = Math.min(maxTop, Math.max(0, matchTop - Math.max(topClearance, scroller.clientHeight * 0.36)));
-      const smooth = useSmooth && Math.abs(target - scroller.scrollTop) >= 1;
-      clearTimeout(scroller.mxFindTimer);
-      scroller.mxFindTarget = smooth ? target : undefined;
-      if (smooth) {
-        if (!scroller.mxFindEnd) {
-          scroller.mxFindEnd = () => { clearTimeout(scroller.mxFindTimer); scroller.mxFindTarget = undefined; };
-          scroller.addEventListener('scrollend', scroller.mxFindEnd);
-        }
-        scroller.mxFindTimer = setTimeout(scroller.mxFindEnd, 1200);
-      }
-      scroller.scrollTo({ top: target, behavior: smooth ? 'smooth' : 'auto' });
+      const distance = target - scroller.scrollTop;
+      // Approach the remeasured target as CodeMirror replaces estimated line heights with real ones.
+      const dt = previousTime === undefined ? 16 : now - previousTime;
+      previousTime = now;
+      scroller.scrollTop += useSmooth && Math.abs(distance) > 2
+        ? distance * (1 - Math.exp(-dt / 65)) : distance;
+      settled = coords && Math.abs(distance) <= 1 ? settled + 1 : 0;
+      if (++frames >= 180 || settled >= 3) return stop();
+      token.id = requestAnimationFrame(run);
     };
     // Defer two frames so Blink flushes <input> selectionchange/RevealSelection on the sticky Find card
     // before starting a smooth scroll on the ancestor scroller (otherwise Blink aborts the scroll on frame 1).
@@ -25724,7 +25735,8 @@ const RevealEngine = (() => {
   const hooks = { ms: 0, hold: null, skew: 0 };   // tests: duration, freeze at this progress, pretend Pretext is off by px
   const stats = { runs: 0, frames: 0, ms: 0, flows: 0, fixed: 0 };
   const bad = new Map();       // font combination -> why Pretext does not match the browser there (this session)
-  const MAX_LINE = 2000, MAX_TOKENS = 1600;
+  const LIMITS = { line: 10000, words: 10000 };   // longest line (characters), most words in the changed part of the screen: settings
+  const MAX_NODES = 10000, MAX_PAIRS = 2e7;
 
   const EASE = p => (1 - Math.exp(-6 * p) * Math.cos(2.2 * p)) / (1 - Math.exp(-6) * Math.cos(2.2));
   const ease = p => Math.min(1, EASE(p));
@@ -25736,9 +25748,11 @@ const RevealEngine = (() => {
   const CJK = '\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}';
   const EMOJI = '\\p{Extended_Pictographic}[\\u{1F3FB}-\\u{1F3FF}\\uFE0F]*';
   const TOKEN = new RegExp(`\\p{RI}{2}|${EMOJI}(?:\\u200D${EMOJI})*|[${CJK}]|(?:(?![${CJK}])[\\p{L}\\p{M}\\p{N}_'’]){1,24}[^\\S\\n]?|([^\\s\\p{L}\\p{N}])\\1*[^\\S\\n]?|\\s+`, 'gu');
-  const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+  const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
   const SKIP = 'button, svg, style, script, .cm-widgetBuffer, .mx-table-source, .mx-after-caret, .mx-before-caret, .copy-code-button, .edit-block-button';
   const ATOM = 'img, input, hr, .list-bullet, .mx-inline-copy';   // inline things that are not text
+  const CONTROL = 'a, button, input, img, [contenteditable="false"], [role="link"], [role="button"], [data-href], [data-tag]';
+  const plainLeft = e => !e.button && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
   const clear = c => !c || c === 'transparent' || /^rgba\(.*, 0\)$/.test(c);
 
   /* ---------- reading the DOM ---------- */
@@ -25746,9 +25760,9 @@ const RevealEngine = (() => {
     for (let e = view.scrollDOM; e; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
     return view.scrollDOM;
   }
-  function reader(view, scroller) {
+  function reader(view, scroller, max) {
     const o = view.contentDOM.getBoundingClientRect(), s = scroller.getBoundingClientRect();
-    return { view, o, top: s.top - o.top, bottom: s.bottom - o.top, styles: new Map(), boxes: new Map(), range: view.dom.ownerDocument.createRange(), count: 0 };
+    return { view, o, top: s.top - o.top, bottom: s.bottom - o.top, styles: new Map(), boxes: new Map(), range: view.dom.ownerDocument.createRange(), count: 0, max };
   }
   // The lines and blocks CodeMirror shows, with the document range of each.
   function kidsOf(R) {
@@ -25810,6 +25824,7 @@ const RevealEngine = (() => {
 
   function readTokens(R, k) {
     const { o, range } = R, toks = [];
+    const near = r => r.bottom - o.top > R.top - 300 && r.top - o.top < R.bottom + 300;   // on the screen or close to it: a long block is read only there
     const add = (n, a, b, pos, st, box) => {
       range.setStart(n, a); range.setEnd(n, b);
       const rects = [...range.getClientRects()].filter(r => r.width > 0), r = rects[0];
@@ -25825,6 +25840,7 @@ const RevealEngine = (() => {
         }
         if (c > a) { add(n, a, c, pos, st, box); add(n, c, b, pos, st, box); return; }
       }
+      if (box.pre && !near(r)) return;
       const t = { text: n.data.slice(a, b), pos: pos === null ? null : pos + a, x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, st, box, k, op: 1, pl: 0, pr: 0 };
       t.s = t.text.trim().toLowerCase();
       if (st.bg && (st.bg.pl || st.bg.pr || st.bg.radius)) for (const q of st.bg.rects || (st.bg.rects = [...st.bg.el.getClientRects()])) {
@@ -25834,14 +25850,24 @@ const RevealEngine = (() => {
         if (t.last) { t.pr = st.bg.pr; t.w += t.pr; }
       }
       toks.push(t); if (!st.out) box.toks.push(t);
-      if (++R.count > MAX_TOKENS) throw R;
+      if (++R.count > R.max.words) throw R;
+    };
+    // Long code runs down the page: only its part near the screen is looked for and read.
+    const first = (n, yes) => { let a = 0, b = n; while (a < b) { const m = a + b >> 1; if (yes(m)) b = m; else a = m + 1; } return a; };
+    const rectAt = (n, i, j) => { range.setStart(n, i); range.setEnd(n, j); return range.getBoundingClientRect(); };
+    const part = n => {
+      const at = [0];
+      for (let i = n.data.indexOf('\n'); i >= 0 && i + 1 < n.data.length; i = n.data.indexOf('\n', i + 1)) at.push(i + 1);
+      const y = i => rectAt(n, at[i], at[i] + 1).top - o.top, a = first(at.length, i => y(i) > R.top - 300);
+      return [at[Math.max(0, a - 1)], at[first(at.length, i => y(i) > R.bottom + 300)] ?? n.data.length];
     };
     const visit = n => {
       if (n.nodeType === 3) {
         if (!n.data) return;
         const el = n.parentElement, widget = !k.line || !!el.closest('[contenteditable="false"]');
         const st = styleOf(R, el, k.el, k.line), box = k.line ? k.box : boxOf(R, el, k.el), pos = widget ? null : R.view.posAtDOM(n, 0);
-        for (const m of n.data.matchAll(TOKEN)) add(n, m.index, m.index + m[0].length, pos, st, box);
+        const [a, b] = box.pre && n.data.length > 2000 ? part(n) : [0, n.data.length];
+        for (const m of n.data.slice(a, b).matchAll(TOKEN)) add(n, a + m.index, a + m.index + m[0].length, pos, st, box);
         return;
       }
       if (n.nodeType !== 1) return;
@@ -25852,8 +25878,14 @@ const RevealEngine = (() => {
         return;
       }
       if (n.matches(SKIP)) return;
+      if (!k.line && n !== k.el && (n.parentElement.closest('pre') || !getComputedStyle(n).display.startsWith('inline'))) { const r = n.getBoundingClientRect(); if (r.height && !near(r)) return; }
       if (n.tagName === 'DETAILS' && !n.open) { const s = n.querySelector(':scope > summary'); if (s) visit(s); return; }   // the closed part has rectangles too
-      for (const c of n.childNodes) visit(c);
+      let kids = n.childNodes;
+      if (kids.length > 300 && n.matches('pre > code')) {
+        const rect = i => kids[i].nodeType === 1 ? kids[i].getBoundingClientRect() : rectAt(kids[i], 0, kids[i].length), from = first(kids.length, i => rect(i).bottom - o.top > R.top - 300);
+        kids = [...kids].slice(Math.max(0, from - 1), first(kids.length, i => rect(i).top - o.top > R.bottom + 300));
+      }
+      for (const c of kids) visit(c);
     };
     visit(k.el);
     return toks;
@@ -25870,14 +25902,26 @@ const RevealEngine = (() => {
       Object.assign(el.style, { position: 'absolute', left: 0, top: 0, width: k.w + 'px', height: k.h + 'px', minHeight: 0, margin: 0, boxSizing: 'border-box' });
       return { el, key: k.from + cls, line: k.from, x: k.x, y: k.y, w: k.w, h: k.h, op: +c.opacity };
     }
-    if (k.el.matches('.mx-after-caret, .mx-before-caret, .cm-gap') || k.el.querySelectorAll('*').length > 2000) return null;
-    const el = k.el.cloneNode(true), copies = el.querySelectorAll('*'), scroll = [];
-    [k.el, ...k.el.querySelectorAll('*')].forEach((n, i) => { if (n.scrollLeft || n.scrollTop) scroll.push([i ? copies[i - 1] : el, n.scrollLeft, n.scrollTop]); });
-    for (const n of el.querySelectorAll('iframe, video, audio, object, embed, script')) n.remove();
-    for (const n of el.querySelectorAll('[id]')) n.removeAttribute('id');
+    if (k.el.matches('.mx-after-caret, .mx-before-caret, .cm-gap')) return null;
+    // A copy of a player would play a second time, a copy of another plugin's custom element would run its code again: no animation there.
+    const ce = k.el.ownerDocument.defaultView.customElements;
+    if (k.el.querySelector('iframe, video, audio, object, embed') || [k.el, ...k.el.querySelectorAll('*')].some(n => n.localName.includes('-') ? ce.get(n.localName) : n.hasAttribute('is'))) throw R;
+    const scroll = []; let count = 0, bare = false;
+    const copy = n => {
+      const c = n.cloneNode(false);
+      if (n.nodeType !== 1) return c;
+      c.removeAttribute('id'); count++;
+      if (n.scrollLeft || n.scrollTop) scroll.push([c, n.scrollLeft, n.scrollTop]);
+      if (n.matches('pre > code') && (n.childElementCount > 300 || n.textContent.length > 20000)) {   // long code: its words are drawn one by one anyway
+        Object.assign(c.style, { display: 'block', width: n.offsetWidth + 'px', height: n.offsetHeight + 'px' }); bare = true;
+      } else for (const x of n.childNodes) if (x.localName !== 'script') c.append(copy(x));
+      return c;
+    };
+    const el = copy(k.el);
+    if (count > MAX_NODES) return null;
     el.removeAttribute('contenteditable');
     Object.assign(el.style, { position: 'absolute', left: 0, top: 0, width: k.w + 'px', margin: 0, boxSizing: 'border-box' });
-    return { el, scroll, kid: k.el, block: true, key: '', x: k.x, y: k.y, w: k.w, h: k.h, op: 1 };
+    return { el, scroll, bare, kid: k.el, block: true, key: '', x: k.x, y: k.y, w: k.w, h: k.h, op: 1 };
   }
   // Everything the animation needs to know about a run of neighbouring lines and blocks.
   function snapshot(R, kids) {
@@ -25885,7 +25929,7 @@ const RevealEngine = (() => {
     const last = kids[kids.length - 1]; s.h = last.y + last.h - s.top;
     for (const k of kids) {
       if (!k.line) s.blocks = true;
-      else if (k.to - k.from > MAX_LINE) throw R;
+      else if (k.to - k.from > R.max.line) throw R;
       if (k.y > R.bottom + 300 || k.y + k.h < R.top - 300) continue;
       if (k.line) {
         const c = getComputedStyle(k.el), num = n => parseFloat(c[n]) || 0;
@@ -25918,7 +25962,7 @@ const RevealEngine = (() => {
   }
   function common(A, B) {
     const a = A.filter(t => !t.mate && t.s), b = B.filter(t => !t.mate && t.s), n = a.length, m = b.length;
-    if (!n || !m || n * m > 1.5e6 || ![...a, ...b].some(t => t.pos === null)) return;
+    if (!n || !m || n * m > MAX_PAIRS || ![...a, ...b].some(t => t.pos === null)) return;
     const L = new Uint16Array((n + 1) * (m + 1)), w = m + 1;
     for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * w + j] = a[i].s === b[j].s ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
     for (let i = 0, j = 0; i < n && j < m;) {
@@ -25963,11 +26007,11 @@ const RevealEngine = (() => {
     const v = op >= .999 ? '1' : op.toFixed(3);
     if (el.mxOp !== v) { el.mxOp = v; el.style.opacity = v; }
   };
+  const look = it => { const { a, b } = it; it.t = b || a; it.same = !!(a && b && (a.atom || (a.st.rest === b.st.rest && a.text === b.text))); };
   // The one or two spans of a word: two when its style changes (they cross-fade), one otherwise.
   function dress(it, parent) {
     const { a, b } = it, doc = parent.ownerDocument;
-    it.t = b || a;
-    it.same = !!(a && b && (a.atom || (a.st.rest === b.st.rest && a.text === b.text)));
+    look(it);
     it.els = it.same || !a || !b ? [tokenEl(it.t, doc)] : [tokenEl(a, doc), tokenEl(b, doc)];
     it.tint = it.same && !a.atom && a.st.color !== b.st.color;
     for (const el of it.els) if (el) parent.append(el);
@@ -26151,13 +26195,13 @@ const RevealEngine = (() => {
     // Returns null when there is nothing to see.
     static make(o, n, wrap) {
       const r = new Region();
-      Object.assign(r, { o, n, from: n.from, to: n.to, top: n.top, flows: [], morphs: [], blocks: o.blocks || n.blocks });
-      for (const a of o.decor) for (const b of n.decor) if (a.kid && a.kid === b.kid) {   // a block that did not change
+      Object.assign(r, { o, n, from: n.from, to: n.to, top: n.top, flows: [], morphs: [], groups: [], blocks: o.blocks || n.blocks });
+      for (const a of o.decor) for (const b of n.decor) if (a.kid && a.kid === b.kid && !a.bare) {   // a block that did not change
         a.key = b.key = 'kept'; o.toks = o.toks.filter(t => t.k?.el !== a.kid); n.toks = n.toks.filter(t => t.k.el !== a.kid);
       }
       match(o.toks, n.toks);
       for (const side of [o, n]) for (const d of side.decor) if (d.block && d.kid) {   // no word in common: fade the block as it is
-        d.cross = d.key === 'kept' || !side.toks.some(t => t.k?.el === d.kid && t.mate);
+        d.cross = d.key === 'kept' || !d.bare && !side.toks.some(t => t.k?.el === d.kid && t.mate);
         if (d.cross) side.toks = side.toks.filter(t => t.k?.el !== d.kid);
         d.el.classList.toggle('mx-rv-ghost', !d.cross);
       }
@@ -26173,7 +26217,7 @@ const RevealEngine = (() => {
           if (!hooks.skew && (!f.X.line || f.toks.some(t => t.pos === null || t.st.atomic))) f.flow.fixed = true;   // a widget or the theme's inline-blocks
           else {
             bad.set(fonts, why);
-            console.debug(`Maxidian reveal: no animation for ${fonts}: ${why}`);
+            console.debug(`Markdown reveal: no animation for ${fonts}: ${why}`);
             throw new RangeError(fonts);
           }
         }
@@ -26198,10 +26242,52 @@ const RevealEngine = (() => {
       this.el = doc.createElement('div'); layer.append(this.el);
       for (const { d } of this.decor) { this.el.append(d.el); for (const [n, x, y] of d.scroll || []) { n.scrollLeft = x; n.scrollTop = y; } }
       for (const f of this.flows) f.start(this.el);
-      for (const it of this.morphs) dress(it, this.el);
+      let words = this.el;
+      if (this.morphs.length > 100) {   // many words: in a shadow tree, or the browser would match every theme rule against each of them
+        const host = doc.createElement('div'); this.el.append(host);
+        words = host.attachShadow({ mode: 'open' });
+        words.innerHTML = '<style>div, span { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }</style>';
+        this.gather(words);
+      }
+      for (const it of this.morphs) if (!it.grouped) dress(it, it.a?.atom || it.b?.atom ? this.el : words);
       let s0 = 0, s1 = 0;
       for (const f of this.flows) { f.rest0 = f.A.y - this.o.top - s0; f.rest1 = f.B.y - this.n.top - s1; s0 += f.A.h; s1 += f.B.h; }
       this.pad0 = this.o.h - s0; this.pad1 = this.n.h - s1;
+    }
+    // Where a word outside the flows starts and ends, from the top of the region.
+    way({ a, b }) { const y0 = a ? a.y - this.o.top : b.y - this.n.top, y1 = b ? b.y - this.n.top : y0; return { x0: (a || b).x, x1: (b || a).x, y0, y1 }; }
+    // Words that go from one even grid to another (a code block to its source) get one element that moves, scales and
+    // fades for all of them, and neighbours of one style share a span.
+    gather(parent) {
+      const doc = parent.ownerDocument, alike = new Map();
+      for (const it of this.morphs) {
+        look(it);
+        const { a, b } = it; if (a?.atom || b?.atom) continue;
+        const key = a && b ? `${it.after}|${a.st.font}|${b.st.font}` : it.after + (a ? 'a' : 'b');
+        if (!alike.has(key)) alike.set(key, []);
+        alike.get(key).push(it);
+      }
+      for (let list of alike.values()) {
+        const { a, b, after } = list[0], at = list.map(it => this.way(it)), f = at[0], l = at[at.length - 1];
+        const sx = a && b ? parseFloat(b.st.font.match(/([\d.]+)px/)[1]) / parseFloat(a.st.font.match(/([\d.]+)px/)[1]) : 1;
+        const sy = l.y0 - f.y0 > 50 ? (l.y1 - f.y1) / (l.y0 - f.y0) : 1, dx = f.x1 - sx * f.x0, dy = f.y1 - sy * f.y0;
+        list = list.filter((_, i) => Math.abs(sx * at[i].x0 + dx - at[i].x1) < 1 && Math.abs(sy * at[i].y0 + dy - at[i].y1) < 1.5);
+        if (list.length < 50) continue;
+        const same = sx === 1 && Math.abs(sy - 1) < .001 && list.every(it => it.same && it.a.st.key === it.b.st.key);
+        const els = (same || !a ? [1] : b ? [0, 1] : [0]).map(side => {
+          const el = doc.createElement('div'); parent.append(el);
+          let run = null;
+          const end = () => { if (run) { const c = tokenEl(run, doc); if (c) { show(c, run.x, run.y - (side ? this.n : this.o).top, run.st.op * run.op); el.append(c); } } run = null; };
+          for (const it of list) {
+            const t = side ? it.b : it.a;
+            if (run && !t.st.bg && t.st.key === run.st.key && t.op === run.op && Math.abs(t.y - run.y) < .5 && Math.abs(t.x - run.x - run.w) < .5 && !RTL.test(t.text)) { run.text += t.text; run.w += t.w; } else { end(); run = { ...t }; }
+          }
+          end();
+          return el;
+        });
+        for (const it of list) { it.grouped = true; it.tint = false; it.same = same; it.els = els; }
+        this.groups.push({ els, sx, sy, dx, dy, after, a, b, same });
+      }
     }
     step(E, k) {
       let sum = 0;
@@ -26215,11 +26301,21 @@ const RevealEngine = (() => {
       this.y = y; this.el.style.transform = at(0, y);
       for (const f of this.flows) f.paint(E, f.y, this.blocks && !f.A.line === f.B.line);
       for (const it of this.morphs) {
-        const a = it.a || it.b, b = it.b || it.a, ya = it.a ? a.y - o.top : b.y - n.top, yb = it.b ? b.y - n.top : a.y - o.top;
-        it.px = mix(a.x, b.x, E); it.py = mix(ya, yb, E) + this.slip[it.after];
+        const { x0, x1, y0, y1 } = this.way(it);
+        it.px = mix(x0, x1, E); it.py = mix(y0, y1, E) + this.slip[it.after];
+        if (it.grouped) continue;
         const ops = opacities(it, E, this.blocks);
         tint(it, E);
         it.els.forEach((el, i) => show(el, it.px, it.py, ops[i]));
+      }
+      const one = { st: { op: 1 }, op: 1 };
+      for (const g of this.groups) {
+        const ops = opacities({ a: g.a && one, b: g.b && one, same: g.same }, E, this.blocks), kx = mix(1, g.sx, E), ky = mix(1, g.sy, E);
+        g.els.forEach((el, i) => {
+          const end = g.a && (i || g.same);   // its words stand where they end, not where they start
+          show(el, g.dx * E - (end ? g.dx * kx / g.sx : 0), g.dy * E - (end ? g.dy * ky / g.sy : 0) + this.slip[g.after], ops[i]);
+          el.style.transform += ` scale(${end ? kx / g.sx : kx},${end ? ky / g.sy : ky})`;
+        });
       }
       for (const x of this.decor) {
         const d = x.d, p = x.out ? null : x.o, flow = d.line === undefined ? null : this.flows.find(f => (f.B.line ? f.B.from : f.A.from) === d.line);
@@ -26277,10 +26373,12 @@ const RevealEngine = (() => {
       view.observer.ignore(() => {
         for (const el of this.hide) { el.classList.add('mx-reveal-hide'); this.touched.push({ el }); }
         // A transform makes each row a layer of its own: a row's overhang must stay above the next row.
-        this.below.forEach(({ el, i }, n) => {
-          const { transform, position, zIndex } = el.style;
-          this.touched.push({ el, was: { transform, position, zIndex } });
-          Object.assign(el.style, { transform: `translateY(var(--mx-rv${i}, 0px))`, position: 'relative', zIndex: Math.max(0, 99 - n) });
+        this.below.forEach((b, n) => {
+          const { el } = b;
+          const { transform, position, zIndex } = el.style, was = { transform, position, zIndex }, set = {};
+          Object.assign(el.style, { transform: 'translateY(0px)', position: 'relative', zIndex: Math.max(0, 99 - n) });
+          for (const p in was) set[p] = el.style[p];
+          b.set = set; this.touched.push({ el, was, set });
         });
       });
       S.append(this.layer); S.classList.add('mx-reveal-on');
@@ -26320,7 +26418,9 @@ const RevealEngine = (() => {
     // Off while a key is handled: CodeMirror must find the next line where it really is, not where it is drawn. The next frame shifts again.
     shiftBelow(on) {
       this.shifted = on;
-      if (this.below.length) for (let i = 1; i < this.shifts.length; i++) this.view.scrollDOM.style.setProperty('--mx-rv' + i, (on ? this.shifts[i].toFixed(2) : 0) + 'px');
+      if (this.below.length) this.view.observer.ignore(() => {   // not one variable on the scroller: the browser would restyle every word of the note
+        for (const { el, i, set } of this.below) { el.style.transform = `translateY(${on ? this.shifts[i].toFixed(2) : 0}px)`; set.transform = el.style.transform; }
+      });
     }
     drawCaret() {
       const c = this.caret;
@@ -26333,36 +26433,99 @@ const RevealEngine = (() => {
       this.caretAt = { x, y: c.region.y + y };
     }
     painted() { return this.regions.map(r => r.painted()); }
+    wordAt(x, y) {
+      const top = this.layer.getBoundingClientRect().top;
+      let hit, opacity = .05;
+      const test = it => {
+        if (it.grouped) return;
+        it.els.forEach((el, i) => {
+          const t = it.els.length === 1 ? it.t : i ? it.b : it.a;
+          if (!el || t.pos === null || !t.text.trim()) return;
+          for (const word of [el, el.mxTwin]) {
+            if (!word || +word.style.opacity < opacity) continue;
+            const r = word.getBoundingClientRect();
+            if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+              opacity = +word.style.opacity;
+              hit = { word, t };
+            }
+          }
+        });
+      };
+      for (const r of this.regions) {
+        if (y < top + r.y || y >= top + r.y + r.H) continue;
+        for (const f of r.flows) f.items.forEach(test);
+        r.morphs.forEach(test);
+      }
+      if (!hit) return null;
+      const { word, t } = hit, range = word.ownerDocument.createRange();
+      let offset = 0, nearest = 0, distance = Infinity;
+      for (const char of [...t.text, '']) {
+        range.setStart(word.firstChild, offset);
+        range.collapse(true);
+        const d = Math.abs(range.getBoundingClientRect().left - x);
+        if (d < distance) { distance = d; nearest = offset; }
+        offset += char.length;
+      }
+      return t.pos + nearest;
+    }
     destroy() {
       if (this.over) return;
       this.over = true;
       this.win.cancelAnimationFrame(this.raf);
       const S = this.view.scrollDOM;
       this.layer?.remove(); S.classList.remove('mx-reveal-on');
-      this.regions.forEach((r, i) => S.style.removeProperty('--mx-rv' + (i + 1)));
       this.view.observer.ignore(() => {
-        for (const { el, was } of this.touched) { el.classList.remove('mx-reveal-hide'); if (was && el.style.transform.includes('--mx-rv')) Object.assign(el.style, was); if (!el.getAttribute('style')) el.removeAttribute('style'); }
+        for (const { el, was, set } of this.touched) { el.classList.remove('mx-reveal-hide'); for (const p in was) if (el.style[p] === set[p]) el.style[p] = was[p]; if (!el.getAttribute('style')) el.removeAttribute('style'); }
       });
     }
   }
 
   /* ---------- the editor plugin ---------- */
-  // cfg.settings() -> { on, wrap, ms }; cfg.changes(update) -> { ranges: [{from, to}] that look different now, animate }.
+  // cfg.settings() -> { on, wrap, ms, line, words } (LIMITS when missing); cfg.changes(update) -> { ranges: [{from, to}] that look different now, animate,
+  // free }. free: not the caret's doing (Find), so it needs no focus and goes on while the editor scrolls.
+  const limits = cfg => ({ ...LIMITS, ...cfg.settings() });
   function extension(ViewPlugin, cfg) {
     return ViewPlugin.fromClass(class {
       constructor(view) {
         this.view = view; this.anim = null; this.pend = null; this.doc = view.dom.ownerDocument; this.win = this.doc.defaultView;
         this.halt = () => this.stop();
-        this.onScroll = () => { if (this.anim && Math.abs(this.scroller.scrollTop - this.scrollTop) > .5) this.stop(); };
+        this.onScroll = () => { if (this.anim && !this.free && Math.abs(this.scroller.scrollTop - this.scrollTop) > .5) this.stop(); };
+        this.onFonts = () => forget();   // Pretext measured with the fonts that were loaded then
+        this.doc.fonts?.addEventListener('loadingdone', this.onFonts);
         this.doc.addEventListener('visibilitychange', this.halt);
-        // A press on a row that is drawn away from its place: the row stays under the pointer, the rest of the note gives way.
+        // Read the painted target before removing the layer. Scroll compensation keeps shifted rows under the pointer when possible.
         this.onPress = e => {
-          const a = this.anim, row = a?.below.find(b => b.el.contains(e.target)), by = row ? a.shifts[row.i] : 0;
+          this.press = null;
+          const a = this.anim, row = a?.below.find(b => b.el.contains(e.target)), by = row && a.shifted ? a.shifts[row.i] : 0;
+          const { clientX: x, clientY: y } = e;
+          const text = a && e.pointerType === 'mouse' && plainLeft(e) && view.contentDOM.contains(e.target)
+            && e.target.closest('.cm-line')?.parentElement === view.contentDOM && !e.target.closest(CONTROL);
+          let pos = text && !row ? a.wordAt(x, y) : null;
           this.stop();
-          if (by) this.scroller.scrollTop -= by;
+          if (by) {
+            const before = this.scroller.scrollTop;
+            this.scroller.scrollTop -= by;
+            const remaining = by + this.scroller.scrollTop - before;
+            if (text && Math.abs(remaining) > .5) pos = view.posAtCoords({ x, y: y - remaining });
+          }
+          if (pos != null) this.press = { pos, x, y, doc: view.state.doc };
         };
-        for (const t of ['beforeinput', 'compositionstart']) view.dom.addEventListener(t, this.halt, true);
-        for (const t of ['pointerdown', 'dragover']) view.dom.addEventListener(t, this.onPress, true);
+        this.onMove = e => {
+          if (this.press && (e.clientX !== this.press.x || e.clientY !== this.press.y || e.type === 'pointercancel')) this.press = null;
+        };
+        // Let normal editor and widget handlers run. Only an unmoved single click can override the default caret.
+        this.onClick = e => {
+          const p = this.press;
+          this.press = null;
+          // Chromium truncates fractional pointer coordinates on click.
+          if (!p || e.defaultPrevented || e.detail !== 1 || !plainLeft(e) || Math.abs(e.clientX - p.x) >= 1 || Math.abs(e.clientY - p.y) >= 1
+            || !view.hasFocus || view.state.doc !== p.doc || !view.state.selection.main.empty) return;
+          view.dispatch({ selection: { anchor: p.pos }, userEvent: 'select.pointer' });
+        };
+        for (const t of ['beforeinput', 'compositionstart', 'dragover']) view.dom.addEventListener(t, this.halt, true);
+        view.dom.addEventListener('pointerdown', this.onPress, true);
+        view.dom.addEventListener('click', this.onClick);
+        for (const t of ['pointermove', 'pointercancel']) this.doc.addEventListener(t, this.onMove, true);
         this.onKey = () => {
           if (this.pend) view.coordsAtPos(view.state.selection.main.head);   // runs the waiting measure, which may start an animation
           this.anim?.shiftBelow(false);
@@ -26372,9 +26535,12 @@ const RevealEngine = (() => {
       destroy() {
         this.stop();
         this.scroller?.removeEventListener('scroll', this.onScroll);
+        this.doc.fonts?.removeEventListener('loadingdone', this.onFonts);
         this.doc.removeEventListener('visibilitychange', this.halt);
-        for (const t of ['beforeinput', 'compositionstart']) this.view.dom.removeEventListener(t, this.halt, true);
-        for (const t of ['pointerdown', 'dragover']) this.view.dom.removeEventListener(t, this.onPress, true);
+        for (const t of ['beforeinput', 'compositionstart', 'dragover']) this.view.dom.removeEventListener(t, this.halt, true);
+        this.view.dom.removeEventListener('pointerdown', this.onPress, true);
+        this.view.dom.removeEventListener('click', this.onClick);
+        for (const t of ['pointermove', 'pointercancel']) this.doc.removeEventListener(t, this.onMove, true);
         this.view.dom.removeEventListener('keydown', this.onKey, true);
       }
       stop() {
@@ -26384,26 +26550,27 @@ const RevealEngine = (() => {
         a.destroy();
         this.view.requestMeasure();
       }
-      allowed(s) {
+      allowed(s, free) {
         const { view } = this, sel = view.state.selection;
-        return s.on && view.hasFocus && !view.composing && !view.dom.ownerDocument.hidden && sel.ranges.length === 1 && sel.main.empty && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return s.on && (free || view.hasFocus) && !view.composing && !view.dom.ownerDocument.hidden && sel.ranges.length === 1 && sel.main.empty && !this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
       }
       update(u) {
-        if (u.docChanged || u.transactions.some(t => t.reconfigured) || (u.focusChanged && !u.view.hasFocus)) return this.stop();
+        if (u.docChanged || u.transactions.some(t => t.reconfigured) || (u.focusChanged && !u.view.hasFocus && !this.free)) return this.stop();
+        if (u.focusChanged && this.anim?.caretEl) this.anim.caretEl.hidden = !u.view.hasFocus;   // Find took the focus
         try {
-          const { ranges, animate } = cfg.changes(u);
+          const { ranges, animate, free } = cfg.changes(u);
           if (!ranges.length) {
             if (!u.selectionSet) return;
             if (!this.allowed(cfg.settings())) this.stop(); else if (this.anim) this.measure();
-          } else if (!animate || !this.allowed(cfg.settings())) this.stop();
-          else { this.before(ranges); this.measure(); }
+          } else if (!animate || !this.allowed(cfg.settings(), free)) this.stop();
+          else { this.free = !!free; this.before(ranges); this.measure(); }
         } catch (e) { if (!e?.styles) console.error('reveal animation', e); this.stop(); }
       }
       // The old picture of what is about to change (the DOM is not updated yet).
       before(ranges) {
         this.anim?.shiftBelow(true);
         if (!this.scroller) (this.scroller = scrollerOf(this.view)).addEventListener('scroll', this.onScroll);
-        const doc = this.view.state.doc, R = reader(this.view, this.scroller), kids = kidsOf(R);
+        const doc = this.view.state.doc, R = reader(this.view, this.scroller, limits(cfg)), kids = kidsOf(R);
         const known = [...this.pend || [], ...this.anim ? this.anim.regions : []];
         const lines = ranges.map(r => ({ from: doc.lineAt(r.from).from, to: doc.lineAt(r.to).to }));
         let run = []; this.pend ||= [];
@@ -26432,20 +26599,27 @@ const RevealEngine = (() => {
           for (const n of ['toks', 'boxes', 'decor']) a[n].push(...b[n]);
           snaps.splice(i--, 1);
         }
-        const R = reader(view, this.scroller), kids = kidsOf(R), regions = [], hide = [], used = new Set();
+        const R = reader(view, this.scroller, limits(cfg)), kids = kidsOf(R), regions = [], hide = [], used = new Set();
         let drift = 0;
         for (const o of snaps) {
           const own = kids.filter(k => k.from >= o.from && k.to <= o.to), first = own[0], last = own[own.length - 1];
-          if (!first || kids.some(k => !own.includes(k) && k.from <= o.to && k.to >= o.from) || last.to !== o.to) return null;
+          if (!first) return null;
           own.forEach(k => { place(k, R.o); used.add(k); });
-          if (Math.abs(first.y - o.top - drift) > 2) return null;   // something else moved too
-          const h = last.y + last.h - first.y;
+          // A block taller than the screen: CodeMirror draws only a part of it, what it does not draw is off the screen.
+          let top = first.y, cut = false;
+          for (const k of kids) if (!own.includes(k) && k.from <= o.to && k.to >= o.from) {
+            place(k, R.o);
+            if (k.y > R.bottom) cut = true; else if (k.y + k.h < R.top) top = view.lineBlockAt(o.from).top + view.documentTop - R.o.top; else return null;
+          }
+          if (!cut && last.to !== o.to) return null;
+          if (Math.abs(top - o.top - drift) > 2) return null;   // something else moved too
+          const h = last.y + last.h - top;
           drift += h - o.h;
-          if (first.y > R.bottom || first.y + Math.max(h, o.h) < R.top) continue;
+          if (top > R.bottom || top + Math.max(h, o.h) < R.top) continue;
           let r = null;
-          try { r = Region.make(o, snapshot(R, own), s.wrap); } catch (e) { if (!(e instanceof RangeError)) throw e; }
-          if (!r) continue;
-          regions.push(r); hide.push(...own.map(k => k.el));
+          try { r = Region.make(o, Object.assign(snapshot(R, own), { top, h }), s.wrap); } catch (e) { if (!(e instanceof RangeError)) throw e; }
+          if (r) { regions.push(r); hide.push(...own.map(k => k.el)); }
+          if (cut) break;
         }
         if (!regions.length) return null;
         const below = [], tall = regions.some(r => Math.abs(r.o.h - r.n.h) > .3);
@@ -26461,8 +26635,8 @@ const RevealEngine = (() => {
           }
         }
         // The caret must be in view at its final place, or CodeMirror is about to scroll.
-        const c = view.coordsAtPos(view.state.selection.main.head, 1);
-        if (!c || c.top - R.o.top < R.top || c.bottom - R.o.top > R.bottom) return null;
+        const c = this.free && !view.hasFocus ? null : view.coordsAtPos(view.state.selection.main.head, 1);
+        if (!this.free && (!c || c.top - R.o.top < R.top || c.bottom - R.o.top > R.bottom)) return null;
         return { regions, hide, below, anchor: hide[0], caret: this.caretIn(regions, R.o, c), ms: s.ms };
       }
       caretIn(regions, o, c) {
@@ -26491,32 +26665,31 @@ const RevealEngine = (() => {
       }
     });
   }
-  return { extension, hooks, stats, bad, forget };
+  return { extension, LIMITS, hooks, stats, bad, forget };
 })();
 
 /* ===== src/js/66-reveal.js ===== */
 // Animated reveal of Markdown syntax in Live Preview: connects RevealEngine (66-reveal-engine.js) to Live Preview (65-live.js).
-// Setting: State.data.editor.reveal = { on, wrap, ms }.
+// Setting: State.data.editor.reveal = { on, wrap, ms, words, line }.
 const REVEAL_WRAPS = ['conveyor', 'fade', 'diagonal'], REVEAL_MS = [300, 180, 120];
 // From state.json: garbage -> default.
-const cleanReveal = v => ({ on: v?.on !== false, wrap: REVEAL_WRAPS.includes(v?.wrap) ? v.wrap : 'conveyor', ms: REVEAL_MS.includes(v?.ms) ? v.ms : 300 });
+const cleanReveal = v => ({ on: v?.on !== false, wrap: REVEAL_WRAPS.includes(v?.wrap) ? v.wrap : 'conveyor', ms: REVEAL_MS.includes(v?.ms) ? v.ms : 300,
+  words: clampInt(v?.words, 100, 50000, RevealEngine.LIMITS.words), line: clampInt(v?.line, 100, 50000, RevealEngine.LIMITS.line) });
 
 const revealAnim = RevealEngine.extension(CM.ViewPlugin, {
   settings: () => cleanReveal(State.data?.editor?.reveal),
-  // What Live Preview shows differently after this update, and whether the caret did it (a parser step or Find snaps as before).
+  // What Live Preview shows differently after this update, and whether the caret or Find did it (a parser step snaps as before).
   changes(u) {
     const a = u.startState.field(liveField, false), b = u.state.field(liveField, false), ranges = [], { from, to } = u.view.viewport;
     if (a === b || !a || !b) return { ranges, animate: false };
     const add = (f, t) => { if (t >= from && f <= to) ranges.push({ from: f, to: t }); };
     CM.RangeSet.compare([a], [b], u.changes, { compareRange: add, comparePoint: add });
+    const m = findActiveMatch(u.startState), n = findActiveMatch(u.state), free = !u.selectionSet && (m?.from !== n?.from || m?.to !== n?.to);
     const animate = u.state.facet(liveFacet) && u.startState.facet(liveFacet)
-      && (u.selectionSet || u.transactions.some(t => t.effects.some(e => e.is(revealHoldEffect) || e.is(tableSourceEffect))));
-    return { ranges, animate };
+      && (free || u.selectionSet || u.transactions.some(t => t.effects.some(e => e.is(revealHoldEffect) || e.is(tableSourceEffect))));
+    return { ranges, animate, free };
   },
 });
-
-// Pretext measures with the fonts that were loaded then.
-document.fonts?.addEventListener?.('loadingdone', () => RevealEngine.forget());
 
 /* ===== src/js/66-table.js ===== */
 /* ---------- Live Preview tables: always a table, edit one cell in place ----------
@@ -27712,11 +27885,17 @@ const SelMenu = {
   hide() { this.el?.remove(); this.el = null; this.view = null; this.reading = ''; },
   // Every editor update (main and split): any edit, selection change or focus loss drops the menu.
   update(u) { if (this.el && u.view === this.view && (u.docChanged || u.selectionSet || u.focusChanged)) this.hide(); },
+  scrolls(t) {
+    if (!(t instanceof Element)) return true;
+    const own = this.view ? this.view.dom : getSelection()?.rangeCount ? getSelection().getRangeAt(0).commonAncestorContainer : null;
+    return !own || t.contains(own) || own.contains(t);
+  },
   init() {
     document.addEventListener('mouseup', e => { if (!e.target.closest('.mx-selmenu')) this.selection(); });
     document.addEventListener('keyup', e => { if (e.shiftKey && e.key.startsWith('Arrow')) this.selection(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') this.hide(); });
-    document.addEventListener('scroll', () => this.hide(), true);
+    // Only a scroll that moves the menu's target closes it (a hidden pane resetting its scrollTop must not).
+    document.addEventListener('scroll', e => { if (this.el && this.scrolls(e.target)) this.hide(); }, true);
     addEventListener('blur', () => this.hide());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.hide(); });
     document.addEventListener('selectionchange', () => {
@@ -27770,6 +27949,7 @@ const SelMenu = {
         ['Bullet list', () => { toggleBulletList(view); view.focus(); }, { icon: 'list', hk: 'bulletList' }],
         ['Numbered list', () => { toggleNumberedList(view); view.focus(); }, { icon: 'list-ordered', hk: 'numberedList' }],
         ['Callout…', () => { if (App.docForView(view) === doc && view.state === state) App.chooseCallout(view); }],
+        ...(App.aiCanEdit?.() ? [['AI edit…', () => { if (App.docForView(view) === doc && view.state === state) App.aiEdit(view); }]] : []),   // 99-ai-ui.js: the selection is captured before focus moves
         ['Make link', async () => {
           const doc = App.docForView(view), state = view.state;
           let target = await quickClipboard();
@@ -28392,6 +28572,7 @@ const Split = {
     else { this.autosave.cancel(); if (doc.dirty || doc.saving) await App.save(doc); }
     if (!current() || this.doc !== doc) return false;
     if (!force && (this.doc.dirty || this.doc.saving)) { toast('Unsaved changes in ' + this.doc.path, 8000); return false; }
+    if (typeof AI !== 'undefined') AI.onNoteSwitch?.();
     this.tab.scroll = { source: this.source.scrollTop, preview: this.reading.scrollTop };
     if (this.view && this.tab.mode === 'source' && this.source.offsetParent) {   // the top line, and how far into it (as in the main pane)
       const v = this.view, y = this.source.getBoundingClientRect().top - v.documentTop, block = v.lineBlockAtHeight(y);
@@ -29063,7 +29244,7 @@ const App = {
     Split.leaf.classList.toggle('mod-active', split);
     Split.el.querySelector('.mx-split-title')?.classList.toggle('is-renaming', !!(this._renaming && Split.doc?.path === this._renaming.oldPath));
     this.el.root.classList.toggle('mx-has-split', !Split.el.hidden);
-    if (this.vault && this.activeDoc()?.path !== this._markedPath) this.markActiveInTree();
+    if (this.vault && this.activeDoc()?.path !== this._markedPath) { if (typeof AI !== 'undefined') AI.onNoteSwitch?.(); this.markActiveInTree(); }
   },
 
   renderRecent() {
@@ -29490,6 +29671,7 @@ const App = {
 
   // Remember scroll and flush pending save of the doc we are leaving.
   leaveCurrent() {
+    if (typeof AI !== 'undefined') AI.onNoteSwitch?.();   // a running request was built for the note being left
     const t = this.tabs[this.active];
     if (t && t.path === this.cur?.path) {
       t.scroll = { preview: this.el.reading.scrollTop, source: this.el.source.scrollTop };
@@ -30597,6 +30779,7 @@ const App = {
       State.data.recent = State.data.recent.map(p => p === oldPath ? newPath : p);
       if (State.data.wallpapers[oldPath]) { State.data.wallpapers[newPath] = State.data.wallpapers[oldPath]; delete State.data.wallpapers[oldPath]; }
       Resume.rename(oldPath, newPath);
+      if (typeof AI !== 'undefined') AI.onPathChange(oldPath, newPath);   // AI chips follow the note; older proposals are void
       Search.remove(oldPath);
       if (file.ext === 'md') { const movedText = doc?.text ?? decodeBytes(sourceBytes).text; Search.update(newPath, movedText); }
       const { updated, files, skipped: failed } = await this.applyLinkMoves(vault, links.plans, moves);
@@ -30648,6 +30831,7 @@ const App = {
       if (!doc?.dirty && !doc?.saving) this.docs.delete(path);
       this.renderBanner();
       this.vault.files.delete(path); this.vault.rebuildMaps(); Search.remove(path);
+      if (typeof AI !== 'undefined') AI.onPathChange(path, null);
       State.data.recent = State.data.recent.filter(p => p !== path); delete State.data.wallpapers[path]; State.save();
       const favBefore = structuredClone(Favorites.data);
       const favDropped = await Favorites.drop(it => it.type === 'file' && joinPath((it.path || '').replace(/\\/g, '/')) === path);
@@ -31358,6 +31542,12 @@ Object.assign(App, {
     };
     const scrollDuration = clampedInput('scrollMs', scrollMs, '150', '1500', '50', 'Scroll duration in milliseconds');
     const resumeLength = clampedInput('resumeLines', resumeLines, '20', '100000', '10', 'Minimum note length in lines');
+    const revealLimit = (key, label) => {
+      const input = h('input', { type: 'number', min: '100', max: '50000', step: '100', 'aria-label': label }), ed = State.data.editor;
+      input.value = ed.reveal[key];
+      input.addEventListener('change', () => { ed.reveal = cleanReveal({ ...ed.reveal, [key]: input.value }); input.value = ed.reveal[key]; State.save(); });
+      return input;
+    };
     const dateFormat = h('input', { type: 'text', placeholder: DATE_FORMAT, spellcheck: 'false', 'aria-label': 'Date format' });
     dateFormat.value = State.data.editor.dateFormat || '';
     const dateHint = () => 'Inserted by the toolbar date button' + (this.keyLabel('date') ? ' and ' + this.keyLabel('date') : '') + '. Tokens: YYYY YY MMMM MMM MM M DD D Do dddd ddd HH mm ss; [text] is literal. Now: '
@@ -31508,6 +31698,8 @@ Object.assign(App, {
       row('Animate Markdown reveal', 'Show and hide Markdown syntax with a short animation in Live Preview. Turned off by the system setting that reduces motion.', toggle(State.data.editor.reveal.on, v => { State.data.editor.reveal.on = v; State.save(); })),
       row('Line wrap animation', 'How a word that moves to another line gets there.', sel(State.data.editor.reveal.wrap, [['conveyor', 'Conveyor'], ['fade', 'Fade'], ['diagonal', 'Diagonal']], v => { State.data.editor.reveal.wrap = v; State.save(); })),
       row('Animation speed', null, sel(String(State.data.editor.reveal.ms), REVEAL_MS.map(ms => [String(ms), ms + ' ms']), v => { State.data.editor.reveal.ms = +v; State.save(); })),
+      row('Largest animated block', 'In words, 100–50000. A block with more words on the screen opens at once. Lower it if big blocks stutter.', revealLimit('words', 'Most words in an animated block')),
+      row('Longest animated line', 'In characters, 100–50000. A longer line or paragraph opens at once. Lower it if long paragraphs stutter.', revealLimit('line', 'Most characters in an animated line')),
       this.toolbarGroup(row, toggle),
       h('details', { class: 'mx-group' }, h('summary', null, 'Heading sizes'),
         ...[1, 2, 3, 4, 5, 6].map(n => row('H' + n + ' size (em)', n === 1 ? 'Blank uses the theme size. Applies to Reading view and Editing view.' : null, headingSize(n))))
@@ -31708,6 +31900,7 @@ Object.assign(App, {
         row('Delete all history older than (days)', 'One-off cleanup of every saved version in .maxidian/history, including missing notes. 0 deletes all history; the retention limits above stay as they are.', h('div', null, wipeDays, ' ', h('button', { onclick: wipeHistory }, 'Delete older…'))),
       ]],
       ['Trash', this.trashPanel(row, toggle)],
+      ...(typeof AI !== 'undefined' ? [['AI', this.aiPanel(row, toggle)]] : []),   // Local AI: 99-ai-ui2.js
       ['Hotkeys', Hotkeys.panel()],   // recorder and fixed keys: 91-hotkeys.js
       ['Help', helpPanel],
       ['About', [h('div', { class: 'setting-item-description mx-small' }, 'Maxidian ' + $('#st-version').textContent + ' · theme: AnuPpuccin by AnubisNekhet (GPL-3.0) · marked (MIT) · DOMPurify (Apache-2.0/MPL-2.0) · MiniSearch (MIT) · CodeMirror (MIT) · Prism (MIT) · Turndown (MIT)')]],
@@ -31771,6 +31964,7 @@ Object.assign(App, {
     $('#toggle-right').addEventListener('click', () => this.toggleSide('right'));
     this.bindSidebars();   // right-click menus and window resize (88-sidebars.js)
     this.dockInit();   // drag sidebar panels between sidebars (88-dock.js)
+    this.aiTabInit?.();   // Local AI tab of the right sidebar (99-ai-ui.js; hidden without the engine)
     $('#btn-new').addEventListener('click', () => this.newNote());
     $('#btn-new-folder').addEventListener('click', () => this.newFolder());
     E.tree.addEventListener('contextmenu', e => {
@@ -33317,6 +33511,7 @@ const Hotkeys = {
     { id: 'forward', label: 'Forward', keys: ['Alt+Right', 'Ctrl+Alt+Right'], scope: 'global', run: () => App.navigateHistory('forward') },
     { id: 'sideLeft', label: 'Toggle left sidebar', keys: ['Alt+['], scope: 'global', run: () => App.toggleSide('left') },
     { id: 'sideRight', label: 'Toggle right sidebar', keys: ['Alt+]'], scope: 'global', run: () => App.toggleSide('right') },
+    ...(typeof AI !== 'undefined' ? [{ id: 'aiFocus', label: 'Focus Local AI', keys: ['Alt+I'], scope: 'global', run: () => App.focusAI() }] : []),   // experimental build only
     { id: 'reading', label: 'Back to Reading view (in the editor)', keys: ['Esc'], scope: 'editor',
       run: v => {
         if (Find.isOpen(v)) { Find.close(v); return true; }
@@ -34482,6 +34677,7 @@ Object.assign(App, {
         movedPaths.add(p);
         moved++; show();
         vault.files.delete(p); Search.remove(p);
+        if (typeof AI !== 'undefined') AI.onPathChange(p, null);
         if (file.ext === 'md') { try { await History.move(vault, p, base + '/' + rel); } catch (e) { toast('Could not move history: ' + e.message, 10000); } }
         if (doc) doc.deleted = true;
         if (Split.doc?.path === p) Split.doc.deleted = true;

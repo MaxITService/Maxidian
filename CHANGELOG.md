@@ -3,6 +3,13 @@
 Each release has a `## v<VERSION>` section. `tools/release.mjs` copies the section of the
 current `VERSION` into `RELEASE_NOTES.md` of the release repo and uses it as the GitHub release notes.
 
+## v1.8.5
+
+- New, experimental: `maxidian-ai-experimental.html`, a separate file with a **Local AI** tab in the right sidebar (Alt+I). It uses the AI model built into Chrome (the Prompt API): the browser downloads the model once when you click Download, then it runs on your computer and your notes never leave it. It can read and search your notes and answer with links to them, and it can propose edits to the note or selection you add to the chat; nothing changes until you press Apply, and it can never edit any other note. Where the browser has no built-in AI, the tab says so in one line. `maxidian.html` stays exactly as before, with no AI code in it.
+- Reveal animation: big blocks (long code, large callouts and tables) and long paragraphs animate now too. Settings > Editor has two limits for slower computers: "Largest animated block" (words) and "Longest animated line" (characters), both 10000 by default.
+- Reveal animation: when Find opens a link or a block to show a match, that is smooth too.
+- Reveal animation: a block with a video, an embedded page or a custom element now switches at once, so nothing in it can start twice.
+
 ## v1.8.4
 
 ### New

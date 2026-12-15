@@ -29,6 +29,16 @@ A minimal, JUST ONE HTML FILE Obsidian-compatible Markdown editor that works dir
 - **Data safety** - verified read-back writes, external conflict detection, preserved `CRLF`/`LF` & UTF-8 BOM, local recovery snapshots with diff/restore, and `.trash` folder support.
 - **Everyday workflow** - daily notes (`Alt+D`), drag-and-drop task/list reordering, paste formatted text/tables or images, rich-text copy, and multiple vaults via browser tabs.
 
+## Experimental: Local AI
+
+[`maxidian-ai-experimental.html`](https://github.com/MaxITService/Maxidian/releases/latest/download/maxidian-ai-experimental.html) is the same editor plus a **Local AI** tab in the right sidebar (`Alt+I`). It runs on the AI model built into Chrome (the Prompt API); the browser downloads the model once when you click **Download**, and your notes never leave your computer.
+
+- Ask questions about your vault: the model reads and searches notes and answers with links to them.
+- Rewrite a note or a selection: add it to the chat (selection menu **AI edit…**), review the word diff, then **Apply** or **Discard**. Nothing changes without Apply, and the AI can only ever edit the note or selection you gave it.
+- If your browser has no built-in AI, the tab says so and the rest of the editor works as usual.
+
+This is experimental: small built-in models make mistakes, so always check a proposal before applying it. `maxidian.html` contains no AI code.
+
 ## Other projects
 
 - [AivoRelay](https://github.com/MaxITService/AIVORelay) — AI voice dictation and text-to-speech for Windows.
