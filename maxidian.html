@@ -640,15 +640,20 @@ body.mx-checked-no-strike .is-live-preview .mx-task-done { text-decoration: none
 .markdown-rendered pre { position: relative; }
 .markdown-rendered pre .copy-code-button { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity .2s ease-in-out; }
 .markdown-rendered pre:hover .copy-code-button, .markdown-rendered pre .copy-code-button:focus-visible { opacity: 1; }
-/* Copy and Word wrap stacked in the block's top-right corner (67-codewrap.js). */
-.markdown-rendered pre .mx-code-tools { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
-.markdown-rendered pre .mx-code-tools.is-row { flex-direction: row-reverse; }
-.markdown-rendered pre .mx-code-tools .copy-code-button { position: static; }
-.markdown-rendered pre .mx-code-wrap-button { font-family: var(--font-interface); opacity: 0; transition: opacity .2s ease-in-out, box-shadow .2s ease-in-out, background-color .2s ease-in-out; }
-.markdown-rendered pre:hover .mx-code-wrap-button, .markdown-rendered pre .mx-code-wrap-button:focus-visible { opacity: 1; }
-.mx-code-copy-always .markdown-rendered pre .mx-code-wrap-button { opacity: .35; }
+/* Copy and Word wrap stacked in the block's top-right corner (67-codewrap.js). With room beside a top-level block they move
+   out of it (`.is-out`, a child of the `.el-pre` host) next to its right edge and stay fully visible: they cover no code there. */
+.markdown-rendered .mx-code-tools { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.markdown-rendered .mx-code-tools.is-row { flex-direction: row-reverse; }
+.markdown-rendered .el-pre.mx-code-host { position: relative; }
+.markdown-rendered .mx-code-tools.is-out { right: auto; left: calc(100% + 8px); width: max-content; white-space: nowrap; }
+.markdown-rendered .mx-code-tools.is-out.is-row { flex-direction: row; }
+.markdown-rendered .mx-code-tools .copy-code-button { position: static; transition: opacity .2s ease-in-out; }
+.markdown-rendered .mx-code-tools .mx-code-wrap-button { font-family: var(--font-interface); opacity: 0; transition: opacity .2s ease-in-out, box-shadow .2s ease-in-out, background-color .2s ease-in-out; }
+.markdown-rendered pre:hover .mx-code-wrap-button, .markdown-rendered .mx-code-tools .mx-code-wrap-button:focus-visible { opacity: 1; }
+.mx-code-copy-always .markdown-rendered .mx-code-tools .mx-code-wrap-button { opacity: .35; }
 .mx-code-copy-always .markdown-rendered pre:hover .mx-code-wrap-button { opacity: 1; }
-.markdown-rendered pre .mx-code-wrap-button.is-active { opacity: 1; color: #fff; background-color: rgb(var(--color-red-rgb)); box-shadow: 0 0 6px 1px rgba(var(--color-red-rgb), .85); }
+.markdown-rendered .mx-code-tools .mx-code-wrap-button.is-active { color: #fff; background-color: rgb(var(--color-red-rgb)); box-shadow: 0 0 6px 1px rgba(var(--color-red-rgb), .85); }
+.markdown-rendered .mx-code-tools.is-out :is(.copy-code-button, .mx-code-wrap-button) { opacity: 1; }
 .mx-code-wrap .markdown-rendered pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Not wrapping and text hidden past the right edge: the edge glows red. Inset shadows stay put while the block scrolls. */
 .markdown-rendered pre { transition: box-shadow .2s ease-in-out; }
@@ -804,6 +809,7 @@ input.task-list-item-checkbox:checked::after {
 .mx-dock[data-side="left"].is-empty { border-top: 0; }
 body.mx-pane-dragging .mx-dock.is-empty { min-height: 36px; outline: 2px dashed var(--interactive-accent); outline-offset: -4px; }
 #favorites-pane .mx-side-body > .nav-header { padding-inline: 0; }
+#favorites-pane .mx-side-body > .nav-header[hidden] { display: none; }
 .mx-side-heading[draggable="true"] { cursor: pointer; }
 .mx-side-pane.is-dragging { opacity: .45; }
 .mx-side-pane.mx-drop-before { box-shadow: inset 0 2px 0 var(--interactive-accent); }
@@ -14407,7 +14413,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
           <div class="workspace-tab-container">
             <div class="workspace-leaf mod-active" id="dock-leaf">
               <div class="workspace-leaf-content" data-type="bookmarks">
-                <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div></div><div class="mx-side-body"><div class="nav-header"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button><button type="button" class="clickable-icon nav-action-button" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div><div class="mx-ol-actions"><button type="button" class="clickable-icon" id="outline-filter-btn" aria-label="Filter headings" title="Filter headings" aria-pressed="false"></button><button type="button" class="clickable-icon" id="outline-follow-btn" aria-label="Highlight current heading" title="Highlight current heading" aria-pressed="false"></button></div></div><div class="mx-tree-filter-row mx-ol-filter-row is-closed" id="outline-filter-row"><div class="search-input-container"><input class="mx-tree-filter" id="outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" autocomplete="off"><div class="search-input-clear-button" id="outline-filter-clear" role="button" aria-label="Clear filter"></div></div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
+                <div class="view-content mx-dock" data-side="right"><div class="mx-side-pane" id="favorites-pane" data-pane="favorites"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Favorites</div><div class="mx-ol-actions"><button type="button" class="clickable-icon" id="btn-fav-group" aria-label="New group" title="New group"></button></div></div><div class="mx-side-body"><div class="nav-header" id="fav-import-row"><div class="nav-buttons-container"><button id="btn-fav-import" title="Add missing bookmarks without changing existing favorites">Grab from Obsidian</button></div></div><div class="mx-favorites" id="favorites"></div></div></div><div class="mx-side-pane" id="outline-pane" data-pane="outline"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Outline</div><div class="mx-ol-actions"><button type="button" class="clickable-icon" id="outline-filter-btn" aria-label="Filter headings" title="Filter headings" aria-pressed="false"></button><button type="button" class="clickable-icon" id="outline-follow-btn" aria-label="Highlight current heading" title="Highlight current heading" aria-pressed="false"></button></div></div><div class="mx-tree-filter-row mx-ol-filter-row is-closed" id="outline-filter-row"><div class="search-input-container"><input class="mx-tree-filter" id="outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" autocomplete="off"><div class="search-input-clear-button" id="outline-filter-clear" role="button" aria-label="Clear filter"></div></div></div><div class="mx-side-body" id="outline"></div></div><div class="mx-side-pane" id="tags-pane" data-pane="tags"><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Tags</div></div><div class="mx-side-body" id="tags"></div></div><div class="mx-side-pane" id="backlinks-pane" data-pane="backlinks" hidden><div class="tree-item-self is-clickable mod-collapsible mx-side-heading"><div class="tree-item-icon collapse-icon" data-icon="chevron-right"></div><div class="tree-item-inner">Backlinks <span id="backlinks-count"></span></div></div><div class="mx-side-body" id="backlinks"></div></div></div>
               </div>
             </div>
           </div>
@@ -14424,7 +14430,7 @@ body.anp-colorful-frame .workspace-tab-header-container > .sidebar-toggle-button
     <div class="status-bar-item mod-clickable" id="st-tabs" hidden><span class="mx-tabs-dot"></span>Other tab</div>
     <div class="status-bar-item mod-clickable" id="st-changes" title="View changes">Changes</div>
     <div class="status-bar-item mod-clickable" id="st-mode" hidden></div>
-    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.5+45ae73c</div>
+    <div class="status-bar-item mx-version" id="st-version" title="Maxidian version">v1.8.6+2a924a3</div>
   </div>
 </div>
 <div class="mx-start" id="start" hidden></div>
@@ -19930,10 +19936,11 @@ const editorMinWidth = v => {
 };
 
 // editor.scrollMs (smooth scroll duration) and editor.resumeLines (flyer threshold) from user input or state.json: whole numbers, clamped; garbage -> default.
-const SCROLL_MS = 450, RESUME_LINES = 150;
+const SCROLL_MS = 450, RESUME_LINES = 150, RESUME_KEEP = 1000;
 const clampInt = (v, min, max, def) => { const n = typeof v === 'string' ? (v.trim() ? Number(v) : NaN) : typeof v === 'number' ? v : NaN; return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : def; };
 const scrollMs = v => clampInt(v, 150, 1500, SCROLL_MS);
 const resumeLines = v => clampInt(v, 20, 100000, RESUME_LINES);
+const resumeKeep = v => clampInt(v, 10, 100000, RESUME_KEEP);   // notes whose last edit spot is remembered
 
 const State = {
   vault: null,
@@ -19953,7 +19960,7 @@ const State = {
       hideFirst: 'right',   // which auto-hiding sidebar goes first on a narrow window ('right' | 'left')
       recentOpen: true, recentHeight: 0, recentEdited: false,   // px; 0 = automatic; edited = by file modification time
       style: { mode: '', overrides: {}, useVaultTheme: false, snippets: true, builtin: 'light-coffee', headingSizes: [], themeColor: '', callouts: {}, calloutBg: 0 },   // themeColor: '' = auto; callouts: family -> {color, icon} (20-theme.js); calloutBg 0 = default strength
-      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true, toolbarHidden: [], headingLevels: 8, noCreateOnBrokenLink: true, scrollSmooth: true, scrollMs: SCROLL_MS, resume: true, resumeLines: RESUME_LINES, reveal: { on: true, wrap: 'conveyor', ms: 300 } },
+      editor: { defaultView: '', live: true, spell: true, dblEdit: true, autosaveMs: 1000, codeCopyVisible: true, codeWrap: false, dateFormat: 'YYYY-MM-DD', lineWidth: 0, propsCollapsed: false, clearSelectionOnLeave: false, saveOnLeave: true, checkedOpacity: 1, checkedStrike: true, minWidth: MIN_EDITOR_WIDTH, findColor: '', findSmooth: true, findFuzzy: false, findAutoClose: true, toolbarHidden: [], headingLevels: 8, noCreateOnBrokenLink: true, scrollSmooth: true, scrollMs: SCROLL_MS, resume: true, resumeLines: RESUME_LINES, resumeKeep: RESUME_KEEP, reveal: { on: true, wrap: 'conveyor', ms: 300 } },
       iconPath: '',
       filterVault: false,
       notes: { location: '', folder: '', attachmentFolder: '', dailyFolder: '' },
@@ -20007,7 +20014,8 @@ const State = {
     data.editor.reveal = cleanReveal(data.editor.reveal);
     if (typeof data.editor.resume !== 'boolean') data.editor.resume = true;
     data.editor.scrollMs = scrollMs(data.editor.scrollMs); data.editor.resumeLines = resumeLines(data.editor.resumeLines);
-    data.lastEdits = Resume.clean(data.lastEdits);   // 63-resume.js
+    data.editor.resumeKeep = resumeKeep(data.editor.resumeKeep);
+    data.lastEdits = Resume.clean(data.lastEdits, data.editor.resumeKeep);   // 63-resume.js
     if (typeof data.editor.findFuzzy !== 'boolean') data.editor.findFuzzy = false;
     data.editor.toolbarHidden = cleanToolbarHidden(data.editor.toolbarHidden);   // 97-toolbarprefs.js
     { const n = data.editor.headingLevels; if (!Number.isInteger(n) || n < 1 || n > 12) data.editor.headingLevels = 8; }
@@ -23914,25 +23922,25 @@ const ListDrag = {
 
 /* ===== src/js/63-resume.js ===== */
 /* ---------- Resume: "Continue where you left off" flyer (like Word) ----------
-   Remembers per note where the last TYPED edit happened (`State.data.lastEdits[path] = {off, len, at}`, newest last, at most
-   LAST_EDITS notes; scrolling, clicks, undo/redo, table cells, checkbox and other programmatic changes only map it).
+   Remembers per note where the last TYPED edit happened (`State.data.lastEdits[path] = {off, len, at}`; `at` = last edit or open,
+   newest last, at most `editor.resumeKeep` notes, the least recently used dropped first, so deleted notes age out without any disk scan; scrolling, clicks, undo/redo, table cells, checkbox and other programmatic changes only map it).
    When a long note is opened (a freshly loaded doc: not a switch back to a note that is already open) and that position is not in
    view, a small card floats at the bottom-right of the pane (absolute inside `.view-content`: no layout shift, 180 ms fade/slide).
    It goes away after 10 s, on Esc, on typing, a note switch, or once the position is on screen. Its button glides there with the
    eased scroll of 63-smoothscroll.js and puts the caret on it (Editing view) or scrolls to it (Reading view).
    A stored length that differs from the note's current length means it changed since (e.g. outside Maxidian): no flyer. */
-const LAST_EDITS = 200, RESUME_SHOW_MS = 10000;
+const RESUME_SHOW_MS = 10000;
 
 const Resume = {
   shown: {},   // 'main' | 'split' -> { el, pane, timer, off, onScroll }
   stamps: {},  // 'main' | 'split' -> latest pending offer
 
-  clean(v) {
+  clean(v, max = RESUME_KEEP) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
     const rows = Object.entries(v).filter(([p, e]) => p && e && typeof e === 'object'
       && Number.isInteger(e.off) && e.off >= 0 && Number.isInteger(e.len) && e.len >= e.off && Number.isFinite(e.at));
     rows.sort((a, b) => a[1].at - b[1].at);
-    return Object.fromEntries(rows.slice(-LAST_EDITS).map(([p, e]) => [p, { off: e.off, len: e.len, at: e.at }]));
+    return Object.fromEntries(rows.slice(-max).map(([p, e]) => [p, { off: e.off, len: e.len, at: e.at }]));
   },
 
   // Editor.onUpdate: only transactions typed, pasted or deleted by the user move the remembered spot; any other change
@@ -23949,14 +23957,31 @@ const Resume = {
     }
     delete le[doc.path];
     le[doc.path] = { off: Math.min(u.state.selection.main.head, len), len, at: Date.now() };
-    for (const k of Object.keys(le)) { if (Object.keys(le).length <= LAST_EDITS) break; delete le[k]; }
+    this.trim();
     State.save();
   },
 
-  // A renamed note keeps its spot; a trashed or deleted one just ages out of the list.
+  // A renamed note keeps its spot; a trashed or deleted one (`to` null) loses it.
   rename(from, to) {
     const le = State.data.lastEdits;
-    if (le[from] && from !== to) { le[to] = le[from]; delete le[from]; }
+    if (!le[from] || from === to) return;
+    if (to) le[to] = le[from];
+    delete le[from];
+    State.save();
+  },
+
+  // Keep only the `editor.resumeKeep` most recently used notes (insertion order = oldest first).
+  trim() {
+    const le = State.data.lastEdits, keys = Object.keys(le), max = State.data.editor.resumeKeep || RESUME_KEEP;
+    for (let i = 0; i < keys.length - max; i++) delete le[keys[i]];
+  },
+
+  // Opening a note counts as a use: it becomes the newest, so only notes nobody opens any more (e.g. deleted ones) age out.
+  touch(path) {
+    const le = State.data.lastEdits, e = le[path];
+    if (!e) return;
+    delete le[path]; e.at = Date.now(); le[path] = e;
+    State.save();
   },
 
   side(doc) { return doc === Split.doc ? 'split' : 'main'; },
@@ -24004,6 +24029,7 @@ const Resume = {
     this.hide(side, true);
     if (!doc.fresh) return;
     doc.fresh = false;
+    this.touch(doc.path);
     const ed = State.data.editor, e = State.data.lastEdits[doc.path];
     if (ed.resume === false || !e || e.len !== doc.text.length || doc.text.split('\n').length < ed.resumeLines) return;
     const stamp = this.stamps[side] = (this.stamps[side] || 0) + 1;
@@ -27099,19 +27125,39 @@ const tableExt = [tableSource, tableFilter, tableTopKeys, Prec.high(CM.keymap.of
    that marks a block whose lines run past the visible width. Wrapping is one vault-wide setting (State.data.editor.codeWrap). */
 const CodeWrap = {
   // A removed block reports a last resize (its box goes away): stop observing it, so Live Preview rebuilds leak nothing.
+  // Scrollers (Reading view / editor) are observed too: a wider window leaves the block's width alone but may open room beside it.
   ro: typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
-    for (const e of entries) { if (e.target.isConnected) CodeWrap.clip(e.target); else CodeWrap.ro.unobserve(e.target); }
+    for (const e of entries) {
+      if (!e.target.isConnected) CodeWrap.ro.unobserve(e.target);
+      else if (e.target.tagName === 'PRE') CodeWrap.clip(e.target);
+      else for (const pre of e.target.querySelectorAll('pre.mx-code-has-tools')) CodeWrap.clip(pre);
+    }
   }) : null,
   on() { return !!State.data?.editor?.codeWrap; },
   // Clipped = some text lies right of the visible area (not wrapping, and not scrolled to the end).
-  // Also keeps the corner tools in place while the block scrolls sideways, and lays them side by side when the block is
-  // too short to stack them (a one-line block would cut the Word wrap button off).
+  // Also places the corner tools: beside the block (outside, fully visible) when a top-level block has room on its right
+  // inside the view, else in the block's top-right corner, kept in place while the block scrolls sideways and laid side
+  // by side when the block is too short to stack them (a one-line block would cut the Word wrap button off).
   clip(pre) {
     pre.classList.toggle('mx-code-clipped', !this.on() && pre.scrollLeft + pre.clientWidth < pre.scrollWidth - 1);
-    const tools = pre.querySelector(':scope > .mx-code-tools'); if (!tools) return;
-    tools.style.right = 6 - pre.scrollLeft + 'px';
-    const [a, b] = tools.children;
-    if (a && b) tools.classList.toggle('is-row', a.offsetHeight + b.offsetHeight + 4 + 12 > pre.clientHeight);
+    const tools = pre.mxTools; if (!tools) return;
+    const [a, b] = tools.children; if (!a || !b) return;
+    const row = a.offsetHeight + b.offsetHeight + 4 + 12 > pre.clientHeight;
+    const host = pre.parentElement, out = this.room(pre, host, row ? a.offsetWidth + b.offsetWidth + 4 : Math.max(a.offsetWidth, b.offsetWidth));
+    host?.classList.toggle('mx-code-host', out);
+    if (out) { if (tools.parentElement !== host) host.append(tools); tools.style.right = ''; tools.style.top = pre.offsetTop + 'px'; }
+    else { if (tools.parentElement !== pre) pre.append(tools); tools.style.right = 6 - pre.scrollLeft + 'px'; tools.style.top = ''; }
+    tools.classList.toggle('is-out', out);
+    tools.classList.toggle('is-row', row);
+  },
+  // Room for `w` px of tools (plus 8 px gaps on both sides) between the block's right edge and the view's visible right edge.
+  // Only top-level blocks (Reading view sizer or a Live Preview block widget): nested ones sit in lists, callouts or embeds.
+  room(pre, host, w) {
+    if (!host?.matches('.el-pre') || !host.parentElement?.matches('.markdown-preview-sizer, .mx-live-block')) return false;
+    const sc = host.closest('.markdown-reading-view, .markdown-source-view'); if (!sc) return false;
+    this.ro?.observe(sc);
+    const edge = sc.getBoundingClientRect().left + sc.clientLeft + sc.clientWidth;
+    return w > 0 && edge - pre.getBoundingClientRect().right >= w + 16;
   },
   // Adds the Word wrap button under `copy` (both in one corner box) and starts watching the block for clipped text.
   attach(pre, copy) {
@@ -27119,7 +27165,8 @@ const CodeWrap = {
       onclick: e => { e.preventDefault(); e.stopPropagation(); this.toggle(); } }, 'Wrap');
     b.classList.toggle('is-active', this.on());
     pre.classList.add('mx-code-has-tools');
-    pre.append(h('div', { class: 'mx-code-tools' }, copy, b));
+    pre.mxTools = h('div', { class: 'mx-code-tools' }, copy, b);
+    pre.append(pre.mxTools);
     pre.addEventListener('scroll', () => this.clip(pre), { passive: true });
     this.ro?.observe(pre);
   },
@@ -27494,6 +27541,8 @@ const Favorites = {
     });
     const items = build(this.data.items);
     box.replaceChildren(...(items.length ? items : [h('div', { class: 'pane-empty' }, 'No favorites yet. Use the star in the note header, right-click a file, or drag files here.')]));
+    // Grab from Obsidian sits in the pane only while it is empty; with favorites it lives in Settings > Vault.
+    const grab = $('#btn-fav-import'), row = $('#fav-import-row'); if (grab) grab.hidden = !!items.length; if (row) row.hidden = !!items.length;
     box.oncontextmenu = e => { e.preventDefault(); App.menu(e, [{ title: 'New group', icon: 'folder-plus', fn: () => this.newGroup() }]); };
   },
 
@@ -30109,7 +30158,7 @@ const App = {
         Prism.highlightElement(code);
       }
       const pre = code.parentElement;
-      if (!pre.querySelector('.copy-code-button')) CodeWrap.attach(pre, h('button', {
+      if (!pre.mxTools && !pre.querySelector('.copy-code-button')) CodeWrap.attach(pre, h('button', {
         class: 'copy-code-button', type: 'button', title: 'Copy code',
         onclick: async e => { e.preventDefault(); e.stopPropagation(); toast(await copyText(code.textContent) ? 'Copied' : 'Copy failed'); },
       }, 'Copy'));
@@ -30831,6 +30880,7 @@ const App = {
       if (!doc?.dirty && !doc?.saving) this.docs.delete(path);
       this.renderBanner();
       this.vault.files.delete(path); this.vault.rebuildMaps(); Search.remove(path);
+      Resume.rename(path, null);
       if (typeof AI !== 'undefined') AI.onPathChange(path, null);
       State.data.recent = State.data.recent.filter(p => p !== path); delete State.data.wallpapers[path]; State.save();
       const favBefore = structuredClone(Favorites.data);
@@ -31542,6 +31592,8 @@ Object.assign(App, {
     };
     const scrollDuration = clampedInput('scrollMs', scrollMs, '150', '1500', '50', 'Scroll duration in milliseconds');
     const resumeLength = clampedInput('resumeLines', resumeLines, '20', '100000', '10', 'Minimum note length in lines');
+    const resumeCount = clampedInput('resumeKeep', resumeKeep, '10', '100000', '100', 'Remembered notes');
+    resumeCount.addEventListener('change', () => Resume.trim());
     const revealLimit = (key, label) => {
       const input = h('input', { type: 'number', min: '100', max: '50000', step: '100', 'aria-label': label }), ed = State.data.editor;
       input.value = ed.reveal[key];
@@ -31695,6 +31747,7 @@ Object.assign(App, {
       row('Scroll duration (ms)', 'Time of a long glide, 150–1500 ms; short hops are quicker.', scrollDuration),
       row('Offer to continue where you left off', 'When you open a long note, show a small card that takes you back to your last typed edit if it is out of view.', toggle(State.data.editor.resume !== false, v => { State.data.editor.resume = v; if (!v) Resume.hide(); State.save(); })),
       row('Long note from (lines)', 'Shortest note that gets the continue card, 20–100000 lines.', resumeLength),
+      row('Remembered notes', 'How many notes keep their last edit spot, 10–100000. The least recently opened or edited are forgotten first (about 60 bytes each).', resumeCount),
       row('Animate Markdown reveal', 'Show and hide Markdown syntax with a short animation in Live Preview. Turned off by the system setting that reduces motion.', toggle(State.data.editor.reveal.on, v => { State.data.editor.reveal.on = v; State.save(); })),
       row('Line wrap animation', 'How a word that moves to another line gets there.', sel(State.data.editor.reveal.wrap, [['conveyor', 'Conveyor'], ['fade', 'Fade'], ['diagonal', 'Diagonal']], v => { State.data.editor.reveal.wrap = v; State.save(); })),
       row('Animation speed', null, sel(String(State.data.editor.reveal.ms), REVEAL_MS.map(ms => [String(ms), ms + ' ms']), v => { State.data.editor.reveal.ms = +v; State.save(); })),
@@ -31756,6 +31809,8 @@ Object.assign(App, {
       row('Vault', this.vault.name + ' · ' + this.vault.notes().length + ' notes', h('div', null,
         h('button', { onclick: () => { m.close(); this.openVaultLauncher(); } }, 'Vault launcher…'), ' ',
         h('button', { onclick: () => { m.close(); this.rescan(true); } }, 'Rescan'))),
+      row('Favorites from Obsidian', 'Add Obsidian bookmarks that are missing from your favorites. Existing favorites and your edits stay as they are; Obsidian files are only read. (The Favorites pane shows this button too while it is empty.)',
+        h('button', { onclick: e => { const b = e.currentTarget; b.disabled = true; Favorites.importObsidian().finally(() => { b.disabled = false; }); } }, 'Grab from Obsidian')),
       row('Warn when open in another tab', 'Show a notice when this vault is also open in another browser tab (remembered per browser). Settings, favorites and recent files are saved by whichever tab writes last. A red dot in the status bar shows it either way.',
         toggle(this.tabsWarn(), v => { this.tabsWarn(v); if (!v) this.tabsHide(); })),
       ],
@@ -31875,7 +31930,7 @@ Object.assign(App, {
         helpRow('Trash', 'Deleted notes and folders go to .trash; restore them from Settings > Trash.'),
         helpRow('External changes', 'Clean notes reload when changed outside Maxidian; edited notes get a conflict banner.'),
         helpRow('Daily notes', 'Uses Obsidian’s daily-note folder, date format and template.', Hotkeys.keys('daily')),
-        helpRow('Favorites', 'Private favorites, seeded from Obsidian bookmarks; Grab from Obsidian adds new bookmarks later. Right-click to group, rename or remove.'),
+        helpRow('Favorites', 'Private favorites, seeded from Obsidian bookmarks; Grab from Obsidian (Settings > Vault, or the empty Favorites pane) adds new bookmarks later. Right-click to group, rename or remove.'),
         helpRow('Backlinks', 'Optional panel in the right sidebar, enabled in Settings.'),
         helpRow('Sidebar panels', 'Drag Favorites, Outline, Tags or Backlinks by its heading to reorder it or move it to the other sidebar; right-click the heading for the same without dragging. Click the heading to fold it.'),
         helpRow('Outline', 'Uses the page\'s heading colors; sizes, extra H1 size and bold levels are set in Settings > Appearance > Outline (or right-click the Outline heading). Hover a heading to show its fold arrow; folds last until the note closes.'),
@@ -31980,7 +32035,9 @@ Object.assign(App, {
     $('#btn-search').addEventListener('click', () => this.openSearch());
     $('#btn-rescan').addEventListener('click', () => this.rescan(true));
     $('#btn-settings').addEventListener('click', () => this.openSettings());
-    $('#btn-fav-group').addEventListener('click', () => Favorites.newGroup());
+    // New group sits in the Favorites heading (like the Outline buttons): it must not fold the pane.
+    $('#btn-fav-group').addEventListener('click', e => { e.stopPropagation(); Favorites.newGroup(); });
+    $('#btn-fav-group').addEventListener('mousedown', e => e.stopPropagation());
     $('#btn-fav-import').addEventListener('click', () => Favorites.importObsidian());
     $('#btn-collapse').addEventListener('click', () => { State.data.expanded = []; State.save(); this.renderTree(); });
     this.outlineFilterInit(); this.outlineFollowInit();
@@ -34677,6 +34734,7 @@ Object.assign(App, {
         movedPaths.add(p);
         moved++; show();
         vault.files.delete(p); Search.remove(p);
+        Resume.rename(p, null);
         if (typeof AI !== 'undefined') AI.onPathChange(p, null);
         if (file.ext === 'md') { try { await History.move(vault, p, base + '/' + rel); } catch (e) { toast('Could not move history: ' + e.message, 10000); } }
         if (doc) doc.deleted = true;
